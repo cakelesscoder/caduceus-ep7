@@ -3,6 +3,11 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
+## v0.36.1 — unreleased (camera test pending)
+
+- **Yellow halo on plain Glow− looks:** the Halo dial gave Red only on a look whose glow is a plain Glow− (a neutral bloom): yellow was stored in the glow's own colour byte, so the dial refused it. Yellow now has its own bit in the halo setting (slot +52 bit 4), so the halo turns yellow and the glow keeps its colour (`patches/halo_amber`). Every other halo renders bit for bit as v0.36. A card saved with a yellow halo on such a look needs v0.36.1 or later to load.
+- **Control Panel:** firmware choice **v0.36.1 or later** (the new default) writes the yellow per-profile Halo on plain Glow− looks; **v0.34 to v0.36** leaves it out.
+
 ## v0.36 — 2026-11-29 (beta)
 
 - **Hue turns the right way (#63):** per-colour Hue on the camera turned the opposite way to the Control Panel and to every look's design, so Faux IR turned skies and cyans into flat green and Classic Neg sent cyans green. The camera's hue table now has the documented sign (`patches/hue_dir`, 28 bytes of data). Hue 0 and cards without `LOOKS.BIN` are unchanged. **Hue values you set by hand on the camera before v0.36 now turn the other way: flip their sign.**

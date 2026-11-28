@@ -1,6 +1,6 @@
 // v0.36: the profile Halo override is one choice (Yellow High .. Off .. Red High), stored as halo + halo_tint.
 import { describe, expect, it } from 'vitest';
-import { encodeBundlesBin } from '../src/format';
+import { encodeBundlesBin, setFirmware, FW_LATEST, checkBundlesBin } from '../src/format';
 import { parsePack, profileHalo, setProfileHalo, defaultProfile } from '../src/pack';
 import { presetById } from '../src/packs';
 
@@ -16,7 +16,7 @@ describe('profile halo colour', () => {
     expect(profileHalo({ ...defaultProfile(), halo: 'high' })).toBe('high');   // an older pack: the look's colour
   });
 
-  it('a coloured override writes the slot tint; a plain Glow- bloom keeps its own', () => {
+  it('a coloured override writes the slot tint; a plain Glow- bloom keeps its own, amber as +52 bit 4', () => {
     const std = presetById('standard-1.3')!.pack;
     const cs = std.looks.findIndex((l) => l.name === 'CineStill800');
     const plain = std.looks.findIndex((l) => l.effect?.type === 'bloom' && !l.effect.tint);
@@ -25,7 +25,15 @@ describe('profile halo colour', () => {
     const bin = encodeBundlesBin(pack);
     expect(slot(bin, 0)[52]).toBe(3);   // med
     expect(slot(bin, 0)[45]).toBe(2);   // amber
-    expect(slot(bin, 1)[52]).toBe(4);   // high
+    expect(slot(bin, 1)[52]).toBe(0x14);   // high + the amber flag (v0.36.1)
     expect(slot(bin, 1)[45]).toBe(0);   // plain bloom: unchanged
+    expect(checkBundlesBin(bin)).toEqual([]);
+    setFirmware(34);
+    try {
+      const old = encodeBundlesBin(pack);
+      expect(slot(old, 1)[52]).toBe(4);   // older firmware: no flag
+      expect(slot(old, 1)[45]).toBe(0);
+      expect(checkBundlesBin(bin).join()).toMatch(/v0.36.1/);
+    } finally { setFirmware(FW_LATEST); }
   });
 });

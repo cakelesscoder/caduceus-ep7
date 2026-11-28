@@ -19,8 +19,8 @@
  *          Red High. Shown: the halo the slot renders (hl_stg: +52 1..4 = Off / Low / Med / High, 0 = the look's: effect 2,
  *          or 1 with +45 1..4, strength +29 1-2 Low, 3-4 Med, 5 High), coloured by +45 (1..4, else red; 2 amber = the
  *          minus side; warm / cool show by name on the plus side until dialled). Writes +52 = stage + 1 (Off = 1) and +45:
- *          red keeps a 0 / 1 tint, else 1; amber = 2. A plain Glow- slot (+28 = 1, +45 = 0) gets no amber (its bloom is
- *          never recoloured); an unchanged value writes nothing. Movie / AP: `Halo: stills`;
+ *          red keeps a 0 / 1 tint, else 1; amber = 2. A plain Glow- slot (+28 = 1, +45 = 0) gets amber as +52 bit 4 (0x10,
+ *          v0.36.1, patches/halo_amber) so its bloom keeps its colour; an unchanged value writes nothing. Movie / AP: `Halo: stills`;
  *   0x20   empty: reads 0, writes nothing.
  * Movie / AP (P2 / P3 swapped in, ap_xb): the old locks come from ap_xg / ap_xs / ap_gd on the translated id; split
  * fields read 0 and write nothing (MOVIE.BIN / AP.BIN keep +53..63 at 0).
@@ -155,7 +155,8 @@ xp_hs:
  mov d2,d0
  and 0xc0,d0
  add d0,a2
- movbu (84,a2),d0                 /* +52: the Extras override */
+ movbu (84,a2),d0                 /* +52: the Extras override (bit 4: the amber flag, v0.36.1) */
+ and 15,d0
  cmp 0,d0
  beq 2f
  add -1,d0
@@ -186,6 +187,12 @@ xp_hs:
 4:
  clr d0
 5:
+ movbu (84,a2),d1                 /* the amber flag: amber whatever +45 holds */
+ btst 0x10,d1
+ beq 8f
+ mov 1,d1
+ bra 6f
+8:
  movbu (77,a2),d1                 /* tint 1..4, else red */
  add -1,d1
  cmp 4,d1
@@ -565,8 +572,15 @@ s_hc:                             /* Halo: +52 = stage + 1 (Off 1) and the tint;
  movbu d0,(77,a2)
  bra 3f
 2:
- btst 0x80,d3                     /* amber: never on a plain Glow- slot */
- bne s_ref
+ btst 0x80,d3                     /* amber on a plain Glow- slot: the amber flag in +52, +45 stays 0 (the bloom keeps its colour) */
+ beq 4f
+ clr d0
+ sub d1,d0
+ inc d0
+ or 0x10,d0
+ movbu d0,(84,a2)
+ bra s_dirty
+4:
  mov 2,d0
  movbu d0,(77,a2)
  clr d0

@@ -1678,7 +1678,8 @@ function installDialog() {
 
 const STORE_FW = 'caduceus.firmware';
 const FW_OPTIONS: [Fw, string, string][] = [
-  [34, 'v0.34 or later', 'Everything works, including the base curve and colour mix (LOOKS.BIN v4 for a Film pick, and COLOR slots of BUNDLES.BIN).'],
+  [36, 'v0.36.1 or later', 'Everything works, including a yellow profile Halo on looks with a plain Glow- (v0.36.1).'],
+  [34, 'v0.34 to v0.36', 'Files work. A yellow profile Halo on a look with a plain Glow- is left out (the halo stays red there); everything else works.'],
   [32, 'v0.32 or v0.33', 'Files work. Base curve and colour mix are left out of LOOKS.BIN and BUNDLES.BIN. Split toning on COLOR profiles (a Film pick sets it from LOOKS.BIN) and Grain, Sharp and Halo for each profile.'],
   [31, 'v0.31', 'Files work. Split toning is left out of LOOKS.BIN and BUNDLES.BIN.'],
   [28, 'v0.28 to v0.30', 'Files work. Halo for each profile is left out of BUNDLES.BIN (looks keep their halation).'],

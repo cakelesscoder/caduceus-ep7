@@ -15,6 +15,7 @@ apply(spec, version) -> spec. Edits (every old word is checked to hold what the 
   - v0.36: the label strings and their pointer tables in a second claim DCLAIM (same dead handlers), and Effects 4 =
     Halo = one row for strength and colour (+52 and +45 bloom_tint, the shared fields; xp.s.in has the rules), in place of
     the old Halo sector: -3..+3 = Ylw High .. Off .. Red High.
+  - v0.36.1: amber on a plain Glow- slot sets +52 bit 4 instead of being refused (the halation side: patches/halo_amber).
 No slot-format change: old fields keep their bytes; split tone is slot +62/+63 as patches/split_tone reads it.
 """
 import argparse, copy, importlib.util, json, struct
@@ -228,8 +229,9 @@ def apply(spec, version='0.32'):
     spec['extras_pages'] = dict(built_by=SRC, version=version, claim=[hex(CLAIM[0]), hex(CLAIM[1])], code=[hex(AT), len(code)],
                                 data_claim=[hex(DCLAIM[0]), hex(DCLAIM[1])], data=[hex(DAT), len(dat)], code2=[hex(HAT), len(hcode)],
                                 halo=dict(bytes=[52, 45], list='-3..+3 = Ylw High, Ylw Med, Ylw Low, Off, Red Low, Red Med, Red High',
-                                          shown='the effective halo (+52 override, else the look\'s), coloured by +45',
-                                          lock='no amber on a plain Glow- slot (+28 = 1, +45 = 0); Movie / AP Halo: stills'),
+                                          shown='the effective halo (+52 & 15 override, else the look\'s), coloured by +52 bit 4 (amber), else +45',
+                                          amber_flag='+52 bit 4 (0x10): amber halo, +45 untouched; written only on a plain Glow- slot (+28 = 1, +45 = 0); needs patches/halo_amber',
+                                          lock='Movie / AP Halo: stills'),
                                 heap=dict(sub=SUB, bits='bit 0 sub-page (0 Effects, 1 Colour & Light); bits 4..7 guide cursor override'),
                                 pages=PAGES, map=MAP, split=dict(bytes=[62, 63], colour_list='-6..6 (0 Off, +n colour n-1, -n colour 12-n)',
                                                                  strength='-5..5', default_strength=3),

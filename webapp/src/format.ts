@@ -32,11 +32,12 @@ export function crc32(...parts: Uint8Array[]): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-// ---- firmware the card files are made for (Control Panel selector). 34 = v0.34 or later (base curve +53, colour matrix
+// ---- firmware the card files are made for (Control Panel selector). 36 = v0.36.1 or later (Halo +52 bit 4 = amber on a
+// plain Glow- slot). 34 = v0.34 or later (base curve +53, colour matrix
 // +54..+59 in COLOR slots of BUNDLES.BIN; docs/LOOK_FORMAT_V4.md). 32 = v0.32 or later (split toning +62/+63), 31 = v0.31
 // (Halo +52), 28 = v0.28..v0.30 (Sharp +51), 27 = v0.27, 25 = v0.25 / v0.26.
-export type Fw = 34 | 32 | 31 | 28 | 27 | 25 | 24 | 23;
-export const FW_LATEST: Fw = 34;
+export type Fw = 36 | 34 | 32 | 31 | 28 | 27 | 25 | 24 | 23;
+export const FW_LATEST: Fw = 36;
 let FW: Fw = FW_LATEST;
 export const setFirmware = (f: Fw) => { FW = f; };
 export const firmware = () => FW;
@@ -81,7 +82,7 @@ const FIELDS: [number, number, number, number][] = [   // off, len, lo, hi
   [27, 1, -WB_MAX, WB_MAX], [28, 1, 0, 3], [29, 1, 0, 5], [30, 1, -VIG_MAX, VIG_MAX], [31, 1, 0, 3], [32, 1, 0, 1],
   [33, 12, -SAT_MAX, SAT_MAX], [45, 1, 0, 4], [46, 1, 0, 5],
   [B_BLACKS, 1, -TONE_BW_MAX, TONE_BW_MAX], [B_WHITES, 1, -TONE_BW_MAX, TONE_BW_MAX], [B_SHADING, 1, 0, 1], [B_GRAIN, 1, 0, 3],
-  [B_SHARP, 1, 0, 1], [B_HALO, 1, 0, 4], [B_SPLIT_SH, 2, -128, 127], [B_CURVE, 1, 0, CURVES.length], [B_MTX, 6, -MATRIX_MAX, MATRIX_MAX],
+  [B_SHARP, 1, 0, 1], [B_HALO, 1, 0, 20], [B_SPLIT_SH, 2, -128, 127], [B_CURVE, 1, 0, CURVES.length], [B_MTX, 6, -MATRIX_MAX, MATRIX_MAX],
   [B_MIXMEM, 1, 0, 84]];   // v0.34b: +60 the camera's Mix / Strength choice (8 (10 - strength) + mix); the panel writes 0
 export const RANGE_LO = new Int8Array(64), RANGE_HI = new Int8Array(64);   // unclaimed bytes: 0..0
 for (const [off, n, lo, hi] of FIELDS) for (let k = off; k < off + n; k++) { RANGE_LO[k] = lo; RANGE_HI[k] = hi; }
@@ -408,9 +409,11 @@ function profileBytes(b: Uint8Array, prof: ProfileSettings): Uint8Array {
   if (FW >= 28) b[B_SHARP] = prof.sharp === 'off' ? 1 : 0;
   if (FW >= 31) b[B_HALO] = Math.max(0, HALOS.indexOf(prof.halo ?? 'look'));
   // v0.36: a coloured override sets the slot's tint too, as the camera dial does. A plain Glow- bloom (bloom, tint 0)
-  // keeps its colour, matching the camera rule that it can't be recoloured.
-  if (FW >= 31 && prof.halo_tint && prof.halo && prof.halo !== 'look' && prof.halo !== 'off' && !(b[28] === 1 && b[B_TINT] === 0))
-    b[B_TINT] = TINTS.indexOf(prof.halo_tint);
+  // keeps its colour: red is the halo's own default there, and amber is +52 bit 4 (v0.36.1, as the camera dial writes it).
+  if (FW >= 31 && prof.halo_tint && prof.halo && prof.halo !== 'look' && prof.halo !== 'off') {
+    if (!(b[28] === 1 && b[B_TINT] === 0)) b[B_TINT] = TINTS.indexOf(prof.halo_tint);
+    else if (prof.halo_tint === 'amber' && FW >= 36) b[B_HALO] |= 0x10;
+  }
   return b;
 }
 
@@ -466,6 +469,11 @@ export function checkBundlesBin(d: Uint8Array): string[] {
   if (FW < 27) for (let k = 0; k < 8; k++) if (d[B_HDR_LEN + 64 * k + B_GRAIN]) { p.push(`slot ${k}: Grain needs v0.27 or later`); break; }
   if (FW < 28) for (let k = 0; k < 8; k++) if (d[B_HDR_LEN + 64 * k + B_SHARP]) { p.push(`slot ${k}: Sharp needs v0.28 or later`); break; }
   if (FW < 31) for (let k = 0; k < 8; k++) if (d[B_HDR_LEN + 64 * k + B_HALO]) { p.push(`slot ${k}: Halo needs v0.31 or later`); break; }
+  for (let k = 0; k < 8; k++) {
+    const v = d[B_HDR_LEN + 64 * k + B_HALO];
+    if ((v & 15) > 4 || (v & ~0x1f)) { p.push(`slot ${k}: Halo byte ${v} out of range`); break; }
+    if (v & 0x10 && FW < 36) { p.push(`slot ${k}: amber Halo on a Glow- look needs v0.36.1 or later`); break; }
+  }
   if (FW < 32) for (let k = 0; k < 8; k++) if (d[B_HDR_LEN + 64 * k + B_SPLIT_SH] || d[B_HDR_LEN + 64 * k + B_SPLIT_HL]) { p.push(`slot ${k}: split toning needs v0.32 or later`); break; }
   for (let k = 4; k < 8; k++) if (d[B_HDR_LEN + 64 * k + B_SPLIT_SH] || d[B_HDR_LEN + 64 * k + B_SPLIT_HL]) { p.push(`slot ${k}: split toning is COLOR-only`); break; }
   const lookHw = (k: number) => d.subarray(B_HDR_LEN + 64 * k + B_CURVE, B_HDR_LEN + 64 * k + B_MTX + 6).some((v) => v !== 0);

@@ -8,7 +8,7 @@
      (1 Grain 2 Glow 4 Art 5 Sharp 6 NR 7 VigFix), 3 = `3 Halo <colour> <stage>` / `3 Halo Off` (the effective halo, the look's
      after a pick), Movie `Halo: stills`, 8..12 `Effects: 1-7`
   L  the facade chain (lu_* -> xp_*) for sector 3: value -3..+3, count 7, list -3..+3, available -3..+3, default = value
-  U  writes through the real GUI setter site: +52 / +45 per value, plain Glow- gets no amber, unchanged writes nothing, Movie
+  U  writes through the real GUI setter site: +52 / +45 per value, plain Glow- gets amber as the +52 bit-4 flag, unchanged writes nothing, Movie
      writes nothing; the other Effects rows write as before (Movie: Sharp / NR / VigFix only)
   R  the halation pass reads it: the slot the UI wrote (CineStill red Med -> Ylw Med) gives the same photo as a look with
      amber Med and not the red one (real hl_lvl / h6 code, patches/halation_h6/verify.py harness)
@@ -60,7 +60,8 @@ def t_g(spec, im, base_spec, base_im):
     xg = int(spec['extras_pages']['symbols']['xp_guide'], 16)
     cases = [(slot(s28=1, s29=4, s45=1), 'Red Med'), (slot(s28=2, s29=1), 'Red Low'), (slot(s28=1, s29=1, s45=3), 'Warm Low'),
              (slot(s28=1, s29=3), 'Off'), (slot(s28=1, s29=3, s52=4), 'Red High'), (slot(s45=2, s52=3), 'Ylw Med'),
-             (slot(s28=1, s29=5, s45=2), 'Ylw High'), (slot(s28=1, s29=4, s45=1, s52=1), 'Off'), (slot(s45=4, s52=2), 'Cool Low')]
+             (slot(s28=1, s29=5, s45=2), 'Ylw High'), (slot(s28=1, s29=4, s45=1, s52=1), 'Off'), (slot(s45=4, s52=2), 'Cool Low'),
+             (slot(s28=1, s29=3, s52=0x13), 'Ylw Med'), (slot(s28=1, s29=4, s45=1, s52=0x14), 'Ylw High')]
     for sect in range(1, 13):
         for sw in (False, True):
             for sl, col in (cases if sect == 3 else cases[:1]):
@@ -146,7 +147,11 @@ HC = [  # name, slot, value, swapped, {byte: expected} (others unchanged), writt
     ('Warm Low -> Red Med', slot(s28=1, s29=1, s45=3), 2, False, {52: 3, 45: 1}, True),
     ('no glow, Off -> Ylw Low', slot(), -1, False, {52: 2, 45: 2}, True),
     ('plain Glow- -> Red Low', slot(s28=1, s29=3), 1, False, {52: 2}, True),
-    ('plain Glow- -> Ylw Low refused', slot(s28=1, s29=3), -1, False, {}, False),
+    ('plain Glow- -> Ylw Low: amber flag, +45 stays 0', slot(s28=1, s29=3), -1, False, {52: 0x12}, True),
+    ('plain Glow- -> Ylw High: amber flag', slot(s28=1, s29=3), -3, False, {52: 0x14}, True),
+    ('plain Glow- Ylw Low -> Red Low: flag cleared', slot(s28=1, s29=3, s52=0x12), 1, False, {52: 2}, True),
+    ('plain Glow- Ylw Low unchanged', slot(s28=1, s29=3, s52=0x12), -1, False, {}, False),
+    ('plain Glow- Ylw Low -> Off', slot(s28=1, s29=3, s52=0x12), 0, False, {52: 1}, True),
     ('Red Med unchanged', slot(s28=1, s29=4, s45=1), 2, False, {}, False),
     ('out of range', slot(s28=1, s29=4, s45=1), 4, False, {}, False),
     ('Movie: nothing', slot(s28=1, s29=4, s45=1), 3, True, {}, False),
@@ -185,7 +190,16 @@ def t_r(spec, im):
     b = H6V.run(q, gc, pic, w, h, st, H6V.slots(1, 4, 2))
     c = H6V.run(q, gc, pic, w, h, st, H6V.slots(1, 4, 1))
     good = ok and row[45] == 2 and row[52] == 3 and a['ok'] and b['ok'] and c['ok'] and a['pic'] == b['pic'] != c['pic'] and a['pic'] != pic
-    return good, f'UI slot +45 = {row[45]}, +52 = {row[52]}; photo == amber look {a["pic"] == b["pic"]}, != red {a["pic"] != c["pic"]}, halo drawn {a["pic"] != pic}'
+    msg = f'UI slot +45 = {row[45]}, +52 = {row[52]}; photo == amber look {a["pic"] == b["pic"]}, != red {a["pic"] != c["pic"]}, halo drawn {a["pic"] != pic}'
+    if 'halo_amber' in spec:   # v0.36.1: plain Glow- -> Ylw Med through the UI = the amber flag, rendered amber, +45 kept 0
+        ok2, row2, _ = setter(MG.image(spec), slot(s28=1, s29=3), 3, -2)
+        d = H6V.run(q, gc, pic, w, h, st, bytes(row2) * 4 + bytes(256))
+        e = H6V.run(q, gc, pic, w, h, st, H6V.slots(1, 3, 2, halo=3))
+        f = H6V.run(q, gc, pic, w, h, st, H6V.slots(1, 3, 0, halo=3))
+        g2 = ok2 and row2[45] == 0 and row2[52] == 0x13 and d['ok'] and e['ok'] and f['ok'] and d['pic'] == e['pic'] != f['pic']
+        good = good and g2
+        msg += f'; plain Glow- Ylw Med: +45 = {row2[45]}, +52 = {row2[52]:#x}, photo == amber {d["pic"] == e["pic"]}, != red {d["pic"] != f["pic"]}'
+    return good, msg
 
 
 def t_p(spec, base_spec, disk):
@@ -209,6 +223,12 @@ def t_p(spec, base_spec, disk):
              (0x607ccf62, 0x607cd660, 'i18n_ja tokens'), (0x601e2318, 0x601e2320, 'movie_guide ra words'),
              (0x6025aa98, 0x6025aa9c, 'guide word'), (0x60acb0e4, 0x60acb178, 'facade words'), (0x607fa355, 0x607fa35c, 'GUI setter call'),
              (0x601e3059, 0x601e305f, 'ed_info k_step jmp')]
+    if 'halo_amber' in spec:   # v0.36.1: the halation side of the amber flag, and the version string
+        ha = spec['halo_amber']; c0 = int(ha['code'][0], 16)
+        areas += [(c0, c0 + ha['code'][1], 'halo_amber code'), (0x601de280, 0x601de285, 'halo_amber hl_stg jmp'),
+                  (0x601de8b0, 0x601de8bb, 'halo_amber tint jmp'), (0x605b7721 + 52, 0x605b7721 + 53, 'halo_amber loader span'),
+                  (int(spec['fw_version']['code_at'], 16), int(spec['fw_version']['code_at'], 16) + spec['fw_version']['code_len'], 'version string'),
+                  (0x601e0371, 0x601e0375, 'crash_log build tag')]
     diff = [BASE + i for i in range(len(old)) if old[i] != new[i]]
     where = {}
     for a in diff:
