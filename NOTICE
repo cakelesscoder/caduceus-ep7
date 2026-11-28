@@ -19,7 +19,7 @@ Third-party:
   three cases skipped). The OM-3 WB mode list, Kelvin range and film-WB parser in webapp/src/pack.ts (WB_MODES,
   KELVIN, parseFilmWb) are from its webapp/src/pack.ts at c209b69 (its v0.29.5; unchanged since).
   webapp/tests/om3-v0.29.5-looks.ts holds its releases/v0.29.5/LOOKS.BIN (its 20 film sims; its v0.40 ships the same
-  file, as do v0.40.1 and v0.40.2) as base64, as a test fixture.
+  file, as do v0.40.1, v0.40.2 and v0.40.3) as base64, as a test fixture.
 - The colour-grain method (CPU grain on the developed photo through the bus window) follows Caduceus for OM-3
   (androidfanman/caduceus-om3, Apache-2.0), research/grain/model.py and firmware/src/xblock.s. The E-P7 code in
   patches/grain_cpu is our own.

@@ -19,7 +19,7 @@ export const OM3_REPO = 'https://github.com/androidfanman/caduceus-om3';
  *  Newer bytes are left out for older firmware, which would refuse the file. v0.29 to v0.40 read the v0.28 file
  *  (v0.40's Border uses +48, which shared looks leave 0). */
 export const OM3_FWS: [Fw, string][] = [
-  [28, 'v0.28 or later (v0.29 – v0.40 too)'], [26, 'v0.26.1 – v0.27.1'], [25, 'v0.26'], [24, 'v0.25'], [23, 'v0.24.1'],
+  [28, 'v0.28 or later (v0.29 – v0.40.3 too)'], [26, 'v0.26.1 – v0.27.1'], [25, 'v0.26'], [24, 'v0.25'], [23, 'v0.24.1'],
   [22, 'v0.22'], [21, 'v0.21'], [20, 'v0.20 or older'],
 ];
 export const OM3_FW_LATEST: Fw = 28;
@@ -174,7 +174,7 @@ export const om3: Target = {
   label: 'OM SYSTEM OM-3 (Caduceus for OM-3)',
   status: 'ready',
   doc: OM3_REPO,
-  note: 'LOOKS.BIN and NAMES.BIN for the Film page (Caduceus for OM-3 v0.28 or later, v0.40 too; older versions under Export).',
+  note: 'LOOKS.BIN and NAMES.BIN for the Film page (Caduceus for OM-3 v0.28 or later, v0.40.3 too; older versions under Export).',
   supports: (l) => (l.kind === 'colour' ? true : 'OM-3 looks are colour only.'),
   export: (pack) => [{ name: 'OM3MOD/LOOKS.BIN', data: looksBin(pack, OM3_FW_LATEST) }],
 };

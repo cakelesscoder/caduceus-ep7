@@ -200,3 +200,16 @@ Their panel is now named "LookLab" and is still a separate panel.
   `tests/om3-v0.29.5-looks.ts`) decodes and re-encodes byte for byte with the vendored code.
 - Standard 1.2 exports for v0.28 and reads back through their decoder to the same OM-3 looks.
 - Halo ↔ Halation both ways, curve and matrix left out, and their link JSON.
+
+## Check 2026-11-29 (their v0.40.3, `ffe1de9`)
+
+The panel stays vendored at `9fc2dc1` (their v0.40.2). Their v0.40.3 (released 2026-11-23, camera-tested through
+its four betas) changes none of the vendored files (`om3.ts`, `om3names.ts`, `om3films.ts`, `split.ts`, `curves.ts`),
+and its `releases/v0.40.3/LOOKS.BIN` is the same file as v0.29.5 to v0.40.2. Its new Halation Radius is set on the
+camera only, in no card file, so our v0.28 export is still right for it. Only the panel's version labels changed.
+
+Not resynced yet: their **v0.41 pre-releases** (alpha to beta4, 2026-11-23 to 2026-11-27) change `om3.ts` for a
+longer photo code (`om3.2.`: curves, colour mix, grain strength and size) and add a look field `halation_radius`
+(1 Tight, 2 Medium, 3 Wide) to their `pack.ts`, plus panel-only files (`photos.ts`, `recipe.ts`, `saved.ts`,
+`wheel.ts`…). Our panel doesn't offer photo codes, and `halation_radius` hasn't been proposed here. Resync `om3.ts`
+when v0.41 is released; `halation_radius` needs a shared-field decision first (`CONTROL_PANEL.md`).

@@ -1031,8 +1031,12 @@ function sectorPanel(l: Look, changed: () => void): HTMLElement {
   const tabs: [Tab, string, number][] = [['hue', 'Hue', cam().hl], ['light', 'Lightness', cam().hl], ['sat', 'Saturation', cam().sat]];
   const lim = tabs.find((t) => t[0] === S.tab)![2];
   const arr = l[S.tab];
+  // #62: the E-P7's stock label rule (guide_label) blanks the Film-page name when saturation reaches both -5 and +5.
+  const satWarn = h('p', { class: 'warn' }, 'Saturation reaches both −5 and +5, so the camera\'s Film page shows a blank name for this look (the look still works). Pull one of those sectors back to ±4 to keep the name.');
+  const checkSat = () => { satWarn.hidden = !(CAM === 'ep7' && l.sat.includes(5) && l.sat.includes(-5)); };
+  checkSat();
   const rows = SECTORS.map((name, k) => {
-    const { inp, out } = slider(-lim, lim, arr[k], (v) => { arr[k] = v; changed(); }, undefined, `${name} ${S.tab}`);
+    const { inp, out } = slider(-lim, lim, arr[k], (v) => { arr[k] = v; checkSat(); changed(); }, undefined, `${name} ${S.tab}`);
     return sliderRow(name, { inp, out }, SWATCH[k]);
   });
   const tabName = tabs.find((t) => t[0] === S.tab)![1];
@@ -1043,6 +1047,7 @@ function sectorPanel(l: Look, changed: () => void): HTMLElement {
       onclick: () => { S.tab = t; renderEditor(); },
     }, label, l[t].some((v) => v !== 0) ? h('span', { class: 'dot' }) : null))),
     h('div', { class: 'sectors' }, ...rows),
+    satWarn,
     h('p', { class: 'help' }, ...overNote(arr, lim), CAM !== 'om3' && S.tab === 'sat'
       ? 'A Film pick sets the camera\'s saturation from these values on Caduceus v0.24 or later, for looks with a tone. It is also stored for MONO colour slots (looks without a tone). '
       : '', 'Double-click any slider to zero it.'));

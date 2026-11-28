@@ -3,7 +3,7 @@
 Status: the **PEN E-P7** is tested here. Other people have ported Caduceus, or built mods in the same family, for
 other bodies; each one lives in its owner's repo, with its own install guide, releases and bug reports. **Never flash an
 E-P7 build on any other body.** Use the port made for your camera, and report problems there. This page is a map of
-what we know, updated as we learn more (last checked 2026-11-16).
+what we know, updated as we learn more (last checked 2026-11-29).
 
 ## Ports and family projects
 
@@ -12,16 +12,18 @@ code format, so looks and share codes work on every body. See [`CONTROL_PANEL.md
 
 | Body | Project | Owner | Where it stands |
 |---|---|---|---|
-| **OM-3** | [Caduceus for OM-3](https://github.com/androidfanman/caduceus-om3) | androidfanman | **Released and camera-tested.** Films, HSL on COLOR 1-4, grain, halation and more. Control Panel export supported, synced to its v0.40.2 (`docs/OM3_NOTES.md`) |
-| **E-M10 Mark I** | [om10mi-mods](https://github.com/Meghnus/om10mi-mods) | Meghnus | **Released, tested by its owner.** Film looks with their own colour, a 12-sector colour editor and a 60-minute video limit. Its own builder; uses Caduceus as a design reference |
-| **E-M1 Mark II** | [emudojo/caduceus](https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more) (branch `omdem12-implement-colors-more`) | emudojo | **In progress, first camera runs.** Looks from the card, focus stacking on every lens, longer video, 65:24 and 21:9. No public release yet |
-| **OM-5** | [tadejs/caduceus-om5](https://github.com/tadejs/caduceus-om5/tree/om5-port) (branch `om5-port`) | tadejs | **Paused.** The first five safety steps passed on a camera; no features yet. Notes: [przestaw/OM-5-firmware-patches](https://github.com/przestaw/OM-5-firmware-patches) (research only) |
-| **E-PL9** | [epl9-lab](https://github.com/RemeraLl1/epl9-lab) | RemeraLl1 | **Research build, not camera-tested.** Film looks in place of the Watercolor Art Filters |
-| **E-PL9** | [JuiceLee999/caduceus-epl9](https://github.com/JuiceLee999/caduceus-epl9) | JuiceLee999 | **Stalled.** A look patch is built, but the camera's updater refuses the file |
-| **E-M5 Mark III** | [olympus-firmware-notes](https://github.com/nsud-dev/olympus-firmware-notes) | nsud-dev | **Research only.** Firmware notes and tools; test builds not yet run. The owner has offered to help with a port ([issue #45](https://github.com/cakelesscoder/caduceus-ep7/issues/45)) |
-| **PEN-F** | [oly_fw_analysis](https://github.com/fishcu/oly_fw_analysis) | fishcu | **Alpha releases.** The PEN-F HSL mod that inspired Caduceus, plus shared firmware research and tools |
+| **OM-3** | [Caduceus for OM-3](https://github.com/androidfanman/caduceus-om3) | androidfanman | **Released and camera-tested**, latest v0.40.3 (2026-11-23); v0.41 in test versions (beta4, 2026-11-27). Films, HSL on COLOR 1-4, grain, halation and more. Control Panel export supported: vendored at its v0.40.2, which v0.40.3 reads unchanged (`docs/OM3_NOTES.md`) |
+| **OM-3** | [Nostalgia-OM](https://github.com/SengokuCola/Nostalgia-OM) | SengokuCola | **Pre-release** fork-v0.2.0 (2026-11-24), built on Caduceus for OM-3: its own film picker and LookLab copy. Reads the OM-3 `LOOKS.BIN`, so the panel's OM-3 export applies |
+| **E-M10 Mark I** | [om10mi-mods](https://github.com/Meghnus/om10mi-mods) | Meghnus | **Released, tested by its owner**, latest version 94 (2026-11-24). Film looks with their own colour, a 12-sector colour editor and a 60-minute video limit. Looks are built into the firmware by its own builder (`.cube` / `.xmp` look tool), not read from a card file, so the panel has no export for it. Uses Caduceus as a design reference |
+| **E-M1 Mark II** | [emudojo/caduceus](https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more) (branch `omdem12-implement-colors-more`) | emudojo | **In progress, first camera runs** (last change 2026-11-14, v0.4c15: card looks load on the camera). Looks from the card, focus stacking on every lens, longer video, 65:24 and 21:9. Its `EM1MOD/LOOKS.BIN` is the E-P7 v3 file, so an E-P7 export copied to `EM1MOD/` is its card file. No public release yet |
+| **OM-5 Mark II** | [xulfr/caduceus-om5](https://github.com/xulfr/caduceus-om5) | xulfr | **Alpha**, latest v0.2.0-alpha1 (2026-11-20), reported working on its owner's camera. Looks, colour profiles and Live ND32/64. Its own LookLab and `OM5F` card file for now; joining the shared panel is on its roadmap ([its issue #4](https://github.com/xulfr/caduceus-om5/issues/4)) |
+| **OM-5** | [tadejs/caduceus-om5](https://github.com/tadejs/caduceus-om5/tree/om5-port) (branch `om5-port`) | tadejs | **Paused** since 2026-11-08. The first five safety steps passed on a camera; no features yet. Notes: [przestaw/OM-5-firmware-patches](https://github.com/przestaw/OM-5-firmware-patches) (research only) |
+| **E-PL9** | [epl9-lab](https://github.com/RemeraLl1/epl9-lab) | RemeraLl1 | **Research build, not camera-tested** (last change 2026-11-12). Film looks in place of the Watercolor Art Filters |
+| **E-PL9** | [JuiceLee999/caduceus-epl9](https://github.com/JuiceLee999/caduceus-epl9) | JuiceLee999 | **Stalled** since 2026-11-08. A look patch is built, but the camera's updater refuses the file |
+| **E-M5 Mark III** | [olympus-firmware-notes](https://github.com/nsud-dev/olympus-firmware-notes) | nsud-dev | **Research only**, active (2026-11-27). A firmware wiki and tools; no builds. The owner has offered to help with a port ([issue #45](https://github.com/cakelesscoder/caduceus-ep7/issues/45)) |
+| **PEN-F** | [oly_fw_analysis](https://github.com/fishcu/oly_fw_analysis) | fishcu | **Alpha releases**, latest alpha-20261017. The PEN-F HSL mod that inspired Caduceus, plus shared firmware research and tools |
 
-Related E-P7 project: [omsystem-ep7](https://github.com/phocean/omsystem-ep7) by phocean, a personal build derived from Caduceus (the profile lever applies the last profile with no list, COLOR/MONO profiles never write RAW, and the M-mode dial sets ISO or exposure comp with a manual lens), in daily use on one E-P7.
+Related E-P7 project: [omsystem-ep7](https://github.com/phocean/omsystem-ep7) by phocean, a personal build derived from Caduceus (the profile lever applies the last profile with no list, COLOR/MONO profiles never write RAW, and the M-mode dial sets ISO or exposure comp with a manual lens), in daily use on one E-P7 (no tagged releases; last change 2026-11-17).
 
 Related, not Caduceus ports: [EPM2Mod](https://github.com/cfu288/EPM2Mod) by cfu288 (PEN E-PM2: film looks in the Art
 Filters, interval shooting, level gauge, focus peaking; tested on the camera by its owner) and
@@ -61,7 +63,7 @@ Nothing goes to another camera until each step has passed on that body, in this 
 
 Looks stay in one format, made and shared through the same [Control Panel](https://cakelesscoder.github.io/caduceus-ep7/) and share codes. Differences between cameras are handled by a translation step on export, so a look made for one camera can be exported for another, including non-Olympus ones (such as Canon Picture Styles, `docs/PORT_CANON_1100D.md`).
 
-Today the panel exports for the E-P7 and the OM-3. **Port owners:** to add your camera, open an issue or PR here with a camera profile and an export target (`AGENTS.md`), rather than a separate panel or look format.
+Today the panel exports for the E-P7 and the OM-3 (and so for Nostalgia-OM; an E-P7 file also loads on the E-M1 Mark II port). **Port owners:** to add your camera, open an issue or PR here with a camera profile and an export target (`AGENTS.md`), rather than a separate panel or look format.
 
 ## Credit
 
