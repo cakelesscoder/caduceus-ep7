@@ -1,8 +1,8 @@
 import './style.css';
 import { decodeLooksBin, encodeBundlesBin, hasTone, nameProblem, PackError, validatePack, type Problem, FW_LATEST, firmware, setFirmware, type Fw } from './format';
 import {
-  ARTS, HALO_CHOICES, MAX_LOOKS, MONO_FILTERS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SECTORS, SLOT_NAMES, TONE_KEYS, blankLook, cloneLook, haloChoice, haloLabel, lookHalo, setHaloChoice,
-  exportable, defaultProfile, parsePack, toneIsZero, toneLimit, profileOf, type FilmGrain, type Grain, type Halo, type Look, type Pack, type Sharp, type SlotName, type Tone,
+  ARTS, HALO_CHOICES, MAX_LOOKS, MONO_FILTERS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SECTORS, SLOT_NAMES, TONE_KEYS, blankLook, cloneLook, haloChoice, haloLabel, setHaloChoice, profileHalo, setProfileHalo,
+  exportable, defaultProfile, parsePack, toneIsZero, toneLimit, profileOf, type FilmGrain, type Grain, type Look, type Pack, type Sharp, type SlotName, type Tone,
   CURVES, CURVE_LABEL, MATRIX_MAX, matrixIsZero, NAMED_MIXES, type Curve,
 } from './pack';
 import { History } from './history';
@@ -54,7 +54,11 @@ function loadSplit() { try { return localStorage.getItem('caduceus-pv-split') !=
 const GRAIN_OPTS: [FilmGrain, string][] = [['off', 'Off'], ['low', 'Low'], ['med', 'Med'], ['high', 'High']];
 const NR_OPTS: [Grain, string][] = [['off', 'Camera'], ['standard', 'Std'], ['fine', 'Low'], ['film', 'Off']];
 const SHARP_OPTS: [Sharp, string][] = [['camera', 'Camera'], ['off', 'Off']];
-const HALO_OPTS: [Halo, string][] = [['look', 'Look'], ['off', 'Off'], ['low', 'Low'], ['med', 'Med'], ['high', 'High']];
+// v0.36: the camera's one Halo dial (Yellow High .. Off .. Red High), plus Look (follow the look). A bare Low / Med / High
+// from an older pack (no colour: the look's) shows as its own choice until changed.
+const HALO_OPTS: [string, string][] = [['look', 'Look'], ['amber-high', 'Yellow High'], ['amber-med', 'Yellow Med'], ['amber-low', 'Yellow Low'],
+  ['off', 'Off'], ['red-low', 'Red Low'], ['red-med', 'Red Med'], ['red-high', 'Red High']];
+const HALO_BARE: [string, string][] = [['low', 'Low (look colour)'], ['med', 'Med (look colour)'], ['high', 'High (look colour)']];
 
 /** The saved pack brought up to the current built-in library (or the default preset pack for a first visit). */
 function startPack(): Pack {
@@ -351,14 +355,17 @@ function slotStrip(): HTMLElement {
 /** The E-P7's per-COLOR-profile settings (pack.profiles, written to the starter BUNDLES.BIN): the user's own choices,
  *  never set by a look, so they live here beside the slots rather than in the look editor. */
 function profileSelect(s: SlotName, label: string, opts: [string, string][], key: 'grain' | 'nr' | 'sharp' | 'halo', dflt = ''): HTMLSelectElement {
+  const cur = key === 'halo' ? profileHalo(profileOf(S.pack, s)) : profileOf(S.pack, s)[key] ?? dflt;
+  const all = key === 'halo' ? [...opts, ...HALO_BARE.filter(([v]) => v === cur)] : opts;
   return h('select', {
     'aria-label': `${s} ${label}`,
     onchange: (e: Event) => {
       const v = (e.target as HTMLSelectElement).value;
-      S.pack.profiles = { ...S.pack.profiles, [s]: { ...profileOf(S.pack, s), [key]: v } };
+      const p = profileOf(S.pack, s);
+      S.pack.profiles = { ...S.pack.profiles, [s]: key === 'halo' ? setProfileHalo(p, v) : { ...p, [key]: v } };
       save();
     },
-  }, ...opts.map(([v, t]) => h('option', { value: v, selected: (profileOf(S.pack, s)[key] ?? dflt) === v }, t)));
+  }, ...all.map(([v, t]) => h('option', { value: v, selected: cur === v }, t)));
 }
 const PROFILE_COLS = () => [
   ['Grain', GRAIN_OPTS, 'grain', ''], ['NR', NR_OPTS, 'nr', ''],
@@ -369,8 +376,8 @@ const PROFILE_COLS = () => [
 function profileSummary(cols: ReturnType<typeof PROFILE_COLS>, colour: SlotName[]): string {
   const bits: string[] = [];
   for (const s of colour) for (const [t, o, k, df] of cols) {
-    const v = profileOf(S.pack, s)[k] ?? df, d = (defaultProfile() as unknown as Record<string, string | undefined>)[k] ?? (df || o[0][0]);
-    if (v !== d) bits.push(`C${s.slice(-1)} ${t} ${o.find(([x]) => x === v)?.[1] ?? v}`);
+    const v = (k === 'halo' ? profileHalo(profileOf(S.pack, s)) : profileOf(S.pack, s)[k]) ?? df, d = (defaultProfile() as unknown as Record<string, string | undefined>)[k] ?? (df || o[0][0]);
+    if (v !== d) bits.push(`C${s.slice(-1)} ${t} ${[...o, ...HALO_BARE].find(([x]) => x === v)?.[1] ?? v}`);
   }
   return bits.length ? (bits.length > 2 ? `${bits.slice(0, 2).join(' · ')} +${bits.length - 2}` : bits.join(' · ')) : 'C1–C4 at defaults';
 }
@@ -386,7 +393,7 @@ function profilePanel(): HTMLElement {
         h('span', { class: 'slot-k', role: 'rowheader', title: s }, `C${s.slice(-1)}`),
         ...cols.map(([t, o, k, df]) => profileSelect(s, t, o, k, df))))),
     h('p', { class: 'help' }, h('b', {}, 'Yours, not the look\'s. '), 'Grain, NR, Sharp and Halo belong to each COLOR profile (C1–C4), not to a look: picking a look keeps them. ',
-      'Written to the starter BUNDLES.BIN on export. On the camera: Extras sector 1 (Grain) and 9 (NR). Grain needs v0.27 or later. ',
+      'Written to the starter BUNDLES.BIN on export. On the camera: Extras › Effects 1 Grain, 3 Halo (one dial, Yellow High … Off … Red High, v0.36), 5 Sharp and 6 NR. Grain needs v0.27 or later. ',
       'The preview\'s Profile grain shows one of these.'));
   d.addEventListener('toggle', () => { profilesOpen = d.open; try { localStorage.setItem('caduceus-profiles-open', d.open ? '1' : '0'); } catch { /* private mode */ } });
   return d;
@@ -873,8 +880,8 @@ function foldSummary(id: string, l: Look): string {
     case 'mono-colour-filter': { const f = l.advice.mono_filter; return f && f.colour !== 'none' ? `${f.colour[0].toUpperCase()}${f.colour.slice(1)} ${f.strength}` : 'None'; }
     case 'glow-clarity-and-halo': case 'glow-and-clarity': {
       const e = l.effect, base = !e ? 'Off' : e.type === 'clarity' ? `Clarity ${e.strength}` : `Glow ${e.strength}`;
-      const halo = cam().halo ? lookHalo(l).stage : 'off';
-      return halo !== 'off' ? `${base} · Halo ${halo}` : base;
+      const halo = cam().halo ? haloChoice(l) : 'off';
+      return halo !== 'off' ? `${base} · Halo ${haloLabel(halo)}` : base;
     }
     case 'lens-vignette-correction': return l.lens_correction ? 'Keep camera\'s' : 'Off';
     case 'art-effect': return artLabel(l.art_effect).replace(/ \(.*\)$/, '');

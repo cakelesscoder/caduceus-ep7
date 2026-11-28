@@ -35,7 +35,20 @@ export const SHARPS = ['camera', 'off'] as const;
 export type Sharp = (typeof SHARPS)[number];
 export const HALOS = ['look', 'off', 'low', 'med', 'high'] as const;   // slot byte +52 = index (0 = follow the look)
 export type Halo = (typeof HALOS)[number];
-export interface ProfileSettings { grain: FilmGrain; nr: Grain; sharp?: Sharp; halo?: Halo }
+// v0.36: halo_tint goes with a Low / Med / High override, as the camera's one Halo dial sets both (optional; older apps ignore it).
+export const PROFILE_HALO_TINTS = ['red', 'amber'] as const;
+export interface ProfileSettings { grain: FilmGrain; nr: Grain; sharp?: Sharp; halo?: Halo; halo_tint?: (typeof PROFILE_HALO_TINTS)[number] }
+/** The profile Halo as one choice, like the camera dial: 'look', 'off', '<tint>-<stage>', or a bare stage (no tint: the look's colour). */
+export function profileHalo(p: ProfileSettings): string {
+  const st = p.halo ?? 'look';
+  return st === 'look' || st === 'off' || !p.halo_tint ? st : `${p.halo_tint}-${st}`;
+}
+export function setProfileHalo(p: ProfileSettings, c: string): ProfileSettings {
+  const [a, b] = c.split('-');
+  const { halo_tint: _, ...rest } = p;
+  if (b === undefined) return { ...rest, halo: a as Halo };
+  return { ...rest, halo: b as Halo, halo_tint: a as (typeof PROFILE_HALO_TINTS)[number] };
+}
 export const defaultProfile = (): ProfileSettings => ({ grain: 'off', nr: 'off' });
 export const EFFECTS = ['none', 'bloom', 'halation', 'clarity'] as const;
 export const TINTS = ['neutral', 'red', 'amber', 'warm', 'cool'] as const;
@@ -331,6 +344,8 @@ export function parsePack(v: unknown): Pack {
       if (pr.nr === NR_HIGH) pr.nr = 'standard';   // NR High is OM-3 only
       if (ps.sharp !== undefined) pr.sharp = oneOf(ps.sharp, SHARPS, `${k} sharp`, 'camera');
       if (ps.halo !== undefined) pr.halo = oneOf(ps.halo, HALOS, `${k} halo`, 'look');
+      if (ps.halo_tint !== undefined && pr.halo && pr.halo !== 'look' && pr.halo !== 'off')
+        pr.halo_tint = oneOf(ps.halo_tint, PROFILE_HALO_TINTS, `${k} halo colour`, 'red');
       profiles[k as ColorSlot] = pr;
     }
   }

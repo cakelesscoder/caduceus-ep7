@@ -407,6 +407,10 @@ function profileBytes(b: Uint8Array, prof: ProfileSettings): Uint8Array {
   if (FW >= 27) b[B_GRAIN] = Math.max(0, FILM_GRAINS.indexOf(prof.grain));
   if (FW >= 28) b[B_SHARP] = prof.sharp === 'off' ? 1 : 0;
   if (FW >= 31) b[B_HALO] = Math.max(0, HALOS.indexOf(prof.halo ?? 'look'));
+  // v0.36: a coloured override sets the slot's tint too, as the camera dial does. A plain Glow- bloom (bloom, tint 0)
+  // keeps its colour, matching the camera rule that it can't be recoloured.
+  if (FW >= 31 && prof.halo_tint && prof.halo && prof.halo !== 'look' && prof.halo !== 'off' && !(b[28] === 1 && b[B_TINT] === 0))
+    b[B_TINT] = TINTS.indexOf(prof.halo_tint);
   return b;
 }
 
