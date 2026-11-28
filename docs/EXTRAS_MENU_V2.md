@@ -35,7 +35,7 @@ it counts for the `*` marker. **Profile** = your own choice, which a pick, Own, 
 | X10 | **Sharp** | **profile** | +51 | Camera / Off | Extras 10 | [?] |
 | X11 | Halo | the look's value, with a per-profile override | +52 (0 = the look's) | Look / Off / Low / Med / High | Extras 11 | no |
 | X12 | – | – | – | `Extras: 1-11 only` | – | – |
-| – | Bloom/halo tint | look | +45 | 0..4 | Panel only | – |
+| – | Halo colour (bloom_tint) | look | +45 | 0..4; camera writes red / amber | Effects 3 Halo row (v0.36; Panel too) | no |
 | – | Movie slot, AP slot | as COLOR | MOVIE.BIN, AP.BIN | same pages | Movie: LC INFO; AP: SCP INFO | Grain, Glow, Art and Halo locked (`…: stills`) |
 | – | LCD tint, Lowest S/S, arrow-key functions | global | stock sids (Monitor Adjust, 1147, 51/53) | stock lists | stock menus | – |
 
@@ -104,6 +104,13 @@ INFO order: **Film → Saturation → Saturation·All → Hue → Light → Effe
 | | 3 | Art | +46 | Off/Star/Pin Hole | look | old X5 |
 | | 4 | Lens shading (VigFix) | +49 | Off/Camera | look | old X8 |
 | | 5–12 | free (e.g. halo tint +45, vignette +30) | | | | reserve |
+
+**Built (v0.36, `patches/extras_pages`):** Effects 3 **Halo** is one row for strength and colour, dialled like Glow/Clarity:
+`Ylw High`, `Ylw Med`, `Ylw Low`, `Off`, `Red Low`, `Red Med`, `Red High` (`3 Halo Red Med`, `3 Halo Off`). It shows the halo the
+slot renders: the override +52, else the look's own (so after a Film pick it shows the look's halo, and there is no `Look`
+entry). A dial writes +52 = stage + 1 (Off = 1) and +45 (red: a 0 / 1 tint stays, else 1; yellow = amber, 2). A warm / cool look
+shows `Warm` / `Cool` until dialled. A plain Glow− slot (+28 = 1, +45 = 0) gets no yellow, so its bloom is never recoloured.
+Movie / AP: `Halo: stills`. Rows: 1 Grain 2 Glow/Clarity 3 Halo 4 Art 5 Sharp 6 NR 7 VigFix. Checks: `patches/extras_pages/verify.py`.
 | **C Colour** | 1 | WB A–B | +26 (+25.0) | −5..+5 | look | old X3 |
 | | 2 | WB G–M | +27 (+25.0) | −5..+5 | look | old X4 |
 | | 3 | Shadow tint colour | +53 | 12 wheel colours | look | split, new |

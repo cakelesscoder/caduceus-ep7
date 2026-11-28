@@ -1082,3 +1082,52 @@ BASE = the v0.32 chain + grain_g2, which has h2:
 white, Halo High, Grain Off then Grain Med. Examples: sunlit white walls or sky with a dark subject, or a sun-lit
 cockatoo or swan like PA211089 or PA221247. On v0.34 it saves with no halation. On 0.34a it gets the halo and saves
 within the usual few seconds. Then ten shots in a row with no freeze or restart.
+
+## 25. halo_800t: more scenes get a halo, in red-orange (issue #67; emulator-verified, not camera-tested)
+
+Layer after halation_h6: `... --extra halation_h6=patches/halation_h6/build.py --extra halo_800t=patches/halo_800t/build.py`.
+Parameters only: h6 is rebuilt with another `TUNE` (patches/halation_h6/build.py), same instructions, sizes and symbols;
+23 bytes of the h6 code differ (10 threshold adds, 10 shifts, the red tint row). No new memory.
+
+**Real 800T:** light through the emulsion reflects off the base (no rem-jet) and comes back through the red layer: a
+red-orange glow hugging bright points and clipped edges, strongest at the edge.
+
+| | h6 | halo_800t |
+|---|---|---|
+| Pass A sample | (Y − 224) >> 2: 228 → 1, 240 → 4, clipped 7 | (Y − 226) >> 1: 228 → 1, 232 → 3, 240 → 7, clipped 14 |
+| OR test of 8 samples | 228 | 228 (same work in pass A) |
+| Red row dY / dCb / dCr | 48 / −24 / 72 (crimson, about RGB 149, 4, 5 on black) | 54 / −36 / 64 (red-orange, about 144, 21, 0) |
+| Amber, warm, cool, gmax, blur, knee, coverage cap 4/5 | | unchanged |
+
+**Threshold.** The soft start stays at 228, and near-white samples count twice as much, so dim and small lights and
+specular edges get a halo where h6's was faint or none (test H: a Y 231 light changes 154 K bytes, h6 106 K). A first try,
+T 240 with no ramp below, lost the halo on 21 of 259 test frames: a look's curve often leaves lights and speculars at
+228–239 (keyboard backlights PB021339, the ruler and pen PB021377). Y alone cannot tell a lamp at 232 from a wall at
+232, so bright skies and walls over 228 glow at their edges as on h6. Frames with a halo (testdata, 259 unique, cap 4/5):
+h6 216, T 240 201, halo_800t 218.
+
+**Coverage cap: stays 4/5.** Above it (4 of the 259 frames, all overexposed daylight) the photo is near white, where
+the add is w = 255 − Y ≈ 0 and shows little. Without a cap those frames would cost 354–411 M (model: PB010029 83 %,
+PB010026 87 %, PB010082 96 %), over h6's envelope at 4/5 (357.8 M, §24), for no visible halo.
+
+**Cost [V emulator]** (`patches/halo_800t/verify.py BASE NEW --frames`, §23 harness, 5184 × 3888 at the camera bus,
+Halo High red, LOOKS.BIN loaded; instructions, pass C locks):
+
+| Frame | h6 | halo_800t |
+|---|---|---|
+| Night with lights (PB061747) | 28.43 M / 242 | 29.19 M / 255 (+3 %) |
+| Daylight under the cap (PA211016) | 97.64 M / 1072 | 99.09 M / 1091 (+1 %) |
+| Dense (PA211062) | 186.37 M / 2749 | 196.38 M / 3022 (+5 %) |
+| Sunrise (PA221251; no halo on h6) | 8.07 M / 0 | 9.78 M / 21 |
+| Cockatoo (PA211089, 75 %: h6's worst real frame) | 342.25 M / 3734 | 346.57 M / 3788 (+1 %) |
+| Wash, each its own (every pair glows) | 427.38 M | 427.14 M |
+| Worst lock: pass C / pass A | 109,776 / 32,626 | 109,776 / 20,881 (cap 120,000) |
+
+Every frame is within h6's envelope at cap 4/5 (357.8 M, §24); the worst case (wash) and the worst lock do not grow.
+Pass A is the same work or less.
+
+**Verified:** P, M (NEW == model with this TUNE, BASE == with h6's; red High, amber Med), H, G (Halo Off, no halation:
+untouched), I (above; every frame NEW == model). Pictures: `sim/halation_compare.py OUT [--frame JPEG]`.
+
+**Camera test:** night street (white LEDs, a lamp, a lit sign, keyboard-style backlights), CineStill800 Halo Med/High:
+red-orange glow right around the lights, including dim ones; a bright daylight frame saves no slower than v0.35.

@@ -1,7 +1,8 @@
 /* Tinted halation h6 (patches/halation_h6; ep7-firmware, our own code). docs/HALATION_RED.md "h6".
  * The passes of patches/halation (h2, v0.31), with the same integers and the same photo, built to cost less:
- *   A  Y of every 2nd pixel on every 4th row: cell += (Y - T) >> 2, saturating at 248 (64 x 64 px cells, u8). Eight samples
- *      are OR-ed and compared once (an OR below T + 4 means none of them adds anything); a cell at 248 is skipped;
+ *   A  Y of every 2nd pixel on every 4th row: cell += (Y - T) >> S, saturating at 248 (64 x 64 px cells, u8). Eight samples
+ *      are OR-ed and compared once (an OR below T + 2^S means none of them adds anything); a cell at 248 is skipped;
+ *      T, S and the tint rows are build.py TUNE (h6: T 224, S 2; patches/halo_800t: T 226, S 1, red-orange row);
  *   B  two [1 2 1] / 4 passes per axis, in place; u = min(255, 21 v >> 3), g = (u (511 - u) >> 8) gmax >> 8;
  *      no halation when no cell or more than {cov_num}/{cov_den} of the cells have g >= 16 (build.py COVER; h2: 1/3);
  *   C  per row, per 32-pair strip k between cell centres k - 1 and k: a = lv(k - 1), b = lv(k), v = 64 a + 2 (b - a) j,
@@ -21,7 +22,8 @@
  * (24) pitch, (28) GW, (32) GH, (36) grid, (40) block to free, (44) cells, then the band's end, (48) gmax, then the band, (52) tint row,
  * (56) rows per step, (60) pass (0 A, 1 C), (64) grid words, then band row r0, (68) r1 - r0, (72) first strip that can glow, (76) last. */
  .set T_THR, {thr}
- .set T_HIT, {thr}+4
+ .set T_SH, {shift}
+ .set T_HIT, {thr}+(1<<{shift})
  .set SAT, 248
  .set CAP_NET, {cap}-{e_lock}
  .set EC_PAIR, {ec_pair}
@@ -570,7 +572,7 @@ h6_wk:
  cmp T_HIT,d0
  bcs 83f
  add -T_THR,d0
- lsr 2,d0
+ lsr T_SH,d0
  add d0,d2
 83:
  .endm
@@ -588,7 +590,7 @@ h6_wk:
  cmp T_HIT,d0
  bcs 84b
  add -T_THR,d0
- lsr 2,d0
+ lsr T_SH,d0
  add d0,d2
  bra 84b
 85:

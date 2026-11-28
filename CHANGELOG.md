@@ -3,6 +3,16 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
+## v0.36 — 2026-11-29 (beta)
+
+- **Hue turns the right way (#63):** per-colour Hue on the camera turned the opposite way to the Control Panel and to every look's design, so Faux IR turned skies and cyans into flat green and Classic Neg sent cyans green. The camera's hue table now has the documented sign (`patches/hue_dir`, 28 bytes of data). Hue 0 and cards without `LOOKS.BIN` are unchanged. **Hue values you set by hand on the camera before v0.36 now turn the other way: flip their sign.**
+- **Better CineStill halation (#67):** the red glow is red-orange instead of crimson, and dim lights, backlights and reflections now glow too (the glow starts at the same brightness as before and builds faster towards white). Same code, new settings: on real frames it costs about the same as v0.35, and no frame is slower than v0.35's slowest (`docs/HALATION_RED.md` §25).
+- **Halo colour on the camera:** Extras › Effects 3 **Halo** is now one dial, Ylw High / Med / Low ← Off → Red Low / Med / High. A Film pick sets the look's own halo; a plain Glow− look can't be turned yellow, so its bloom keeps its colour. Movie and AP: `Halo: stills`.
+- **Standard 1.3 looks** (the new default `LOOKS.BIN`): Standard 1.2 with Polaroid's halo as Ylw Low (was warm, which the camera dial doesn't offer). Every other look is unchanged; with the hue fix they now render as designed. 1.2 and older stay selectable in the Control Panel.
+- **Control Panel:** the Halo control is the same single choice as the camera; a warning shows when a look's saturation reaches both −5 and +5, which blanks its name on the camera's Film page (#62). A new **Extras** group in the pack picker holds single looks, starting with **Memento** (an instant-film look from Polaroid, with clarity and a softer top end).
+- **Known issue (#66):** in XPan (65:24), moving the Profile lever from COLOR or MONO back to the centre can freeze the camera (battery pull needed). Until it's fixed, switch the aspect back to 4:3 before moving the lever off.
+- Firmware screen shows `Caduceus: 0.36`. Card files: new `LOOKS.BIN` (Standard 1.3); BUNDLES.BIN, MOVIE.BIN and AP.BIN unchanged.
+
 ## v0.35 installer fix — 2026-11-29
 
 Builder only: firmware and card files are unchanged, and the built files are byte-identical to v0.35.

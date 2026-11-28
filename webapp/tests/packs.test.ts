@@ -9,9 +9,10 @@ import { targetById } from '../src/targets';
 describe('preset packs', () => {
   it('ids are unique and the default is Standard 1.2', () => {
     expect(new Set(PRESETS.map((p) => p.id)).size).toBe(PRESETS.length);
-    expect(DEFAULT_PRESET).toBe('standard-1.2');
-    expect(presetsOfKind('library').map((p) => p.label)).toEqual(['Standard 1.2', 'Standard 1.1', 'Standard 1.0']);
+    expect(DEFAULT_PRESET).toBe('standard-1.3');
+    expect(presetsOfKind('library').map((p) => p.label)).toEqual(['Standard 1.3', 'Standard 1.2', 'Standard 1.1', 'Standard 1.0']);
     expect(presetsOfKind('mood').map((p) => p.name)).toEqual(['Tokyo Nights', 'Tokyo Days', 'Autumn', 'Summer', 'Winter', 'Film Noir']);
+    expect(presetsOfKind('extra').map((p) => p.pack.looks.map((l) => l.name))).toEqual([['Memento']]);
   });
 
   for (const p of presetsOfKind('mood')) it(`${p.label}: a small themed pack with starter slots, no profile settings`, () => {
@@ -46,6 +47,20 @@ describe('preset packs', () => {
     expect(l.curve).toBe('auto');
     expect(l.matrix).toEqual([6, -2, 2, 8, -4, 6]);
     for (const x of PRESETS.find((p) => p.id === 'standard-1.1')!.pack.looks) { expect(x.curve).toBeUndefined(); expect(x.matrix).toBeUndefined(); }
+  });
+
+  it('Standard 1.3 is 1.2 with Polaroid\'s warm glow as a Yellow (amber) Low halo, nothing else (docs/PACKS.md)', () => {
+    const p12 = PRESETS.find((p) => p.id === 'standard-1.2')!.pack, p13 = PRESETS.find((p) => p.id === 'standard-1.3')!.pack;
+    expect(p13.looks.map((l) => l.name)).toEqual(p12.looks.map((l) => l.name));
+    expect(p13.slots).toEqual(p12.slots);
+    for (const [i, l] of p13.looks.entries()) {
+      const o = p12.looks[i];
+      if (l.name === 'Polaroid') {
+        expect(o.effect).toEqual({ type: 'bloom', strength: 2, tint: 'warm' });
+        expect(l.effect).toEqual({ type: 'bloom', strength: 2, tint: 'amber' });
+        expect({ ...l, effect: null }).toEqual({ ...o, effect: null });
+      } else expect(l).toEqual(o);
+    }
   });
 
   it('a look added from 1.1 resets to 1.1; a pre-pack save (plain origin) stays Standard 1.0', () => {

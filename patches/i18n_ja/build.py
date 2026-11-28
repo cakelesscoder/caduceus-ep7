@@ -59,6 +59,7 @@ LABELS = {
     'Mix: COLOR 1-4': ('配色: COLOR 1-4', W),
     'Grain: stills': ('粒状: 静止画のみ', W), 'Glow: stills': ('グロー: 静止画のみ', W),
     'Art: stills': ('アート: 静止画のみ', W), 'Halo: stills': ('ハロー: 静止画のみ', W),
+    '3 Halo Red High': ('3 ハロー 赤 強', W), '3 Halo Ylw High': ('3 ハロー 黄 強', W),   # Halo row (v0.36): 'High' alone is 明部
     # tokens (matched longest first, at word starts)
     'Saturation': ('彩度', T), 'Hue': ('色合い', T), 'Light': ('明度', T), 'All': ('全色', T),
     'Film': ('フィルム', F), 'Extras': ('詳細設定', T),
@@ -71,6 +72,7 @@ LABELS = {
     'WB Amber/Blue': ('WB アンバー/ブルー', T), 'WB Green/Mag.': ('WB グリーン/マゼンタ', T),
     'Blacks': ('黒レベル', T), 'Whites': ('白レベル', T), 'NR': ('ノイズ低減', T), 'Camera': ('本体設定', T),
     'Std': ('標準', T), 'VigFix': ('減光補正', T), 'Sharp': ('シャープ', T), 'Halo': ('ハロー', T),
+    'Ylw': ('黄', T),                                    # Halo row amber (the token table is full: 18 B left before it)
     'Shadow': ('暗部', T), 'High': ('明部', T),          # split tone: the camera's own Hi. & Sh. words (明部&暗部)
     '5 Shadow': ('5 暗部色', T), '6 Shadow': ('6 暗部強度', T),                  # colour vs strength
     '7 High': ('7 明部色', T), '8 High': ('8 明部強度', T),

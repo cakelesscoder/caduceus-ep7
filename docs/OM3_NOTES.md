@@ -2,16 +2,18 @@
 
 [androidfanman/caduceus-om3](https://github.com/androidfanman/caduceus-om3) (Apache-2.0, read at `daa453b`, its v0.20) is a camera-tested OM-3 port in the Caduceus family. Details are in its `docs/DEVELOPER_NOTES.md` and `docs/FORMATS.md`. OM-3 addresses don't apply to the E-P7.
 
-## Open question: hue direction
+## Hue direction (issue #63)
 
-The two bodies' camera results point opposite ways for a positive hue value, though both write the same native value (`-1000 × UI`):
+Both bodies write the same native value (`-1000 × UI`), and both turn a positive hue toward the **next** sector of Y O OR R M V B BC C GC G YG:
 
 | Body | Evidence | + moves |
 |---|---|---|
-| E-P7 | Test 7b: greens +7 gave teal (`WORKLOG.md`). One test | Toward the lower-numbered neighbour (Green → Green-cyan) |
+| E-P7 | Issue #63: colour-wheel photos with Faux IR and Classic Neg. Red +7 went magenta, yellow −7 green, cyan +7 green; a preview with the sign flipped matches the photos | Toward the higher-numbered neighbour |
 | OM-3 | Its `USING.md` and developer notes: "camera-tested direction" | Toward the higher-numbered neighbour (Yellow → Orange, Blue → Blue-cyan) |
 
-**Left for later.** The Control Panel copies hue numbers across unchanged, as the OM-3 project's own panel does, so a look's hue shifts may go the other way on an OM-3. A fair test needs both cameras shooting the same scene with the same setting. `sim/pipeline.py` also still calls the E-P7 direction unverified.
+The shared look format, the Control Panel preview (`webapp/src/preview.ts`), `sim/pipeline.py` and every look in the packs mean the other way: + toward the **previous** sector (red + → orange, green + → green-cyan; [FILM_SIMS.md](FILM_SIMS.md) §4). So looks with big hue values went wrong on the camera (Faux IR's sky turned green). The E-P7 fix keeps the format and flips the camera: `patches/hue_dir` writes `+1000 × UI`. The earlier single E-P7 test (test 7b, "greens +7 gave teal") disagrees with this and is not explained.
+
+**For the OM-3 export:** the OM-3 copies hue numbers unchanged, so on an OM-3 every look's hue shifts still go the other way. The fix there is to negate hue in the OM-3 export target or in the OM-3 firmware's table; that is the OM-3 port's call.
 
 ## Ideas to assess later
 

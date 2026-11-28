@@ -64,6 +64,8 @@ LABELS = {
     'Blacks': ('黑色色阶', False), 'Whites': ('白色色阶', False), 'NR': ('降噪', False), 'Camera': ('默认', False),
     'Std': ('标准', False), 'VigFix': ('暗角校正', False), 'Sharp': ('锐化', False), 'Halo': ('光环', False),
     'Shadow': ('阴影', False), 'High': ('高光', False),
+    'Ylw': ('黄', False), 'Warm': ('暖', False), 'Cool': ('冷', False),               # Halo row colours (v0.36)
+    'Red High': ('红 高', False), 'Ylw High': ('黄 高', False), 'Warm High': ('暖 高', False), 'Cool High': ('冷 高', False),
     '5 Shadow': ('5 阴影色调', False), '6 Shadow': ('6 阴影强度', False),       # #46: colour vs strength
     '7 High': ('7 高光色调', False), '8 High': ('8 高光强度', False),
     'Yellow': ('黄', False), 'Orange': ('橙', False), 'Or-Red': ('橙红', False), 'Red': ('红', False),

@@ -1,7 +1,7 @@
 /* E-P7 1.1 Extras pages (ep7-firmware, our own code). docs/EXTRAS_MENU_V2.md option B, "Build log".
  *
  * The one Extras wheel page (axis X = {x_axis}) becomes two pages, chosen by the sub-page byte P+{sub} (bit 0):
- *   0 Effects:        1 Grain  2 Glow/Clarity  3 Halo  4 Art  5 Sharp  6 NR  7 VigFix          8-12 empty
+ *   0 Effects:        1 Grain  2 Glow/Clarity  3 Halo (strength + colour)  4 Art  5 Sharp  6 NR  7 VigFix  8-12 empty
  *   1 Colour & Light: 1 WB A-B  2 WB G-M  3 Blacks  4 Whites  5 Shadow colour  6 Shadow strength
  *                     7 Highlight colour  8 Highlight strength                                 9-12 empty
  * INFO (ed_info k_step, first two instructions -> jmp xp_step): Light -> Effects (sub 0) -> Colour & Light (sub 1) ->
@@ -15,16 +15,23 @@
  *          own decode: colour >= 12, strength 0 or outside -5..5 = off). Colour list -6..+6 (13 entries, facade
  *          +24/+28/+36): 0 Off, +1..+6 = colours 0..5, -6..-1 = colours 6..11. Strength -5..+5 (stock list);
  *          a negative strength is the opposite tint (split_tone multiplies st_k by the signed strength);
+ *   0x14   Halo, one row for strength and colour (v0.36): list -3..+3 = Ylw High, Ylw Med, Ylw Low, Off, Red Low, Red Med,
+ *          Red High. Shown: the halo the slot renders (hl_stg: +52 1..4 = Off / Low / Med / High, 0 = the look's: effect 2,
+ *          or 1 with +45 1..4, strength +29 1-2 Low, 3-4 Med, 5 High), coloured by +45 (1..4, else red; 2 amber = the
+ *          minus side; warm / cool show by name on the plus side until dialled). Writes +52 = stage + 1 (Off = 1) and +45:
+ *          red keeps a 0 / 1 tint, else 1; amber = 2. A plain Glow- slot (+28 = 1, +45 = 0) gets no amber (its bloom is
+ *          never recoloured); an unchanged value writes nothing. Movie / AP: `Halo: stills`;
  *   0x20   empty: reads 0, writes nothing.
  * Movie / AP (P2 / P3 swapped in, ap_xb): the old locks come from ap_xg / ap_xs / ap_gd on the translated id; split
  * fields read 0 and write nothing (MOVIE.BIN / AP.BIN keep +53..63 at 0).
  * Guide label: while xp_guide runs the old chain (ap_gd), P+{sub} bits 4..7 hold the cursor the chain should see
  * (old sector + 1, or 12), and xp_get answers the cursor setting (1091/1096/1097/1686) with it; afterwards the old
  * label's leading number is replaced by the new sector number, or the label is ours (split / empty).
- * Stores: heap P (+{sub}, slot +62/+63, dirty +{dirty}), the view's label, the stack. No absolute stores, no mul/div.
+ * Stores: heap P (+{sub}, slot +45 / +62 / +63, dirty +{dirty}), the view's label, the stack. No absolute stores, no mul/div.
+ * Code and xp_map in .xpc; the label strings and pointer tables in .xpd and the Halo helpers xp_hs / xp_hv in .xph (DCLAIM).
  */
  .am33_2
- .text
+ .section .xpc,"ax"
  .global _start
 _start:
 xp_ret0:                          /* sdk sub-command words api / starttimer / stoptimer: the shell reaches no claim code */
@@ -141,6 +148,78 @@ xp_sv:
 9:
  retf [],0
 
+ .section .xph,"ax"                /* the Halo helpers: code in the data claim's top (DCLAIM, build.py HAT) */
+/* xp_hs: Halo. a2 = P, d2 = 64 slot + n -> d0 = stage 0..3 | tint 1..4 << 4 | 0x80 plain Glow- (+28 = 1, +45 = 0);
+ * a2 = P + 64 slot (slot byte b at (32 + b,a2)). Uses d0, d1, a2. Called as xp_sv. */
+xp_hs:
+ mov d2,d0
+ and 0xc0,d0
+ add d0,a2
+ movbu (84,a2),d0                 /* +52: the Extras override */
+ cmp 0,d0
+ beq 2f
+ add -1,d0
+ cmp 4,d0
+ bcs 5f
+ clr d0
+ bra 5f
+2:
+ movbu (60,a2),d1                 /* 0: the look's (hl_auto) */
+ cmp 2,d1
+ beq 3f
+ cmp 1,d1
+ bne 4f
+ movbu (77,a2),d1
+ cmp 0,d1
+ beq 4f
+3:
+ movbu (77,a2),d1
+ cmp 5,d1
+ bcc 4f
+ movbu (61,a2),d0                 /* +29 strength 1..5 -> 1 1 2 2 3 */
+ add -1,d0
+ cmp 5,d0
+ bcc 4f
+ lsr 1,d0
+ inc d0
+ bra 5f
+4:
+ clr d0
+5:
+ movbu (77,a2),d1                 /* tint 1..4, else red */
+ add -1,d1
+ cmp 4,d1
+ bcs 6f
+ clr d1
+6:
+ inc d1
+ asl 4,d1
+ or d1,d0
+ movbu (77,a2),d1
+ cmp 0,d1
+ bne 7f
+ movbu (60,a2),d1
+ cmp 1,d1
+ bne 7f
+ or 0x80,d0
+7:
+ retf [],0
+
+/* xp_hv: d0 = xp_hs code -> d0 = value -3..+3 (amber minus). Uses d1. Called as xp_sv. */
+xp_hv:
+ mov d0,d1
+ and 3,d0
+ and 0x70,d1
+ cmp 0x20,d1
+ bne 1f
+ mov d0,d1
+ clr d0
+ sub d1,d0
+1:
+ retf [],0
+xp_hend:
+
+ .section .xpc,"ax"
 xp_get:                           /* facade +8 GetValue (CALLS: d0 id, a1 out; (0,sp) = return = MDR) */
  cmp 0,a1
  beq g_next
@@ -154,6 +233,8 @@ xp_get:                           /* facade +8 GetValue (CALLS: d0 id, a1 out; (
  bcs g_old
  cmp 0x20,d3
  beq g_zero
+ cmp 0x14,d3
+ beq g_hc
  add -4,sp
  call xp_sw,[],4
  add 4,sp
@@ -197,6 +278,17 @@ g_old:                            /* id of the old sector */
  sub d2,d0
  add d3,d0
  bra g_miss
+g_hc:                             /* Halo: -3..+3 (Movie / AP: 0) */
+ add -4,sp
+ call xp_sw,[],4
+ add 4,sp
+ cmp 1,d0
+ beq g_zero
+ add -4,sp
+ call xp_hs,[],0
+ call xp_hv,[],0
+ add 4,sp
+ bra g_val
 g_zero:
  clr d0
 g_val:
@@ -230,7 +322,15 @@ xp_def:                           /* facade +152 GetDefault (CALLS: d0 id, a1 ou
  bra d_miss
 1:
  clr d0                           /* split (Off / 0) and empty sectors */
+ cmp 0x14,d3
+ bne 2f
+ add -4,sp                        /* Halo: the shown value, so a reset changes nothing */
+ call xp_hs,[],0
+ call xp_hv,[],0
+ add 4,sp
+2:
  mov d0,(a1)
+ clr d0
  mov (12,sp),d3
  mov d3,mdr
  movm (sp),[d2,d3,a2]
@@ -242,7 +342,7 @@ d_miss:
 d_next:
  jmp ep7_def_next
 
-/* facade +24 count / +28 value by index / +36 available: the split colour sectors get the list -6..+6 */
+/* facade +24 count / +28 value by index / +36 available: the split colour sectors get the list -6..+6, Halo -3..+3 */
  .macro LHIT miss
  movm [d2,d3,a2],(sp)
  add -12,sp
@@ -251,8 +351,11 @@ d_next:
  cmp 0x10,d3
  beq 7f
  cmp 0x12,d3
+ beq 7f
+ cmp 0x14,d3
  bne \miss
 7:
+ mov d3,a0                        /* the entry (a0 is free in these three methods) */
  mov (12,sp),d3
  mov d3,mdr
  movm (sp),[d2,d3,a2]
@@ -266,6 +369,12 @@ d_next:
 
 xp_cnt:                           /* CALLS: d0 id -> d0 count */
  LHIT 9f
+ mov a0,d0
+ cmp 0x14,d0
+ bne 1f
+ mov 7,d0
+ rets
+1:
  mov 13,d0
  rets
 9:
@@ -273,9 +382,18 @@ xp_cnt:                           /* CALLS: d0 id -> d0 count */
 
 xp_val:                           /* CALLS: d0 id, d1 index, a1 out or 0 -> d0 value */
  LHIT 9f
+ mov a0,d0
+ cmp 0x14,d0
+ bne 2f
+ mov d1,d0
+ exthu d0
+ add -3,d0
+ bra 3f
+2:
  mov d1,d0
  exthu d0
  add -6,d0
+3:
  cmp 0,a1
  beq 1f
  mov d0,(a1)
@@ -286,6 +404,17 @@ xp_val:                           /* CALLS: d0 id, d1 index, a1 out or 0 -> d0 v
 
 xp_av:                            /* CALLS: d0 id, d1 value -> d0 1 available */
  LHIT 9f
+ mov a0,d0
+ cmp 0x14,d0
+ bne 2f
+ clr d0
+ cmp -3,d1
+ blt 1f
+ cmp 3,d1
+ bgt 1f
+ mov 1,d0
+ bra 1f
+2:
  clr d0
  cmp -6,d1
  blt 1f
@@ -330,7 +459,9 @@ xp_set:                           /* `call xp_set,[d2,d3,a2],16` at 0x607fa355: 
  bne s_ref
  call xp_sw,[],4
  cmp 1,d0
- beq s_ref                        /* Movie / AP: split stays 0 */
+ beq s_ref                        /* Movie / AP: split and Halo stay as they are */
+ cmp 0x14,d3
+ beq s_hc
  mov d2,d0
  and 0xc0,d0
  add d0,a2
@@ -402,12 +533,49 @@ xp_set:                           /* `call xp_set,[d2,d3,a2],16` at 0x607fa355: 
  or d1,d0
 s_put:
  movbu d0,(94,a2)
+s_dirty:
  movhu ({state}),d2               /* dirty: the editor saves the card on the next half-press */
  add -1,d2
  mov d2,a2
  add {pool},a2
  mov 1,d2
  movbu d2,({dirty},a2)
+s_hc:                             /* Halo: +52 = stage + 1 (Off 1) and the tint; unchanged -> nothing */
+ call xp_hs,[],0
+ mov d0,d3                        /* code */
+ call xp_hv,[],0                  /* value now */
+ mov (16,sp),d1
+ cmp -3,d1
+ blt s_ref
+ cmp 3,d1
+ bgt s_ref
+ cmp d0,d1
+ beq s_ref
+ cmp 0,d1
+ bne 1f
+ mov 1,d0                         /* Off */
+ movbu d0,(84,a2)
+ bra s_dirty
+1:
+ blt 2f
+ movbu (77,a2),d0                 /* red: a 0 / 1 tint stays, warm / cool / amber -> 1 */
+ cmp 2,d0
+ bcs 3f
+ mov 1,d0
+ movbu d0,(77,a2)
+ bra 3f
+2:
+ btst 0x80,d3                     /* amber: never on a plain Glow- slot */
+ bne s_ref
+ mov 2,d0
+ movbu d0,(77,a2)
+ clr d0
+ sub d1,d0
+ mov d0,d1
+3:
+ inc d1                           /* +52 = stage + 1 */
+ movbu d1,(84,a2)
+ bra s_dirty
 s_ref:                            /* the manager with the id's unchanged S value: its listeners redraw this sector */
  mov (4,sp),d0
  call ep7_sget,[],4
@@ -543,6 +711,8 @@ q_run:
  mov xp_t_e1,a2
  bra q_put1
 4:
+ cmp 0x14,d0
+ beq q_hc
  mov xp_t_lock,a2
  call xp_sw,[],4
  cmp 1,d0
@@ -573,6 +743,40 @@ q_run:
  asl2 d0
  add d0,a0
  mov (a0),a0                      /* suffix */
+ bra q_put2
+q_hc:                             /* Halo: "3 Halo <Red|Ylw|Warm|Cool> <Low|Med|High>" or "3 Halo Off"; Movie / AP "Halo: stills" */
+ mov xp_t_hcs,a2
+ call xp_sw,[],4
+ cmp 1,d0
+ beq q_put1
+ mov d2,(4,sp)                    /* keep the chain's d0 (d2) */
+ movhu ({state}),d3
+ add -1,d3
+ mov d3,a2
+ add {pool},a2
+ mov (12,sp),d2
+ call xp_hs,[],0
+ mov (4,sp),d2
+ mov d0,d1
+ and 3,d0
+ bne 1f
+ mov xp_t_hoff,a2
+ bra q_put1
+1:
+ mov d1,d3                        /* name index 3 (tint - 1) + stage - 1 */
+ lsr 4,d3
+ and 7,d3
+ add -1,d3
+ mov d3,d1
+ add d1,d1
+ add d3,d1
+ add d0,d1
+ add -1,d1
+ asl2 d1
+ mov xp_hln,a0
+ add d1,a0
+ mov (a0),a0
+ mov xp_t_hl,a2
  bra q_put2
 q_num:                            /* old sector label: leading number -> new sector number */
  movhu (52,a3),d0
@@ -640,13 +844,19 @@ q_out:
  ret [d2,d3,a2,a3],32
 
  .balign 4
-xp_map:                           /* [sub][n]: old sector index, 0x10 + split field, 0x20 empty */
- .byte 0, 1, 10, 4, 9, 8, 7, 0x20, 0x20, 0x20, 0x20, 0x20
+xp_map:                           /* [sub][n]: old sector index, 0x10 + split field, 0x14 Halo, 0x20 empty */
+ .byte 0, 1, 0x14, 4, 9, 8, 7, 0x20, 0x20, 0x20, 0x20, 0x20
  .byte 2, 3, 5, 6, 0x10, 0x11, 0x12, 0x13, 0x20, 0x20, 0x20, 0x20
+xp_cend:
+
+ .section .xpd,"a"
+ .balign 4
 xp_pre:
  .long xp_p0, xp_p1, xp_p2, xp_p3
 xp_col:
  .long xp_c6, xp_c7, xp_c8, xp_c9, xp_c10, xp_c11, xp_off, xp_c0, xp_c1, xp_c2, xp_c3, xp_c4, xp_c5
+xp_hln:                           /* Halo names [tint 1..4][stage 1..3] */
+ .long xp_h0, xp_h1, xp_h2, xp_h3, xp_h4, xp_h5, xp_h6, xp_h7, xp_h8, xp_h9, xp_h10, xp_h11
 xp_num:
  .long xp_n0, xp_n1, xp_n2, xp_n3, xp_n4, xp_n5, xp_n6, xp_n7, xp_n8, xp_n9, xp_n10
 xp_p0: .asciz "5 Shadow "
@@ -678,6 +888,21 @@ xp_n8: .asciz "+3"
 xp_n9: .asciz "+4"
 xp_n10: .asciz "+5"
 xp_t_e0: .asciz "Effects: 1-7"
+xp_t_hl: .asciz "3 Halo "
+xp_t_hoff: .asciz "3 Halo Off"
+xp_t_hcs: .asciz "Halo: stills"
+xp_h0: .asciz "Red Low"
+xp_h1: .asciz "Red Med"
+xp_h2: .asciz "Red High"
+xp_h3: .asciz "Ylw Low"
+xp_h4: .asciz "Ylw Med"
+xp_h5: .asciz "Ylw High"
+xp_h6: .asciz "Warm Low"
+xp_h7: .asciz "Warm Med"
+xp_h8: .asciz "Warm High"
+xp_h9: .asciz "Cool Low"
+xp_h10: .asciz "Cool Med"
+xp_h11: .asciz "Cool High"
 xp_t_e1: .asciz "Colour: 1-8"
 xp_t_lock: .asciz "Split: COLOR 1-4"
 xp_end:

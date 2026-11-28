@@ -81,6 +81,15 @@ COVER_TEST = {                            # d0 = count of cells with g >= 16; 18
     (4, 5): ' mov d0,d1\n asl2 d0\n add d1,d0\n beq h6_exit\n mov (44,sp),d1\n asl2 d1\n cmp d1,d0\n bhi h6_exit\n nop',  # 5 count: 0, or > 4 cells
     (1, 1): ' cmp 0,d0\n beq h6_exit\n mov (44,sp),d1\n cmp d1,d0\n bhi h6_exit\n nop\n nop\n nop',                    # measurement only: no cap
 }
+# ---- the look of the halo: pass A threshold T and sample shift S (cell += (Y - T) >> S), and the tint rows (dY, dC0, dC1).
+# h6 = patches/halation's THR and TINTS; patches/halo_800t rebuilds the same code with its own TUNE (issue #67).
+TUNE = dict(thr=HB.THR, shift=2, tints=dict(HB.TINTS))
+
+
+def tint_rows(tune, swap):
+    return [(y, c1, c0) if swap else (y, c0, c1) for y, c0, c1 in (tune['tints'][n] for n in HB.ORDER)]
+
+
 # ---- the lock budget
 HL_CAP = 120000                           # instructions of our own work under one lock, at most (a row over it alone goes alone)
 E_LOCK = 300                              # the lock's own share: gc_open after the lock is taken, the close before the unlock
@@ -219,10 +228,10 @@ def check_l(spec):
             raise SystemExit(f'{name} holds L+{t["lo"]}..{t["hi"]}: collides with the halation grid at L+{L_LO}..{L_HI}')
 
 
-def source(hl):
-    tl = '\n'.join(' .long ' + ','.join(str(v) for v in r) for r in HB.tint_rows(hl['swap']))
+def source(hl, tune=TUNE):
+    tl = '\n'.join(' .long ' + ','.join(str(v) for v in r) for r in tint_rows(tune, hl['swap']))
     s = (HERE / 'h6.s.in').read_text()
-    sub = dict(thr=hl['thr'], cap=HL_CAP, cov_num=COVER[0], cov_den=COVER[1], cov_test=COVER_TEST[COVER], e_lock=E_LOCK, ea_sample=EA_SAMPLE, ea_row=EA_ROW, ec_pair=EC_PAIR, ec_seg=EC_SEG, ec_row=EC_ROW,
+    sub = dict(thr=tune['thr'], shift=tune['shift'], cap=HL_CAP, cov_num=COVER[0], cov_den=COVER[1], cov_test=COVER_TEST[COVER], e_lock=E_LOCK, ea_sample=EA_SAMPLE, ea_row=EA_ROW, ec_pair=EC_PAIR, ec_seg=EC_SEG, ec_row=EC_ROW,
                fmagic=hex(ST.FMAGIC), lmagic=hex(ST.LMAGIC), ltag=ST.LTAG, lback=ST.LBACK, loff=L_LO, tailw=(L_HI - L_LO) // 4,
                npool2=hex(-ST.POOL2 & 0xffffffff), liml=hex(ST.POOL2_END - ST.POOL2 - L_HI + 1),
                tint=tl, gmax=','.join(map(str, hl['gmax'])), ztab=','.join(map(str, ztab())))
@@ -240,15 +249,15 @@ def stores():
     return ok
 
 
-def build_code(spec):
+def build_code(spec, tune=TUNE):
     g = {k: int(v, 16) for k, v in spec['grain_cpu']['symbols'].items()}
     syms = dict(gc_open=g['gc_open'], ep7_ap_p=ST.AP_P, **{k: T1.SYMS[k] for k in ('ep7_flush', 'ep7_modeset', 'ep7_unlock', 'ep7_malloc', 'ep7_free')})
-    code, lst, sy, _ = B3.assemble(source(spec['halation']), AT, syms)
+    code, lst, sy, _ = B3.assemble(source(spec['halation'], tune), AT, syms)
     if sy['h6_run'] != AT or AT + len(code) > CLAIM[1] - GUARD:
         raise SystemExit(f'{len(code)} B does not fit')
     if sy['h6_tint'] % 4:
         raise SystemExit('h6_tint misaligned')
-    tb = b''.join(struct.pack('<3i', *r) for r in HB.tint_rows(spec['halation']['swap'])) + bytes(spec['halation']['gmax']) + bytes(ztab())
+    tb = b''.join(struct.pack('<3i', *r) for r in tint_rows(tune, spec['halation']['swap'])) + bytes(spec['halation']['gmax']) + bytes(ztab())
     if code[sy['h6_tint'] - AT:] != tb or sy['h6_end'] != AT + len(code):
         raise SystemExit('tables')
     ins = B3.disasm(code, AT, sy['h6_tint'])

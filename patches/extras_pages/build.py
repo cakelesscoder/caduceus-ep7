@@ -11,7 +11,10 @@ apply(spec, version) -> spec. Edits (every old word is checked to hold what the 
   - guide part word 0x6025aa98 (ap_gd) -> xp_guide;
   - ed_info k_step 0x601e3059 (`movbu (684,a2),d0; mov 2,d1`, 6 B) -> `jmp xp_step; nop`;
   - code in a sec-5 claim of the dead `sdk api` shell handlers (CODE_SPACE_SURVEY §2), with the three `sdk` sub-command
-    words api / starttimer / stoptimer -> xp_ret0 (`clr d0; rets`) so no console input reaches the claim.
+    words api / starttimer / stoptimer -> xp_ret0 (`clr d0; rets`) so no console input reaches the claim;
+  - v0.36: the label strings and their pointer tables in a second claim DCLAIM (same dead handlers), and Effects 4 =
+    Halo = one row for strength and colour (+52 and +45 bloom_tint, the shared fields; xp.s.in has the rules), in place of
+    the old Halo sector: -3..+3 = Ylw High .. Off .. Red High.
 No slot-format change: old fields keep their bytes; split tone is slot +62/+63 as patches/split_tone reads it.
 """
 import argparse, copy, importlib.util, json, struct
@@ -36,11 +39,14 @@ SB3, B3 = ST.SB3, LE.B3
 BASE, STOCK = 0x60020020, ST.STOCK
 
 CLAIM = (0x607c9420, 0x607c9c20)          # sec 5, 2 KB of the dead sdk-api handlers, past the (unbuilt) overlay claim
+DCLAIM = (0x607d3400, 0x607d3800)         # sec 5, 1 KB strings / tables, inside the run 0x607d33cd..0x607d39dd into which no
+# reference from outside the dead code points (scan of 0x607c9c20..0x607e87c5 on the v0.36 image, four aliases + rel encodings)
 # naive scan hit into the claim, dis-checked: byte offset 3 inside the aligned sec-5 pointer table 0x60b814e0.. (words
 # 0x60a07d13 / 0x60a07c97), not an address use
 PINS = {0x60b814f3: '60977ca0'}
 GUARD = 16
-AT = CLAIM[0] + GUARD
+AT, DAT, HAT = CLAIM[0] + GUARD, DCLAIM[0] + GUARD, 0x607d3700   # HAT: xp_hs / xp_hv (the code claim is full)
+REGIONS = {'.xpc': (AT, CLAIM[1] - GUARD), '.xpd': (DAT, HAT), '.xph': (HAT, DCLAIM[1] - GUARD)}
 W_GET, W_DEF, W_CNT, W_VAL, W_AV = 0x60acb0e4, 0x60acb174, 0x60acb0f4, 0x60acb0f8, 0x60acb100
 STOCK_CNT, STOCK_VAL, STOCK_AV = 0x607f95dc, 0x607f9912, 0x607f90f9
 SET_SITE = 0x607fa355
@@ -53,7 +59,7 @@ SUB = 687                                 # heap P+687: bit 0 sub-page, bits 4..
 SGET, MANAGER, FACADE = 0x602af887, 0x60827440, 0x607f9062
 ALL0, ALL1 = 0x61fc3800, 0x61fc3804
 BAD = {'mulu', 'div', 'divu', 'mul', 'setlb', 'llt', 'lne', 'leq', 'lra', 'lcc', 'lcs', 'trap'}
-MAP = [0, 1, 10, 4, 9, 8, 7, 0x20, 0x20, 0x20, 0x20, 0x20,
+MAP = [0, 1, 0x14, 4, 9, 8, 7, 0x20, 0x20, 0x20, 0x20, 0x20,
        2, 3, 5, 6, 0x10, 0x11, 0x12, 0x13, 0x20, 0x20, 0x20, 0x20]
 PAGES = {'Effects': ['Grain', 'Glow/Clarity', 'Halo', 'Art', 'Sharp', 'NR', 'VigFix'],
          'Colour & Light': ['WB A-B', 'WB G-M', 'Blacks', 'Whites', 'Shadow colour', 'Shadow strength',
@@ -75,32 +81,39 @@ def subst():
 
 def build_code(syms):
     src = B3.subst((HERE / 'xp.s.in').read_text(), subst())
-    code, lst, sy, dis = B3.assemble(src, AT, syms)
-    if sy['xp_ret0'] != AT or code[:3] != bytes.fromhex('00f0fc'):
-        raise SystemExit('xp_ret0 is not clr d0; rets at the claim start')
-    if AT + len(code) > CLAIM[1] - GUARD:
-        raise SystemExit(f'{len(code)} B does not fit')
-    ins = B3.disasm(code, AT, sy['xp_map'])
+    out, sy, lst = ST.assemble(src, syms, REGIONS)
+    code, dat, hcode = out['.xpc'], out['.xpd'], out['.xph']
+    if sy['xp_ret0'] != AT or code[:3] != bytes.fromhex('00f0fc') or sy['xp_pre'] != DAT:
+        raise SystemExit('xp_ret0 is not clr d0; rets at the claim start / xp_pre not at the data claim start')
+    for k, (lo, hi) in REGIONS.items():
+        if lo + len(out[k]) > hi:
+            raise SystemExit(f'{k}: {len(out[k])} B does not fit {hi - lo}')
+    if sy['xp_cend'] != AT + len(code) or sy['xp_hs'] != HAT or sy['xp_hend'] != HAT + len(hcode):
+        raise SystemExit('code region layout')
+    ins = B3.disasm(code, AT, sy['xp_map']) + B3.disasm(hcode, HAT, sy['xp_hend'])
     if any(op in BAD for _, op, _ in ins) or any(op.startswith('.') or op == '(bad)' for _, op, _ in ins):
         raise SystemExit('forbidden or undecodable instruction')
-    if any(code[a - AT] == 0xfb for a, _, _ in ins):
+    if any((code[a - AT] if a < HAT else hcode[a - HAT]) == 0xfb for a, _, _ in ins):
         raise SystemExit('fb-prefixed form')
-    ok_ind = {'mov d0,(a1)', f'movbu d0,({SUB},a2)', f'movbu d1,({SUB},a2)', 'movbu d0,(94,a2)', 'movbu d2,(685,a2)',
+    ok_ind = {'mov d0,(a1)', f'movbu d0,({SUB},a2)', f'movbu d1,({SUB},a2)', 'movbu d0,(94,a2)', 'movbu d0,(77,a2)', 'movbu d0,(84,a2)', 'movbu d1,(84,a2)', 'movbu d2,(685,a2)',
               'movhu d0,(44,a3)', 'movhu d0,(52,a3)', 'movhu d0,(a1)', 'movhu d0,(a0)'}
     for a, txt, kd, tg in B3.store_audit(ins):
         if kd == 'abs' or (kd == 'ind' and txt.replace(' ', ' ') not in ok_ind) or kd not in ('sp', 'ind'):
             raise SystemExit(f'store at {a:#x}: {txt} ({kd})')
-    want = {('call', t) for t in (SGET, FACADE, syms['ep7_xb'], syms['ep7_set_next'], sy['xp_find'], sy['xp_sw'], sy['xp_sv'])}
+    want = {('call', t) for t in (SGET, FACADE, syms['ep7_xb'], syms['ep7_set_next'], sy['xp_find'], sy['xp_sw'], sy['xp_sv'], sy['xp_hs'], sy['xp_hv'])}
     want |= {('jmp', syms[k]) for k in ('ep7_get_next', 'ep7_def_next', 'ep7_cnt', 'ep7_val', 'ep7_av', 'ep7_set_next',
                                          'ep7_manager', 'ep7_k_set', 'ep7_k_back')}
     want |= {('calls', syms['ep7_guide_in'])}
     seen = {(op, int(args.split(',')[0], 16)) for _, op, args in ins if op in ('call', 'jmp', 'calls') and args.startswith('0x')
-            and not AT <= int(args.split(',')[0], 16) < AT + len(code) or (op == 'call' and args.startswith('0x'))}
+            and not (AT <= int(args.split(',')[0], 16) < AT + len(code) or HAT <= int(args.split(',')[0], 16) < HAT + len(hcode))
+            or (op == 'call' and args.startswith('0x'))}
     if seen != want:
         raise SystemExit(f'call / jmp targets {sorted((o, hex(t)) for o, t in seen)}')
     if list(code[sy['xp_map'] - AT:sy['xp_map'] - AT + 24]) != MAP:
         raise SystemExit('map table')
-    return code, sy, lst
+    if bytes.fromhex('806ff0f2') in hcode:
+        raise SystemExit('xp_hs / xp_hv read 111')
+    return code, dat, hcode, sy, lst
 
 
 def put(spec, stock, addr, old, new, why):
@@ -121,7 +134,7 @@ def put(spec, stock, addr, old, new, why):
                               source=SRC, why=f'extras_pages: {why}'))
 
 
-def check_claim(spec, stock, im):
+def check_claim(spec, stock, im, CLAIM=CLAIM):
     lo5, hi5, off5 = KH.sec(stock, 5)
     if not (lo5 <= CLAIM[0] and CLAIM[1] <= hi5):
         raise SystemExit('claim not inside section 5')
@@ -188,13 +201,19 @@ def apply(spec, version='0.32'):
         if b and im[a - BASE:a - BASE + len(b) // 2].hex() != b:
             raise SystemExit(f'{a:#x} entry')
     check_claim(spec, stock, im)
+    check_claim(spec, stock, im, DCLAIM)
     syms = dict(nxt, ep7_set_next=ap['ap_xs'], ep7_xb=ap['ap_xb'], ep7_sget=SGET, ep7_manager=MANAGER, ep7_facade=FACADE,
                 ep7_k_set=K_SET, ep7_k_back=K_BACK)
-    code, sy, lst = build_code(syms)
+    code, dat, hcode, sy, lst = build_code(syms)
     LISTING[0] = lst
     spec['edits'].append(dict(kind='0x100', addr=hex(AT), expect=stock[AT - BASE:AT - BASE + len(code)].hex(), new=code.hex(),
-                              source=SRC, why=f'extras_pages {version}: page remap front, split fields, list hooks, INFO step, '
+                              source=SRC, why=f'extras_pages {version}: page remap front, split fields, Halo row, list hooks, INFO step, '
                                               f'guide ({len(code)} B, sec-5 dead sdk-api handlers, claim {CLAIM[0]:#x}..{CLAIM[1]:#x})'))
+    spec['edits'].append(dict(kind='0x100', addr=hex(DAT), expect=stock[DAT - BASE:DAT - BASE + len(dat)].hex(), new=dat.hex(),
+                              source=SRC, why=f'extras_pages {version}: label strings and pointer tables ({len(dat)} B, '
+                                              f'sec-5 dead sdk-api handlers, claim {DCLAIM[0]:#x}..{DCLAIM[1]:#x})'))
+    spec['edits'].append(dict(kind='0x100', addr=hex(HAT), expect=stock[HAT - BASE:HAT - BASE + len(hcode)].hex(), new=hcode.hex(),
+                              source=SRC, why=f'extras_pages {version}: Halo row helpers xp_hs / xp_hv ({len(hcode)} B, claim {DCLAIM[0]:#x}..{DCLAIM[1]:#x})'))
     p32 = lambda v: struct.pack('<I', v)
     put(spec, stock, W_GET, p32(nxt['ep7_get_next']), p32(sy['xp_get']), 'facade +8 GetValue -> xp_get (then ap_xg)')
     put(spec, stock, W_DEF, p32(nxt['ep7_def_next']), p32(sy['xp_def']), 'facade +152 GetDefault -> xp_def (then mv_def)')
@@ -207,6 +226,10 @@ def apply(spec, version='0.32'):
     for w, v in KH.SUBCMD.items():
         put(spec, stock, w, p32(v), p32(sy['xp_ret0']), 'sdk sub-command word -> xp_ret0 (the shell reaches no claim code)')
     spec['extras_pages'] = dict(built_by=SRC, version=version, claim=[hex(CLAIM[0]), hex(CLAIM[1])], code=[hex(AT), len(code)],
+                                data_claim=[hex(DCLAIM[0]), hex(DCLAIM[1])], data=[hex(DAT), len(dat)], code2=[hex(HAT), len(hcode)],
+                                halo=dict(bytes=[52, 45], list='-3..+3 = Ylw High, Ylw Med, Ylw Low, Off, Red Low, Red Med, Red High',
+                                          shown='the effective halo (+52 override, else the look\'s), coloured by +45',
+                                          lock='no amber on a plain Glow- slot (+28 = 1, +45 = 0); Movie / AP Halo: stills'),
                                 heap=dict(sub=SUB, bits='bit 0 sub-page (0 Effects, 1 Colour & Light); bits 4..7 guide cursor override'),
                                 pages=PAGES, map=MAP, split=dict(bytes=[62, 63], colour_list='-6..6 (0 Off, +n colour n-1, -n colour 12-n)',
                                                                  strength='-5..5', default_strength=3),

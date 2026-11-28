@@ -427,6 +427,29 @@ describe('0.31h2 halation: Halo per look, Sharp and Halo per COLOR profile', () 
       expect([n, lookHalo(library().looks.find((x) => x.name === n)!).stage]).toEqual([n,
         ({ CineStill800: 'med', CineStill50D: 'low', 'Vision3 500T': 'low', 'Portra 400': 'low', 'Gold 200': 'low', Polaroid: 'low' } as Record<string, string>)[n] ?? 'off']);
   });
+  it('v0.36: one Halo choice (Yellow High .. Off .. Red High) writes the same shared fields; warm / cool stay until changed', async () => {
+    const { HALO_CHOICES, haloChoice, haloLabel, setHaloChoice } = await import('../src/pack');
+    expect(HALO_CHOICES.map(haloLabel)).toEqual(['Yellow High', 'Yellow Med', 'Yellow Low', 'Off', 'Red Low', 'Red Med', 'Red High']);
+    const l = blankLook('colour', 'H');
+    expect(haloChoice(l)).toBe('off');
+    for (const c of HALO_CHOICES) {
+      setHaloChoice(l, c);
+      expect(haloChoice(l)).toBe(c);
+      if (c !== 'off') {
+        const [t, st] = c.split('-');
+        expect(l.effect).toEqual({ type: 'bloom', strength: ({ low: 2, med: 4, high: 5 } as Record<string, number>)[st], tint: t });
+        expect(lookRecord(l)[47]).toBe(t === 'red' ? 1 : 2);
+      }
+    }
+    l.effect = { type: 'bloom', strength: 2, tint: 'warm' };          // an older look: shown as its own choice, kept
+    expect([haloChoice(l), haloLabel(haloChoice(l))]).toEqual(['warm-low', 'Warm Low']);
+    setHaloChoice(l, haloChoice(l));
+    expect(l.effect).toEqual({ type: 'bloom', strength: 2, tint: 'warm' });
+    setHaloChoice(l, 'amber-low');
+    expect(l.effect).toEqual({ type: 'bloom', strength: 2, tint: 'amber' });
+    setHaloChoice(l, 'off');
+    expect(l.effect).toEqual({ type: 'bloom', strength: 2 });
+  });
   it('Sharp +51 and Halo +52 per COLOR profile (also an empty slot); older firmware leaves them 0; the checks reject them there', () => {
     const p = pack([blankLook('colour', 'C')], { COLOR1: 0 });
     p.profiles = { COLOR1: { grain: 'off', nr: 'off', sharp: 'off', halo: 'high' }, COLOR2: { grain: 'low', nr: 'off', halo: 'off' }, COLOR3: { grain: 'off', nr: 'off', sharp: 'off' } };

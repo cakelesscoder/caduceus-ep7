@@ -536,6 +536,8 @@ Conventions (identical in the JSON):
     `atan2(Cr, Cb)`, and the firmware sector centre angles *decrease* with
     `ui_index` (yellow 134° … yellow-green 165° in the ISP plane).
   - About 2.75° per step in the pipeline model.
+  - **Camera (issue #63):** up to v0.35 the E-P7 turned hue the other way (native −1000 × UI moves + toward the
+    next sector). `patches/hue_dir` makes the camera follow this convention; the convention itself is unchanged.
 - **Ranges:** sat, hue, light and tone are −7…+7. Contrast and vignette are
   −5…+5.
 - **WB shift:** `a_b` positive = amber, negative = blue. `g_m` positive =

@@ -78,6 +78,27 @@ export function setLookHalo(l: { effect: Effect | null }, stage: HaloStage, tint
   }
   l.effect = { type: 'bloom', strength: HALO_STRENGTH[stage], tint };
 }
+/** The camera's one Halo row (E-P7 v0.36): Yellow High .. Off .. Red High. Yellow is the shared `amber` tint. A choice is
+ *  `off` or `<tint>-<stage>`; a look with another tint (warm, cool: older packs) shows as its own choice until changed. */
+export const HALO_CHOICES = ['amber-high', 'amber-med', 'amber-low', 'off', 'red-low', 'red-med', 'red-high'] as const;
+export type HaloChoice = string;
+const HALO_NAME: Record<string, string> = { red: 'Red', amber: 'Yellow', warm: 'Warm', cool: 'Cool' };
+export function haloChoice(l: { effect: Effect | null }): HaloChoice {
+  const h = lookHalo(l);
+  return h.stage === 'off' ? 'off' : `${h.tint}-${h.stage}`;
+}
+export function haloLabel(c: HaloChoice): string {
+  if (c === 'off') return 'Off';
+  const [t, st] = c.split('-');
+  return `${HALO_NAME[t] ?? t} ${st[0].toUpperCase()}${st.slice(1)}`;
+}
+/** Apply a choice: the same fields setLookHalo writes (bloom + strength 2 / 4 / 5 + tint), so no format change. */
+export function setHaloChoice(l: { effect: Effect | null }, c: HaloChoice): void {
+  if (c === 'off') { setLookHalo(l, 'off', 'red'); return; }
+  const [t, st] = c.split('-') as [(typeof HALO_TINTS)[number], Exclude<HaloStage, 'off'>];
+  if (!HALO_TINTS.includes(t) || !(st in HALO_STRENGTH)) throw new Error(`halo choice ${c}`);
+  setLookHalo(l, st, t);
+}
 // v0.34 (docs/LOOK_FORMAT_V4.md): the base tone curve and a 3 x 3 colour matrix (linear RGB, after the camera's own matrix).
 // Absent = the camera's own curve / identity. Matrix: [m01, m02, m10, m12, m20, m21] in 1/128, -64..64; each row's
 // diagonal is 128 minus its two entries, so greys stay neutral.

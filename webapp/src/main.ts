@@ -1,8 +1,8 @@
 import './style.css';
 import { decodeLooksBin, encodeBundlesBin, hasTone, nameProblem, PackError, validatePack, type Problem, FW_LATEST, firmware, setFirmware, type Fw } from './format';
 import {
-  ARTS, HALO_STAGES, HALO_TINTS, MAX_LOOKS, MONO_FILTERS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SECTORS, SLOT_NAMES, TONE_KEYS, blankLook, cloneLook, lookHalo, setLookHalo,
-  exportable, defaultProfile, parsePack, toneIsZero, toneLimit, profileOf, type FilmGrain, type Grain, type Halo, type HaloStage, type Look, type Pack, type Sharp, type SlotName, type Tone,
+  ARTS, HALO_CHOICES, MAX_LOOKS, MONO_FILTERS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SECTORS, SLOT_NAMES, TONE_KEYS, blankLook, cloneLook, haloChoice, haloLabel, lookHalo, setHaloChoice,
+  exportable, defaultProfile, parsePack, toneIsZero, toneLimit, profileOf, type FilmGrain, type Grain, type Halo, type Look, type Pack, type Sharp, type SlotName, type Tone,
   CURVES, CURVE_LABEL, MATRIX_MAX, matrixIsZero, NAMED_MIXES, type Curve,
 } from './pack';
 import { History } from './history';
@@ -722,7 +722,7 @@ function renderBrowser(el: HTMLElement) {
       h('h2', { class: 'pane-title' }, 'Preset packs'),
       h('button', { class: 'ghost', onclick: closeBrowser }, 'Back to editor')),
     h('div', { class: 'pb-packs', role: 'radiogroup', 'aria-label': 'Preset pack' },
-      ...([['library', 'Libraries'], ['mood', 'Moods']] as const).flatMap(([kind, title]) => {
+      ...([['library', 'Libraries'], ['mood', 'Moods'], ['extra', 'Extras']] as const).flatMap(([kind, title]) => {
         const list = presetsOfKind(kind);
         return list.length ? [h('span', { class: 'pb-group' }, title), h('div', { class: `pb-row ${kind}` }, ...list.map((q) => h('button', {
           class: `pb-pack${q.id === p.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(q.id === p.id), title: q.notes,
@@ -1224,15 +1224,23 @@ function monoPanel(l: Look, changed: () => void): HTMLElement {
 function effectPanel(l: Look, changed: () => void): HTMLElement {
   const v0 = () => (!l.effect ? 0 : l.effect.type === 'clarity' ? l.effect.strength : -l.effect.strength);
   const fmt = (x: number) => (x === 0 ? 'Off' : x < 0 ? `Glow ${-x}` : `Clarity ${x}`);
-  // Halo (E-P7 0.31+ halation): a tinted glow. It shares the Glow strength: Low / Med / High = Glow 2 / 4 / 5.
-  const cur = lookHalo(l);
-  const stageSel = h('select', { 'aria-label': 'Halo' }, ...HALO_STAGES.map((t) => h('option', { value: t, selected: t === cur.stage }, t[0].toUpperCase() + t.slice(1))));
-  const tints = HALO_TINTS.filter((t) => t === 'red' || t === 'amber' || t === cur.tint);
-  const tintSel = h('select', { 'aria-label': 'Halo colour' }, ...tints.map((t) => h('option', { value: t, selected: t === cur.tint }, t[0].toUpperCase() + t.slice(1))));
-  const tintRow = pickRow('Halo colour', tintSel);
-  const haloRow = pickRow('Halo', stageSel);
-  haloRow.title = 'Red/orange glow around bright lights, like CineStill. Uses the Glow channel: Low, Med and High set Glow 2, 4 and 5.';
-  const show = () => { haloRow.hidden = !cam().halo; tintRow.hidden = !cam().tints || (stageSel as HTMLSelectElement).value === 'off'; };
+  // Halo (E-P7 0.31+ halation): one control, as the camera's Halo row (v0.36): Yellow High .. Off .. Red High. It shares the
+  // Glow strength: Low / Med / High = Glow 2 / 4 / 5. Yellow = the shared `amber` tint; a warm / cool look keeps its tint
+  // (shown as its own choice) until another is picked. Cameras without halo colours (OM-3) offer Off and Red.
+  const choices = (): string[] => {
+    const cur = haloChoice(l);
+    const base = cam().tints ? [...HALO_CHOICES] : HALO_CHOICES.filter((c) => c === 'off' || c.startsWith('red-'));
+    return base.includes(cur as (typeof HALO_CHOICES)[number]) ? base : [cur, ...base];
+  };
+  const haloSel = h('select', { 'aria-label': 'Halo' }) as HTMLSelectElement;
+  const fillHalo = () => {
+    const cur = haloChoice(l);
+    haloSel.replaceChildren(...choices().map((c) => h('option', { value: c, selected: c === cur }, haloLabel(c))));
+  };
+  fillHalo();
+  const haloRow = pickRow('Halo', haloSel);
+  haloRow.title = 'Glow around bright lights, like CineStill (Red) or a warmer Yellow. Uses the Glow channel: Low, Med and High set Glow 2, 4 and 5.';
+  const show = () => { haloRow.hidden = !cam().halo; };
   const { inp, out } = slider(-5, 5, v0(), (x) => {
     if (x === 0) l.effect = null;
     else if (x > 0) l.effect = { type: 'clarity', strength: x };
@@ -1240,25 +1248,25 @@ function effectPanel(l: Look, changed: () => void): HTMLElement {
       const keep = l.effect && l.effect.type !== 'clarity' ? l.effect : null;
       l.effect = { type: keep?.type ?? 'bloom', strength: -x, ...(keep?.tint ? { tint: keep.tint } : {}) };
     }
-    (stageSel as HTMLSelectElement).value = lookHalo(l).stage;
+    fillHalo();
     show();
     changed();
   }, fmt, 'Glow to clarity');
   const apply = () => {
-    setLookHalo(l, (stageSel as HTMLSelectElement).value as HaloStage, (tintSel as HTMLSelectElement).value as (typeof HALO_TINTS)[number]);
+    setHaloChoice(l, haloSel.value);
+    fillHalo();
     (inp as HTMLInputElement).value = String(v0());
     out.textContent = fmt(v0());
     fillRange(inp, out);
     show();
     changed();
   };
-  stageSel.addEventListener('change', apply);
-  tintSel.addEventListener('change', apply);
+  haloSel.addEventListener('change', apply);
   show();
   return group(cam().halo ? 'Glow, clarity and halo' : 'Glow and clarity', [],
     sliderRow('Glow ↔ Clarity', { inp, out }, undefined, 'wide-out'),
-    haloRow, tintRow,
-    h('p', { class: 'help' }, 'Left of centre: Glow (a soft bloom); right: Clarity (local contrast).', cam().tints ? ' Halo is a red or amber glow around bright lights; it uses the Glow strength (Low, Med, High = Glow 2, 4, 5).'
+    haloRow,
+    h('p', { class: 'help' }, 'Left of centre: Glow (a soft bloom); right: Clarity (local contrast).', cam().tints ? ' Halo is a red or yellow glow around bright lights, one choice as on the camera (Yellow High … Off … Red High); it uses the Glow strength (Low, Med, High = Glow 2, 4, 5).'
       : cam().halo ? ' Halo is a red glow around bright lights: Caduceus for OM-3 v0.28 or later writes it as Halation at the Glow strength (older versions: Glow only).' : ''));
 }
 
