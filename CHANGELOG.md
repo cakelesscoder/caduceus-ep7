@@ -3,7 +3,9 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
-## v0.36 — 2026-11-29 (beta)
+## v0.36 — 2026-11-29 (beta, on hold)
+
+> Pulled for now while a flashing report is checked. v0.35 stays the release to build.
 
 - **Hue turns the right way (#63):** per-colour Hue on the camera turned the opposite way to the Control Panel and to every look's design, so Faux IR turned skies and cyans into flat green and Classic Neg sent cyans green. The camera's hue table now has the documented sign (`patches/hue_dir`, 28 bytes of data). Hue 0 and cards without `LOOKS.BIN` are unchanged. **Hue values you set by hand on the camera before v0.36 now turn the other way: flip their sign.**
 - **Better CineStill halation (#67):** the red glow is red-orange instead of crimson, and dim lights, backlights and reflections now glow too (the glow starts at the same brightness as before and builds faster towards white). Same code, new settings: on real frames it costs about the same as v0.35, and no frame is slower than v0.35's slowest (`docs/HALATION_RED.md` §25).
