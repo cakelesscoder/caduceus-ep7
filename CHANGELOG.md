@@ -3,6 +3,17 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
+## v0.35 installer fix — 2026-11-29
+
+Builder only: firmware and card files are unchanged, and the built files are byte-identical to v0.35.
+
+- **Download fix (macOS `CERTIFICATE_VERIFY_FAILED`):** when Python has no root certificates (python.org Python on
+  macOS before "Install Certificates.command"), the builder now uses the system certificate bundle, `certifi`, or
+  the system `curl` instead of stopping. Certificate checks stay on, and the SHA-256 check still decides.
+- If OM's server answers without the file, the message shows what the server said, and the request is retried.
+- A short download is caught at once, and a bad download no longer starts a second one.
+- An OM file already in Downloads is found even when the browser renamed it (`... (1).BIN`).
+
 ## v0.35 — 2026-11-24 (beta)
 
 - **More dial functions (#60):** Custom Menu B › Dial Function now has four choices per mode. The two new ones put **ISO** or **flash comp** on the front dial; the rear dial keeps its job (P: program shift, A: aperture, S and M: shutter). Data only: the firmware already had the code for both (`docs/DIAL_FUNC.md`).

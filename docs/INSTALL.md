@@ -173,9 +173,12 @@ If it still looks stock, open an issue with the answers to 1–3 and the card's 
 **Why do I have to build it myself?** OM's licence forbids redistributing their firmware. The release only
 contains our edit list, which is applied to your own copy of OM's file.
 
-**The download fails.** Check your connection and try again. On macOS with python.org Python, run
-"Install Certificates.command" in the Python folder once. Or download the file with OM's tools or
-`tools/fetch_stock.sh` and use `--stock`.
+**The download fails.** Check your connection and try again. `CERTIFICATE_VERIFY_FAILED` means Python has no
+root certificates (common with python.org Python on macOS). Since the v0.35 installer fix, the builder then uses
+the system's certificates or the system `curl` by itself; if it still fails, run "Install Certificates.command"
+in Applications › Python 3.x once. "OM server did not offer E-P7 firmware 1.1" means OM's server answered
+without the file: the message now shows what the server said; try again later. You can also download the file
+with `tools/fetch_stock.sh` and use `--stock` (a copy in Downloads, even renamed `... (1).BIN`, is found by itself).
 
 **"stock firmware SHA-256 is ..., expected ..."** The file is not the official E-P7 1.1 update (wrong model,
 wrong version, or a corrupt download). Download it again.

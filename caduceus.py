@@ -31,7 +31,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import ssl
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from array import array
@@ -289,34 +291,159 @@ def get_owner(a, spec):
 
 
 # ---------------------------------------------------------------- download
-def fetch_stock():
+# Python from python.org on macOS has no root certificates until "Install Certificates.command" is run, and
+# some other installs lack them too. Verification always stays on: we try the default store, then the
+# system bundles, then certifi, then the system curl (which uses the OS trust store). The SHA-256 check
+# on the stock file still decides whether a download is the real one.
+CA_BUNDLES = ('/etc/ssl/cert.pem', '/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt')
+
+
+def _contexts():
+    yield 'default', ssl.create_default_context()
+    for f in CA_BUNDLES:
+        if os.path.isfile(f):
+            try:
+                yield f, ssl.create_default_context(cafile=f)
+            except (ssl.SSLError, OSError):
+                pass
+    try:
+        import certifi
+        yield 'certifi', ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+
+
+def _is_cert_error(e):
+    r = getattr(e, 'reason', e)
+    return isinstance(r, ssl.SSLCertVerificationError) or 'CERTIFICATE_VERIFY_FAILED' in str(e)
+
+
+_CTX = None  # the context that worked, reused for the big download
+
+
+def _urlopen(req, timeout):
+    global _CTX
+    if _CTX is not None:
+        return urllib.request.urlopen(req, timeout=timeout, context=_CTX)
+    last = None
+    for _, ctx in _contexts():
+        try:
+            r = urllib.request.urlopen(req, timeout=timeout, context=ctx)
+            _CTX = ctx
+            return r
+        except OSError as e:
+            if not _is_cert_error(e):
+                raise
+            last = e
+    raise last
+
+
+def _curl():
+    exe = shutil.which('curl')
+    if exe is None and os.name == 'nt':
+        p = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'curl.exe'
+        exe = str(p) if p.is_file() else None
+    return exe
+
+
+def _curl_get(url, data=None, headers=(), out=None, timeout=60):
+    """Fetch with the system curl. Returns the body (or None when written to `out`)."""
+    exe = _curl()
+    if exe is None:
+        raise Refuse('no curl on this computer to fall back on')
+    cmd = [exe, '-sS', '-f', '-L', '--retry', '3', '--connect-timeout', '30']
+    if out is None:
+        cmd += ['-m', str(timeout)]
+    for k, v in headers:
+        cmd += ['-H', f'{k}: {v}']
+    if data is not None:
+        cmd += ['--data-binary', '@-']
+    if out is not None:
+        cmd += ['-o', str(out), '--progress-bar']
+    cmd.append(url)
+    env = {k: v for k, v in os.environ.items() if k not in ('SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE')}
+    r = subprocess.run(cmd, input=data, env=env, stdout=None if out is not None else subprocess.PIPE, stderr=subprocess.PIPE if out is None else None)
+    if r.returncode:
+        err = r.stderr.decode(errors='replace').strip() if r.stderr else f'exit {r.returncode}'
+        raise OSError(err if err.startswith('curl') else f'curl: {err}')
+    return None if out is not None else r.stdout
+
+
+def _catalog_request():
     t = time.strftime('%Y%m%d%H%M%S', time.gmtime())
-    req = ("<?xml version='1.0' encoding='utf-8'?><firmware_demand><revision>0001</revision>"
-           "<mac_address>00-00-00-00-00-00</mac_address><time>" + t + "</time><language>ENU</language>"
-           "<application>FWUT</application><type>0000</type><version>00005000</version><os>WIN</os>"
-           "<country_code>0001</country_code><hardwares><firmup_mode>0</firmup_mode><hardware_info>"
-           "<hard_code>OLYE142000000000</hard_code><firmware_version>00001000</firmware_version>"
-           "<serial_no>000000000</serial_no></hardware_info></hardwares></firmware_demand>")
+    return ("<?xml version='1.0' encoding='utf-8'?><firmware_demand><revision>0001</revision>"
+            "<mac_address>00-00-00-00-00-00</mac_address><time>" + t + "</time><language>ENU</language>"
+            "<application>FWUT</application><type>0000</type><version>00005000</version><os>WIN</os>"
+            "<country_code>0001</country_code><hardwares><firmup_mode>0</firmup_mode><hardware_info>"
+            "<hard_code>OLYE142000000000</hard_code><firmware_version>00001000</firmware_version>"
+            "<serial_no>000000000</serial_no></hardware_info></hardwares></firmware_demand>").encode()
+
+
+def _stock_url(body):
+    root = ET.fromstring(body)
+    info = root.find('.//firmware_info')
+    if info is None or info.findtext('model_id') != '1420' or info.findtext('file_name') != STOCK_NAME:
+        said = (root.findtext('.//error_message') or '').strip()
+        raise Refuse('OM server did not offer E-P7 firmware 1.1' + (f' (it said: {said})' if said else '')
+                     + '. Try again in a few minutes; if it keeps happening, see docs/INSTALL.md.')
+    return info.findtext('url')
+
+
+def _fetch_urllib():
     hdrs = {'User-Agent': 'Olympus', 'Content-Type': 'text/xml; Charset=UTF-8'}
+    last = None
+    for attempt in range(3):
+        try:
+            with _urlopen(urllib.request.Request(CATALOG, _catalog_request(), hdrs), 60) as r:
+                url = _stock_url(r.read())
+            break
+        except (Refuse, ET.ParseError, OSError) as e:
+            if isinstance(e, OSError) and _is_cert_error(e):
+                raise
+            last = e
+            time.sleep(2 * (attempt + 1))
+    else:
+        raise last
+    print(f'Downloading {STOCK_NAME} from {url.split("/")[2]}')
+    buf = bytearray()
+    with _urlopen(urllib.request.Request(url, headers={'User-Agent': 'Olympus'}), 120) as r:
+        while chunk := r.read(1 << 20):
+            buf += chunk
+            print(f'\r  {len(buf) >> 20} / {STOCK_SIZE >> 20} MiB', end='', flush=True)
+    print()
+    if len(buf) != STOCK_SIZE:
+        raise OSError(f'download ended early ({len(buf)} of {STOCK_SIZE} bytes)')
+    return bytes(buf)
+
+
+def _fetch_curl():
+    print('Python could not check the server certificate; using the system curl instead.')
+    hdrs = (('User-Agent', 'Olympus'), ('Content-Type', 'text/xml; Charset=UTF-8'))
+    url = _stock_url(_curl_get(CATALOG, _catalog_request(), hdrs))
+    print(f'Downloading {STOCK_NAME} from {url.split("/")[2]}')
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / STOCK_NAME
+        _curl_get(url, headers=(('User-Agent', 'Olympus'),), out=out)
+        return out.read_bytes()
+
+
+def fetch_stock():
     print('Asking OM Digital Solutions for the E-P7 1.1 firmware ...')
     try:
-        with urllib.request.urlopen(urllib.request.Request(CATALOG, req.encode(), hdrs), timeout=60) as r:
-            info = ET.fromstring(r.read()).find('.//firmware_info')
-        if info is None or info.findtext('model_id') != '1420' or info.findtext('file_name') != STOCK_NAME:
-            raise Refuse('OM server did not offer E-P7 firmware 1.1 (it may have moved). '
-                         f'Download {STOCK_NAME} yourself and use --stock FILE.')
-        url = info.findtext('url')
-        print(f'Downloading {STOCK_NAME} from {url.split("/")[2]}')
-        buf = bytearray()
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Olympus'}),
-                                    timeout=120) as r:
-            while chunk := r.read(1 << 20):
-                buf += chunk
-                print(f'\r  {len(buf) >> 20} / {STOCK_SIZE >> 20} MiB', end='', flush=True)
-        print()
-        return bytes(buf)
+        try:
+            return _fetch_urllib()
+        except OSError as e:
+            if not _is_cert_error(e) or _curl() is None:
+                raise
+            return _fetch_curl()
+    except Refuse:
+        raise
     except (OSError, ET.ParseError) as e:
-        raise Refuse(f'download failed: {e}\nIf this keeps happening, download {STOCK_NAME} '
+        hint = ''
+        if _is_cert_error(e) and sys.platform == 'darwin':
+            hint = ('\nPython has no root certificates. Run "Install Certificates.command" in '
+                    'Applications > Python 3.x, then try again.')
+        raise Refuse(f'download failed: {e}{hint}\nIf this keeps happening, download {STOCK_NAME} '
                      'another way and pass --stock FILE (see docs/INSTALL.md).')
 
 
@@ -479,7 +606,14 @@ def latest_release():
 def find_stock():
     """An already downloaded OM file next to the script, in cache/, or in Downloads."""
     here = Path(__file__).resolve().parent
-    for p in (here / STOCK_NAME, here / 'cache' / STOCK_NAME, Path.home() / 'Downloads' / STOCK_NAME):
+    stem = STOCK_NAME[:-4]  # browsers save a second copy as "... (1).BIN"
+    cands = [here / STOCK_NAME, here / 'cache' / STOCK_NAME]
+    for d in (here, Path.home() / 'Downloads'):
+        try:
+            cands += sorted(p for p in d.iterdir() if p.name.upper().startswith(stem) and p.suffix.upper() == '.BIN')
+        except OSError:
+            pass
+    for p in cands:
         try:
             if p.is_file() and p.stat().st_size == STOCK_SIZE:
                 return p
@@ -660,10 +794,12 @@ def cmd_easy(a):
         stock = find_stock()
         if stock is None:
             data = fetch_stock()
-            if sha(data) == STOCK_SHA:  # keep it so a rebuild doesn't download again
-                (here / 'cache').mkdir(exist_ok=True)
-                (here / 'cache' / STOCK_NAME).write_bytes(data)
-                stock = here / 'cache' / STOCK_NAME
+            if sha(data) != STOCK_SHA:
+                raise Refuse(f'the downloaded file is not the official {STOCK_NAME} (SHA-256 {sha(data)}). '
+                             'Nothing written; try again.')
+            (here / 'cache').mkdir(exist_ok=True)  # keep it so a rebuild doesn't download again
+            (here / 'cache' / STOCK_NAME).write_bytes(data)
+            stock = here / 'cache' / STOCK_NAME
         else:
             print(f'Using the OM file already on this computer: {stock}')
         cmd_build(argparse.Namespace(out=str(out), release=rel, stock=str(stock) if stock else None, owner=owner))
