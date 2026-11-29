@@ -1,0 +1,534 @@
+/* E-P7 1.1 High Res Shot, firmware layer (ep7-firmware, our own code). docs/HIGH_RES.md.
+ *
+ * Gate: EP7MOD/HIGHRES.BIN on the card (any content). Checked once per power-on in ap_post, on the first half-press;
+ * P+{pf} = '{mname}' marks the layer as armed. Without the file, or before the first half-press (no card table P), every
+ * hook below runs stock code.
+ *
+ *   hr_ap   <- ap_post's `call ap_load,[d2,d3,a2,a3],24` (same frame; a2 = the real P). Runs ap_load first, as
+ *              ap_post does, then fopen C:\EP7MOD\HIGHRES.BIN "r": a handle -> hr_apx mallocs the {bsize}-B block
+ *              (pointer at P+{plg}), reads the file into it at +{fofs} (up to {fmax} B), and when the word at
+ *              +{bofs} (file byte 4) is {bmagic_s} calls the blob's init at +{bofs} + 4 through the uncached alias (it
+ *              relocates itself, then enters its body through the cached alias; `calls`, d0 = the block; init
+ *              keeps d2, d3, a2, a3 and returns with `rets`); then fclose. P+{pf} = '{mname}' last. ap_post does
+ *              not use ap_load's d0 (it restores d0..a1 from its stack and tail-jumps).
+ *   hr_sid  <- JudgeSeqAtt's `call sid_get,[],4` with d0 = {sid} (the High Res flag read that sets ATT_PIXSHIFT
+ *              0x4000). Armed, the menu's High Res Shot (775) on and the drive the High Res row (sub-setting 87 =
+ *              12): d0 = 1, `ret [],4` as sid_get does. Else d0 = {sid}, jmp sid_get. sid 758 itself
+ *              is never written: the setting, its other readers and the saved settings stay stock.
+ *   hr_h    <- `jmp; nop; nop` over `mov d3,a0; clr d0; movbu d0,(5535,a0)` at {hsite} in the record layer (d3 = the
+ *              IMGPRO parameters; where the E-M5 III sets ucPixShiftSR, +5533). hr_blob with d1 = the IMGPRO
+ *              parameters, then the three instructions and jmp {hback}.
+ *   hr_j    <- `jmp` over `clr d0; mov d0,(136,a2)` at {jsite} in the record layer's job set-up (a2 = ctx, a3 = cap,
+ *              before the job's fields are derived). hr_blob with d1 = 0, then the two instructions and jmp {jback}.
+ *   hr_r    <- `jmp; nop` over `mov (8,sp),a3; add 24053,a3` at {ksite} in the record set-up 0x603ebd24, after the
+ *              AF / AE areas are scaled (where the E-M5 III sets the High Res output size and the per-frame tables).
+ *              hr_blob with d1 = 1 ((8,sp) cap, (16,sp) ctx in the hooked frame), then the two instructions and
+ *              jmp {kback}.
+ *   hr_blob <- if the block (P+{plg}) holds a hook at +{hk} (set by a blob; the loader clears it), `calls` it:
+ *              d0 = the block, a0 = the hooked function's sp (record function: (20) cap, (24) ctx), d1 as above; the
+ *              registers d2, d3, a2, a3 are the hooked function's. The hook keeps d2, d3, a2, a3 and sp and returns
+ *              with `rets`.
+ *   hr_c    <- `jmp; nop` over `mov ({heldq}),a0` at {csite}, where the take sequencer, in continue mode 4, keeps
+ *              a take request until the burst ends (the burst's first one after frame 0's exposure). Sets the
+ *              frame limit (+18) of the take proxy's request ({preq}) to 8, loads a0 and jmp {cback}. d0 is free
+ *              there. In .plh.
+ *   hr_ga   <- `jmp; nop` over `cmp 1,d0; bne; mov 0,a2` at {gasite} in the frame manager's allocation (d0 = property
+ *              0xF0C1, High Res; d2 the frame ID). High Res: d0 = d2, d1 = 0x4f00 (the 8-frame group), a0 = 0x100,
+ *              jmp {gacall} (the allocation call, as the E-M5 III's kind 7); else jmp {gaback}.
+ *   hr_gb   <- `jmp; nop x4` over `bne; clr d0; call {grp},[d2,d3],36` at {gbsite} (the same test in the frame
+ *              manager's group query). High Res: that call with d0 = 0x4f00, jmp {gbback}; else jmp {gbelse}.
+ *   hr_lk   <- `jmp; nop` over `cmp 0,d1; beq {lkreg}; mov d2,d1; exthu d1` at {lksite}, in the parameter lookup
+ *              {lk} (d0 key, d2 key >> 4, d1 the PARAMDT override word): with overrides loaded, the override
+ *              entry of key 0xF0C1 (High Res; the CSV line `High Res,0xF0C1,1,1`) is used only while setting
+ *              775 (the menu's High Res Shot) is 1 and the drive is the High Res row (sub-settings 1487 = 1 and
+ *              87 = 12; hr_lk2, in .plh, which is in section 2: only once bit 1 of the sections-loaded word
+ *              {sect} is set); else that key goes to the registry ({lkreg}). Other keys: the stock instructions.
+ *   hr_fo   <- `jmp; nop x3` over `mov (12,sp),d0; and -65536,d0` at {fosite}, in FILECLBK's dispatcher after a
+ *              request is received. The blob's hook with d1 = 'FOPN' (a0 = this frame's sp), the two
+ *              instructions, jmp {foback} (the flags of the `and` go on to the stock branches). In .plh.
+ *   hr_e17  <- `jmp; nop x5` over `cmp 17,d0; bne {e7}; movhu ({abortw}),d0` at {e17site}, where the take
+ *              sequencer's handler of events 7 / 17 (the release let go, half / full; d0 the event) goes on to set
+ *              bit 0 of its abort word, which ends a burst after the frame in hand. Continue mode 4 (High Res) with
+ *              the take proxy's 8 requests out ({nreq} >= 8): event 17 -> jmp {e17skip} (dropped); event 7 -> the
+ *              pending-release pointer ({pend7}) into a1 and jmp {e7keep} (the event is kept for the end, the abort
+ *              bit is not set): the burst runs to its 8 frames. Else the replaced instructions: event 17 -> the
+ *              load and jmp {e17back}; other events -> jmp {e7}.
+ *   hr_dl   <- `jmp; nop x2` over `call getter,[d2,d3],12` at {dlsite}, where the take parameters get their start
+ *              delay (+2000; a wait in StlRdy2 before the first exposure, in which the stabiliser runs free): 0
+ *              for the High Res Shot delay's key 0xF0D2 (a High Res burst then starts at once whatever the menu's
+ *              delay), the call for any other key; jmp {dlback} In .plh.
+ *   hr_tk   <- `jmp; nop` over `movbu ({cmode}),d0` at {tksite}, in the callback StlRdy2 runs once all its
+ *              conditions are met (it picks the next state: 25, HsContTake, for continue mode 4). Continue mode 4
+ *              and a High Res Shot delay (setting 759, ms) other than 0: the delay waited out here in steps of
+ *              up to 1 s, hr_blob before each with d1 = 0x54524000 | the seconds left (rounded up) and after the
+ *              last with 0x54524000 (a blob can show the countdown; without one nothing is called), then {isrs}
+ *              (the release's IS stop and start, events 22 and 21, which puts the sensor back in place), 50 ms,
+ *              and on. d0 = the continue mode, jmp {tkback}. In .plh.
+ *   hr_cl   <- `jmp; nop x5` over `mov (716,a3),a0; call {cmbrel},[d2,d3,a2,a3],36` at {clsite}, where the
+ *              application's "recording done" handler, for a sequence with the High Res or a composite attribute,
+ *              releases the combined shot's buffers through the controller at the sequence object's +716 and then
+ *              ends the sequence its own way (a review or a combine that hands the UI back). That pointer is 0 on
+ *              this body after a High Res burst (stock reads the count at 0xb8, an address error): then jmp
+ *              {clskip}, the handler's path for a sequence without those attributes (it hands the UI back with
+ *              or without a review), after hr_blob with d1 = 0x54527000 (the blob takes ATT_PIXSHIFT off the
+ *              application's sequence attributes, which its later tests read). Else the two instructions and
+ *              jmp {clback}. In .plh.
+ *   hr_hct  <- the sequencer's state table word of HsContTake's entry function {hct} (a frame of a continuous
+ *              burst begins). Continue mode 4: hr_blob with d1 = 0x54525000, then the entry function with the
+ *              registers as found. In .plh.
+ *   hr_qc   <- the UI settings model's vtable word {uicntw} (+24: the count of a setting's values; a0 the
+ *              model, d0 the UI setting). For the quality (10): hr_sync, then while the drive's UI value
+ *              (setting 3281) is 36, High Res, 1, so every list of it holds its first value alone (RAW). Else
+ *              the routine the word held (other layers chain this word). In .plh.
+ *   hr_sv   <- the model's vtable word {uisvw} (+0: a value write, {uisv}; d0 the setting, d1 the kind of
+ *              write, a1 the value). After a write of the drive (3281): hr_sync. In .plh.
+ *   hr_sync:   armed only. In the High Res drive a quality other than its first value (the model's +28, index
+ *              0: RAW) is kept at P+{pq} (+ 1) and the quality set to RAW; in another drive a kept quality is
+ *              set again and P+{pq} cleared (hr_ap clears it at arming). The write is the setter the model's
+ *              +0 calls ({uiset}: a0 the model's +4 object, d0 the setting, d1 the value) inside its flag
+ *              ({uibusy} with 1, then 0), without that function's state tests. hr_p (in .pla): ap_P.
+ * Stores: P+{pf}, P+{plg}, P+{pq}, the block's hook word and its file area, the take proxy request's +18, the stack. No
+ * absolute store. No mul/div/setlb.
+ */
+ .am33_2
+/* call d16 to an absolute (defsym) target: cd d16 regs imm; the build checks the bytes */
+ .macro CALL16 tgt, regs, imm
+ .byte 0xcd
+ .hword \tgt - . + 1
+ .byte \regs, \imm
+ .endm
+
+
+ .section .pla,"ax"
+ .global _start
+_start:
+hr_ap:                            /* frame of `call ap_load,[d2,d3,a2,a3],24`: (0) return slot of inner calls */
+ CALL16 ep7_ap_load, 0xf0, 24      /* call ap_load,[d2,d3,a2,a3],24 */
+ mov hr_path,a0
+ mov ep7_fm_mode,a1               /* "r" (fm_core data) */
+ call ep7_fopen,[],4
+ cmp 0,a0
+ beq a_out                        /* no HIGHRES.BIN: the layer stays off */
+ call hr_apx,[d2,d3,a2,a3],20     /* the block, the file into it, the blob's init, fclose */
+ clr d0
+ mov d0,({pq},a2)                 /* no kept quality */
+ mov {magic},d0
+ mov d0,({pf},a2)                 /* armed, written last */
+a_out:
+ ret [d2,d3,a2,a3],24
+
+hr_sid:                           /* frame of `call sid_get,[],4`; d0 = {sid} */
+ CALL16 ep7_ap_p, 0x80, 8          /* call ap_P,[d2],8: d0 1 and a0 = P when the card table exists */
+ cmp 1,d0
+ bne s_miss
+ mov ({pf},a0),d0
+ cmp {magic},d0
+ bne s_miss
+ mov 775,d0                       /* the menu's High Res Shot on */
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ bne s_miss
+ mov 87,d0                        /* the drive's High Res row */
+ call ep7_sid_get,[],4
+ cmp 12,d0
+ bne s_miss
+ mov 1,d0                         /* JudgeSeqAtt sets ATT_PIXSHIFT */
+ ret [],4
+s_miss:
+ mov {sid},d0
+ jmp ep7_sid_get
+
+hr_p:                             /* call hr_p,[],4: d0 1 and a0 = P when the card table exists */
+ CALL16 ep7_ap_p, 0x80, 8
+ ret [],4
+
+hr_path:
+ .asciz "C:\\EP7MOD\\HIGHRES.BIN"
+pla_end:
+
+ .section .plb,"ax"
+hr_r:                              /* `jmp; nop` over `mov (8,sp),a3; add 24053,a3` at {ksite} (record set-up: (8,sp) cap, (16,sp) ctx) */
+ mov 1,d1                         /* d1 = 1: the record set-up call */
+ call hr_blob,[],4
+ mov (8,sp),a3
+ add 24053,a3
+ jmp ep7_kback
+
+hr_end:
+
+ .section .plc,"ax"
+hr_h:                             /* `jmp` over `mov d3,a0; clr d0; movbu d0,(5535,a0)` at {hsite} (record layer, the
+                                     IMGPRO parameters in d3) */
+ mov d3,d1                        /* d1 = the IMGPRO parameters */
+ call hr_blob,[],4
+ mov d3,a0
+ clr d0
+ movbu d0,(5535,a0)
+ jmp ep7_hback
+
+hr_j:                             /* `jmp` over `clr d0; mov d0,(136,a2)` at {jsite} (job set-up; a2 = ctx, a3 = cap) */
+ clr d1                           /* d1 = 0: the job set-up call */
+ call hr_blob,[],4
+ clr d0
+ mov d0,(136,a2)
+ jmp ep7_jback
+
+hr_blob:                          /* call hr_blob,[],4; d1 as given. Calls the blob's hook, if one is set */
+ CALL16 ep7_ap_p, 0x80, 8
+ cmp 1,d0
+ bne 1f
+ mov ({plg},a0),a1                /* the block (0 before arming) */
+ cmp 0,a1
+ beq 1f
+ mov a1,d0                        /* d0 = the block */
+ mov ({hk},a1),a1                 /* the blob's hook (cached address), 0 without one */
+ cmp 0,a1
+ beq 1f
+ mov sp,a0
+ inc4 a0                          /* a0 = the calling function's sp */
+ calls (a1)
+1:
+ ret [],4
+pc_end:
+
+ .section .pld,"ax"
+hr_gb:                            /* flags of `cmp 1,d0` (property 0xF0C1) */
+ beq 1f
+ jmp ep7_gbelse
+1:
+ mov 20224,d0                     /* group 0x4f00 */
+ call ep7_grp,[d2,d3],36
+ jmp ep7_gbback
+
+hr_e17:                           /* d0 = the event (7, 17 or another), a2 = the message */
+ movbu (ep7_cmode),d1
+ cmp 4,d1
+ bne 2f
+ mov (ep7_nreq),d1
+ cmp 8,d1
+ bcs 2f
+ cmp 17,d0
+ bne 1f
+ jmp ep7_e17skip
+1:
+ cmp 7,d0
+ bne 2f
+ mov (ep7_pend7),a1
+ jmp ep7_e7keep
+2:
+ cmp 17,d0
+ beq 3f
+ jmp ep7_e7
+3:
+ movhu (ep7_abortw),d0
+ jmp ep7_e17back
+
+hr_lk:                            /* in the frame of `call {lk},[d2],20` at {lksite}: d0 key, d2 key >> 4, d1 the override word */
+ cmp 0,d1
+ bne 1f
+ jmp ep7_lkreg
+1:
+ cmp 61633,d0                     /* 0xF0C1 */
+ bne hr_lko
+ btst 2,(ep7_sect)                /* section 2 loaded */
+ beq 2f
+ jmp hr_lk2
+2:
+ jmp ep7_lkreg
+hr_lko:
+ mov d2,d1
+ exthu d1
+ jmp ep7_lkback
+
+pd_end:
+ .balign 2
+pd_rows:                          /* Shooting Menu 1's rows: the stock five and 775 (High Res Shot) */
+ .short 10003, 111, 34, 1, 1038, 775
+pd_rend:
+
+ .section .ple,"ax"
+hr_apx:                           /* call hr_apx,[d2,d3,a2,a3],20; a0 handle, a2 = P */
+ mov a0,a3
+ mov {bsize},d0                   /* the block: HIGHRES.BIN read in at +{fofs} */
+ call ep7_malloc,[],4
+ mov a0,({plg},a2)
+ cmp 0,a0
+ beq 1f
+ clr d0
+ mov d0,({hk},a0)                 /* no hook until a blob sets one */
+ add {fofs},a0
+ mov d0,(4,a0)                    /* no blob unless the file has one */
+ mov 1,d0
+ mov {fmax},d1
+ mov a3,a1
+ call ep7_fread,[d2,d3,a2,a3],24
+ mov ({plg},a2),a0
+ mov ({bofs},a0),d0               /* a blob from file byte 4 on, starting {bmagic_s}: its init, uncached alias, d0 = block */
+ cmp {bmagic},d0
+ bne 1f
+ mov a0,d0
+ add {binit},a0
+ calls (a0)
+1:
+ mov a3,a0
+ call ep7_fclose,[d2,a2,a3],16
+ ret [d2,d3,a2,a3],20
+
+hr_ga:                            /* d0 = property 0xF0C1, d2 = the frame ID */
+ cmp 1,d0
+ beq 1f
+ jmp ep7_gaback
+1:
+ mov d2,d0
+ mov 20224,d1                     /* group 0x4f00 */
+ mov 256,a0
+ jmp ep7_gacall
+pe_end:
+
+ .section .plh,"ax"
+hr_lk2:                           /* from hr_lk, key 0xF0C1: the override only for the High Res drive with High Res Shot on */
+ mov 775,d0
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ bne 1f
+ mov 1487,d0
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ bne 1f
+ mov 87,d0
+ call ep7_sid_get,[],4
+ cmp 12,d0
+ bne 1f
+ mov 61633,d0
+ jmp hr_lko
+1:
+ mov 61633,d0
+ jmp ep7_lkreg
+
+hr_fo:                            /* in FILECLBK's frame, {fosite}: (12,sp) the received request's code */
+ mov 1313886022,d1                /* d1 = 'FOPN': a file request */
+ call hr_blob,[],4
+ mov (12,sp),d0
+ and -65536,d0
+ jmp ep7_foback
+
+hr_c:                             /* take sequencer, continue mode 4, a take request is about to be kept */
+ mov (ep7_preq),a0                /* the take proxy's request */
+ cmp 0,a0
+ beq 1f
+ mov 8,d0
+ movhu d0,(18,a0)                 /* its frame limit */
+1:
+ mov (ep7_heldq),a0
+ jmp ep7_cback
+
+hr_dl:                            /* frame of the take parameters' builder at {dlsite}: d0 = the delay's key, d1 = 0, a0 = 0 */
+ cmp 61650,d0                     /* 0xF0D2, the High Res Shot delay: hr_tk waits it out */
+ bne 1f
+ clr d0
+ jmp ep7_dlback
+1:
+ call ep7_getter,[d2,d3],12
+ jmp ep7_dlback
+
+hr_tk:                            /* StlRdy2's completion ({tksite}): every condition for the first take is met */
+ movbu (ep7_cmode),d0
+ cmp 4,d0
+ bne 2f
+ mov 1414684672,d1                /* a High Res burst begins: the blob's hook, trace point 6 */
+ call hr_blob,[],4
+ mov 759,d0                       /* a High Res burst: the High Res Shot delay, ms */
+ call ep7_sid_get,[],4
+ cmp 0,d0
+ beq 1f
+ add -12,sp                       /* waited out here, in the sequencer's task, with the take requests in: */
+ clr d1                           /* (4,sp) this step's ms (the first up to 1000, then 1000), (8,sp) the */
+3:                                /* seconds left, rounded up */
+ inc d1
+ add -1000,d0
+ cmp 0,d0
+ bgt 3b
+ add 1000,d0
+ mov d0,(4,sp)
+ mov d1,(8,sp)
+4:
+ mov (8,sp),d1                    /* the blob's hook before each step: trace point 4, the seconds left */
+ or 1414676480,d1
+ call hr_blob,[],4
+ mov (4,sp),d0
+ call ep7_dly,[d2,a2,a3],16
+ mov 1000,d0
+ mov d0,(4,sp)
+ mov (8,sp),d0
+ add -1,d0
+ mov d0,(8,sp)
+ bne 4b
+ mov 1414676480,d1                /* and once after the last, with 0 */
+ call hr_blob,[],4
+ add 12,sp
+ call ep7_isrs,[d2,a2],28         /* the IS stopped and started again, as at the release: the sensor back in place */
+ mov 50,d0
+ call ep7_dly,[d2,a2,a3],16
+1:
+ mov 4,d0
+2:
+ jmp ep7_tkback
+
+hr_hct:                           /* the sequencer's state table word for HsContTake's entry function {hct}
+                                     (entered by `calls`: a frame of a continuous burst begins): in the High Res
+                                     drive the blob's hook, trace point 5; then the entry function, registers as
+                                     found */
+ movm [d2,d3,a2,a3],(sp)          /* below the return slot */
+ add -4,sp                        /* return slot of the inner call */
+ mov d0,d2
+ mov d1,d3
+ mov a0,a2
+ mov a1,a3
+ movbu (ep7_cmode),d0
+ cmp 4,d0
+ bne 1f
+ mov 1414680576,d1
+ call hr_blob,[],4
+1:
+ mov d2,d0
+ mov d3,d1
+ mov a2,a0
+ mov a3,a1
+ add 4,sp
+ movm (sp),[d2,d3,a2,a3]
+ jmp ep7_hct
+
+hr_cl:                            /* "recording done" handler at {clsite} (a3 = the sequence object), in its part
+                                     for sequences with the High Res or a composite attribute: with a
+                                     controller the stock release of the combined shot's buffers and on; without
+                                     one (this body after a High Res burst) on at {clskip}, as for a sequence
+                                     without those attributes */
+ mov (716,a3),a0
+ cmp 0,a0
+ bne 1f
+ mov 1414688768,d1                /* 0x54527000: a blob can end the sequence's High Res attribute */
+ call hr_blob,[],4
+ jmp ep7_clskip
+1:
+ call ep7_cmbrel,[d2,d3,a2,a3],36
+ jmp ep7_clback
+
+hr_qc:                            /* the UI settings model's count of a setting's values (vtable +24; entered by
+                                     `calls`: a0 the model, d0 the setting): for the quality (10) hr_sync, then
+                                     in the High Res drive 1 (its first value, RAW); else the routine the word
+                                     held, registers as found */
+ cmp 10,d0
+ beq 1f
+ jmp ep7_uicnt
+1:
+ movm [d2,d3,a2,a3],(sp)          /* below the return slot */
+ add -4,sp                        /* return slot of the inner call */
+ mov a0,a2
+ call hr_sync,[d2,d3,a2,a3],28
+ mov d0,d1
+ mov a2,a0
+ add 4,sp
+ movm (sp),[d2,d3,a2,a3]
+ cmp 36,d1
+ beq 2f
+ mov 10,d0
+ jmp ep7_uicnt
+2:
+ mov 1,d0
+ rets
+
+hr_sv:                            /* the UI settings model's value write (vtable +0; entered by `calls`: a0 the
+                                     model, d0 the setting, d1 the kind of write, a1 the value): after a write
+                                     of the drive (3281) hr_sync; the stock function's result is returned */
+ cmp 3281,d0
+ beq 1f
+ jmp ep7_uisv
+1:
+ movm [d2,d3,a2,a3],(sp)
+ add -4,sp
+ mov a0,a2
+ mov ep7_uisv,a3
+ calls (a3)
+ mov d0,d3
+ mov a2,a0
+ call hr_sync,[d2,d3,a2,a3],28
+ mov d3,d0
+ add 4,sp
+ movm (sp),[d2,d3,a2,a3]
+ rets
+
+hr_sync:                          /* call hr_sync,[d2,d3,a2,a3],28; a0 = the model. Armed: in the High Res drive
+                                     (UI setting 3281 = 36) a quality (10) other than its first value (RAW) is
+                                     kept at P+{pq} (+ 1) and the quality set to RAW; in another drive a kept
+                                     quality is set again and P+{pq} cleared. d0 = the drive's value.
+                                     (4,sp) a value read, (8,sp) P */
+ mov a0,a2
+ clr d0
+ mov d0,(4,sp)
+ mov sp,a1
+ inc4 a1
+ mov 3281,d0
+ mov (a2),a3
+ mov (8,a3),a3                    /* the model's value read */
+ calls (a3)
+ mov (4,sp),d3                    /* d3 = the drive */
+ call hr_p,[],4
+ cmp 1,d0
+ bne y_out
+ mov ({pf},a0),d0
+ cmp {magic},d0
+ bne y_out
+ mov a0,(8,sp)
+ cmp 36,d3
+ bne y_back
+ mov 10,d0
+ clr d1
+ mov a2,a0
+ mov 0,a1
+ mov (a2),a3
+ mov (28,a3),a3                   /* the model's value by index: the first */
+ calls (a3)
+ mov d0,d2
+ call y_get,[],4
+ cmp d2,d0
+ beq y_out
+ inc d0
+ mov (8,sp),a0
+ mov d0,({pq},a0)
+ bra y_set
+y_back:
+ mov ({pq},a0),d2
+ cmp 0,d2
+ beq y_out
+ clr d0
+ mov d0,({pq},a0)
+ add -1,d2
+ call y_get,[],4
+ cmp d2,d0
+ beq y_out
+y_set:
+ mov 1,d0                         /* the write as the model's +0 does it once its state tests pass: its */
+ call ep7_uibusy,[],0             /* flag set, the setter with the model's +4 object, the flag cleared */
+ mov (4,a2),a0
+ mov 10,d0
+ mov d2,d1
+ call ep7_uiset,[d2,d3,a2],16
+ clr d0
+ call ep7_uibusy,[],0
+y_out:
+ mov d3,d0
+ ret [d2,d3,a2,a3],28
+
+y_get:                            /* call y_get,[],4 from hr_sync (its frame 4 B above): d0 = the quality; a2 = the model */
+ clr d0
+ mov d0,(8,sp)
+ mov sp,a1
+ add 8,a1
+ mov 10,d0
+ mov a2,a0
+ mov (a2),a3
+ mov (8,a3),a3
+ calls (a3)
+ mov (8,sp),d0
+ ret [],4
+pg_end:
