@@ -109,7 +109,7 @@ INFO order: **Film → Saturation → Saturation·All → Hue → Light → Effe
 `Ylw High`, `Ylw Med`, `Ylw Low`, `Off`, `Red Low`, `Red Med`, `Red High` (`3 Halo Red Med`, `3 Halo Off`). It shows the halo the
 slot renders: the override +52, else the look's own (so after a Film pick it shows the look's halo, and there is no `Look`
 entry). A dial writes +52 = stage + 1 (Off = 1) and +45 (red: a 0 / 1 tint stays, else 1; yellow = amber, 2). A warm / cool look
-shows `Warm` / `Cool` until dialled. A plain Glow− slot (+28 = 1, +45 = 0) gets no yellow, so its bloom is never recoloured.
+shows `Warm` / `Cool` until dialled. A plain Glow− slot (+28 = 1, +45 = 0) gets yellow as the +52 bit-4 flag (v0.36.1, patches/halo_amber), so its bloom is never recoloured.
 Movie / AP: `Halo: stills`. Rows: 1 Grain 2 Glow/Clarity 3 Halo 4 Art 5 Sharp 6 NR 7 VigFix. Checks: `patches/extras_pages/verify.py`.
 | **C Colour** | 1 | WB A–B | +26 (+25.0) | −5..+5 | look | old X3 |
 | | 2 | WB G–M | +27 (+25.0) | −5..+5 | look | old X4 |

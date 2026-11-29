@@ -1,0 +1,16 @@
+{
+  "components": [
+    "0x100",
+    "0x101"
+  ],
+  "edits": 556,
+  "changed_payload_bytes": 158474,
+  "spec": "generated/v0361/edits.json",
+  "spec_sha256": "3c482db094cb1709aac17145e042a17e1c70a0a4b997a934bc8aec0520bfc387",
+  "stock_sha256": "9d1610124ad98f6edae4540182205f06c9c703d9033ef0c4f19847193f95eaeb",
+  "patched_sha256": "167de7d079a14d4cf782f0d153ecf416bdc2da10fc3e4faf56eabf8ffc92dff6",
+  "restore_sha256": "963f4dfe560e29216862c96284c92225f49977fd831a2ed60fa3ebbddf6d2327",
+  "bytes": 52428800,
+  "camera_contacted": false,
+  "note": "Not SD-loadable by name. Container validity != bootability."
+}
