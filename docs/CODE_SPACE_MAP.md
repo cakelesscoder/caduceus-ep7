@@ -425,6 +425,15 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 <!-- i18n_ja: end -->
 
 <!-- owner_footer: begin -->
+## spot_af (patches/spot_af, docs/SPOT_AF.md; dev layer on v0.36.1; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e3ed0–0x607e3fd0 (256 B claim)** | 5 | **spot_af** `.spa`: Shooting Menu 1's row list, the value list and the texts (label "Spot Metering", values "Center" / "AF Target", help), 144 B at 0x607e3ee0. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut). Inside the run 0x607e3ebb–0x607e3ff9, into which nothing outside the dead handlers and their table 0x60aa2b30 refers (build.py scans the claim). 16 B stock guards at both ends. **Free inside: 0x607e3f70–0x607e3fc0** |
+| 0x60428c05, 0x60428c22, 0x60428c45 (12 B each) | code | the reads of keys 0xf931 / 0xf941 (settings 1076 / 1077) -> key 0x9681 (setting 1075), operands only |
+| 0x6114acbc (12), 0x6117a114 (12), 0x6117a3a8 (12), 0x6117af24 (8), 0x6117a064 (8), 0x6117ed32 (4) | 6 data | Shooting Menu 1's records of row 685 (list A, label, help, two value lists, Menu_Viewer value-column type) -> row 1075 |
+| 0x61150ab4 (8) | 6 data | Shooting Menu 1's row record -> the list in `.spa` (as found, with 1075 after 1) |
+
 ## owner_footer (patches/owner_footer, docs/OWNER_FOOTER.md; v0.34a dev layer after i18n_ja; emulator-verified, not camera-tested)
 
 | Range | Sec | Owner / notes |
