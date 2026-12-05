@@ -386,6 +386,12 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61148670, 0x61148808 (8 B each) | 6 data | Custom Menu C's transitions of row 566 (Peaking Color), group and key: (8, 189) -> (14, 84), the stock peaking page. No code space |
+
 ## movie_quality (patches/movie_quality, docs/RE_MOVIE.md "Movie quality layer"; layer after v033b, alternative to movie_bitrate; emulator-verified, not camera-tested)
 
 | Range or site | Section | Owner |
