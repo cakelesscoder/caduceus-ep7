@@ -4700,6 +4700,26 @@
    "source": "docs/RE_AE.md §1"
   },
   {
+   "addr": "0x60428b28",
+   "name": "ae_spot_on_af_target_get",
+   "kind": "func",
+   "subsystem": "lens_ae",
+   "confidence": "V",
+   "sig": "-> d0 = ae_spot_on_af_target != 0; retf [],0",
+   "notes": "Behind the shooting interface's getAfPointSpotMetering (vtable 0x60acb270 +712 -> 0x607ff461 -> 0x60795520 -> 0x602efdce -> 0x602af3f1)",
+   "source": "docs/SPOT_AF.md"
+  },
+  {
+   "addr": "0x60428b38",
+   "name": "ae_spot_position",
+   "kind": "func",
+   "subsystem": "lens_ae",
+   "confidence": "C",
+   "sig": "a0 = exposure context, d0 / d1 = bytes +14 / +10 of the take-exposure input 0x622a084c, a1",
+   "notes": "Decides where the spot of Spot / Spot Highlight / Spot Shadow sits (called at 0x60428056 in 0x60427f2e). With property 0x6761[0] (setting 1598) == 0, a spot metering mode set (byte 0x622a0790 -> context +138) and d0 == 1 it reads one setting per mode: Spot key 0x9681 (setting 1075, read at 0x60428be5), Spot Highlight 0xf931 (1076, 0x60428c05), Spot Shadow 0xf941 (1077, 0x60428c22 and 0x60428c45). Value 1 puts the spot on the AF target, live while framing, no half-press needed; 0 leaves it in the center. The three settings are stored, saved and reset as any setting (default 0) and no menu of this body lists them",
+   "source": "docs/SPOT_AF.md"
+  },
+  {
    "addr": "0x604290a4",
    "name": "ae_shift_meta",
    "kind": "func",
@@ -8160,6 +8180,16 @@
    "source": "docs/RE_UI.md §3.3, §4.1"
   },
   {
+   "addr": "0x60e1086c",
+   "name": "menu_viewer_open_value_column",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "movm [d2,d3,a2,a3]; add -56; ret [d2,d3,a2,a3],72",
+   "notes": "Menu_Viewer: builds the value column of an inline row (Right on a list-A row). Looks the row id up in the page record's second value-list table (+24: 8-B entries {u16 id, u16 n, u32 list}; no entry: no column), then its type in menu_viewer_value_column_types (loop at 0x60e109ba)",
+   "source": "docs/SPOT_AF.md"
+  },
+  {
    "addr": "0x60e20a54",
    "name": "editor_init",
    "kind": "func",
@@ -8740,6 +8770,16 @@
    "source": "docs/BUTTONS.md"
   },
   {
+   "addr": "0x61150ab4",
+   "name": "shooting_menu_1_rows",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "{u16 0, u16 count, u32 list of u16 row ids}",
+   "notes": "The rows Shooting Menu 1 shows (stock list 0x61150a30: 10003, 111, 34, 1, 1038). The page's labels, helps and value lists are found by row id in its Menu_Viewer page record 0x6117b1b4; its inline rows are list A of 2CNL kind 62 (0x6114acb0, 4 x {u32 0, u32 row id, u32 0}: 34, 685, 1, 1038). Label, help and value entries {u32 id, u16 kind, u16 string, u32 pointer} take kind 5 (literal text at the pointer; \"\\r\\n\" breaks a help text's lines)",
+   "source": "docs/SPOT_AF.md"
+  },
+  {
    "addr": "0x61150af4",
    "name": "menu_tab_row_lists",
    "kind": "table",
@@ -8908,6 +8948,16 @@
    "sig": "7 tabs",
    "notes": "Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list}",
    "source": "docs/LOOK_MENUS.md"
+  },
+  {
+   "addr": "0x6117ed0e",
+   "name": "menu_viewer_value_column_types",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "19 x {u16 row id, u16 type}",
+   "notes": "Type of an inline row's value column: 1 = the plain value list (34, 3281, 180, 605, 478, 89, 685, 162, 102, 1, 650, 1038, 291, 651), 0 (19, 1165, 1166), 4 (652), 7 (17). A row without an entry opens an empty column. Row 685 (Keystone Comp.) has an entry and full page records in Shooting Menu 1 although this body does not list the row",
+   "source": "docs/SPOT_AF.md"
   },
   {
    "addr": "0x61185bdc",
@@ -9558,6 +9608,16 @@
    "sig": "u8",
    "notes": "Stock skips boot resets when == 1 (0x602cc6cf, 0x602af9e1)",
    "source": "docs/ASPECT.md"
+  },
+  {
+   "addr": "0x622a0954",
+   "name": "ae_spot_on_af_target",
+   "kind": "data",
+   "subsystem": "lens_ae",
+   "confidence": "V",
+   "sig": "u8",
+   "notes": "Set by ae_spot_position when the spot follows the AF target; the spot position (640 x 480 units) is in the u16 pair 0x622a095c / 0x622a095e",
+   "source": "docs/SPOT_AF.md"
   },
   {
    "addr": "0x622a0b40",
