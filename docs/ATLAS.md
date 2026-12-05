@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1004 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1045 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -142,6 +142,7 @@ watchdog is kicked only by SYS_WDT; a CPU-bound pass in a higher-priority task s
 | `0x60055250` | nmi_stub_cpu0 | func | V | saves regs to frame, calls 0x60059a9d, rti | CPU1 0x600552c0, CPU2 0x60055330 | docs/RE_CAPTURE.md §4 |
 | `0x60056138` | addec_irq_handler | func | V |  | ADDEC (bus/address decode) error: prints ADDR/RDATA/WDATA/STATUS from 0x9a000000+0x100*cpu, clears, returns. Registered by 0x600560a9 via 0x6006aa25 | docs/RE_CAPTURE.md §4 |
 | `0x6005633f` | alarm_start | func | I | a0 callback, a1 delay, d0 mode | Deferred callback (cyclic/alarm handler [I]); ~30 callers | docs/RE_LIVEVIEW.md §1 |
+| `0x60056716` | cpu_call_request | func | C | d0 CPU 0..2, a0 function, a1 argument | Has the function run in a task of that CPU and returns at once; for the caller's own CPU the function is called directly. The body has three CPUs, each with a data cache of about 4 KB; 7.3 ns an instruction, mulu about 13 instructions | docs/HIGH_RES.md |
 | `0x60057440` | wdt_off_on_example | func | V |  | Stock pattern: WDT off, long call 0x60022e96, on. Others 0x600f3141/3161, 0x600f35eb, 0x60105728, 0x60c4972b | docs/HALATION_RED.md §21 |
 | `0x600589d9` | sys_down_request | func | V | d0 = code; retf [],0 | Stores the code at 0x8ff000b0 and writes 1 to 0x99200400 (an interrupt for CPU0). The NMI handler calls it on CPU1 (code 1) and CPU2 (code 4), so CPU0 stops too | docs/CRASH_LOG.md |
 | `0x600589f3` | sys_down_irq | func | V |  | CPU0 side of sys_down_request: by the code at 0x8ff000b0, 1 / 4 spin at once (0x60058b8b); 3 "Heap Destroy", 2 / 5 "CPUn ADDEC", 0x10 "ARM" (+ its registers from 0x8ff00b80..), 0x30 SCPU, 0x20 COMMON, 0x50 WiFi, 0x60 BLE print, then wdt_hw_set(1) and spin. This path never enters nmi_handler | docs/CRASH_LOG.md |
@@ -167,6 +168,7 @@ watchdog is kicked only by SYS_WDT; a CPU-bound pass in a higher-priority task s
 | `0x602c7f5a` | appevent_get | func | V | frame [d2,d3,a2,a3],88 | Blocking receive from appevent queue (0x60040ce8) via 0x602c9b6a/0x600513e6 (-1); sole caller 0x60770224 (vtable slot 0x60a69820) | docs/SD_BUNDLES_V2.md |
 | `0x602c818c` | trig_tracker | func | C | a0 event ptr; `call ..,[d2,d3,a2,a3],36` | api_event_check_release_notice; called at 0x602c805f (Caduceus loader hook) for every 0x02000100 half-press | docs/SD_BUNDLES_V2.md, docs/FIRMWARE_GUIDE.md §8 |
 | `0x602fcb69` | key_filter | func | V |  | Stock key filter after tracker (0x602c8066-0x602c807f) | docs/SD_BUNDLES_V2.md |
+| `0x604d33db` | app_shell_help | data | C | strings of the shell command `app` | `app dbglvl ffffffff` prints the application's events and procedure starts (appevent::Wait_Event, api_exec_start funcno) on the shell; `app show exec` lists the procedures of api_exec with the source line of each | docs/HIGH_RES.md |
 | `0x60618828` | fs_registered_tid | func | V | d0 tid -> 0/1 | FS library registered-task check | docs/SD_V2_CRASH.md |
 | `0x6061a71e` | fs_appevent_qid | data | V |  | FS library holds appevent queue id (+28); posts via 0x6061aace/0x6061aaeb -> 0x6061aa93 -> 0x600514b6(-1) | docs/REVIEW_SD_V2.md |
 | `0x6076fbed` | event_mgr_get | func | V | -> a0 0x622cbc14 | `OlyHfwEventManager` singleton | docs/SD_V2_CRASH.md |
@@ -326,8 +328,10 @@ Key sids: 111 effective picture mode (key 0x9481; GUI enum, Vivid 0), 1645/1646 
 | `0x6005d6aa` | prm_registry_build | func | V |  | Clears 4096-slot registry 0xa26ffa88 ({u16 key, u16 count, u32 data}), registers CONST, FLASH, BKRAM, EEROM, MODE, CPRAM records, the DEVICE key list, then FLASHD1/D2 if present | docs/RE_SETTINGS.md §3 |
 | `0x6005d8e3` | prm_csv_overlay_build | func | V |  | Builds overlay registry 0xa2707a88 from 0x62496400 and sets 0xa26ffa84 = 1; prop_lookup then prefers the overlay | docs/RE_SETTINGS.md §6 |
 | `0x6005d924` | prop_lookup | func | V | key | Registry 0xa26ffa88 + 8*(key>>4); width 0x6005efbd; per-core translator 0x6005c8cf | docs/PROFILE_INDEX_WB.md |
+| `0x6005d92f` | prop_lookup_overlay_test | site | C | `cmp 0,d1; beq registry; mov d2,d1; exthu d1` | In prop_lookup: d0 key, d2 key >> 4, d1 the overlay flag; the branch between overlay and registry | docs/HIGH_RES.md |
 | `0x6005d987` | prm_reg_add_records | func | V | d0 registry, a0 records, a1 storage (0 = inline) | Records {u16 key, u16 count, data, pad 4}. Storage inline, or packed into a1 (aligned to width = key & 3, 0 -> 4). Duplicate key -> error 0x1c005001 | docs/RE_SETTINGS.md §3 |
 | `0x6005da25` | prm_reg_add_keylist | func | V | d0 registry, a0 {u16 key, u16 count} list, a1 storage | Used for FLASHD1/D2 | docs/RE_SETTINGS.md §3 |
+| `0x6005dabf` | prop_overlay_clear | func | V | a0 table, d0 entries | Clears the overlay registry's entries (the stock loader calls it with 0xa2707a88, 4096) | docs/HIGH_RES.md |
 | `0x6005daeb` | prm_banks_init | func | V |  | Not a Ghidra function. Sets the bank objects (id, shadow, ROM default, RAM, size), clears headers, refills CPRAM, then prm_ctl load {0,1,1,1,1}. FLASHD1/D2 init at 0x6005dd7d / 0x6005de81 | docs/RE_SETTINGS.md §3 |
 | `0x6005dfc3` | prm_clear | func | V | d0 device (1 CSV, 2 CPRAM, 3 BKRAM, 4 FLASH, 6 EEROM, 7 MODE, 10/11 FLASHD1/D2) | RAM only: device back to ROM defaults, then prm_registry_build. Not persisted until a save | docs/RE_SETTINGS.md §5 |
 | `0x6005e129` | prm_flash_bank_merge | func | V | a0 stored image (0 = none) | Rebuilds FLASH bank RAM: stored records whose key and count match the ROM list first, then ROM defaults for the rest | docs/RE_SETTINGS.md §4 |
@@ -433,6 +437,7 @@ Key sids: 111 effective picture mode (key 0x9481; GUI enum, Vivid 0), 1645/1646 
 | `0x98e00008` | bk_regs | data | V | u32 x 14 | Battery-backed registers for the BKRAM bank (0x60066e14 write, 0x60066e29 read) | docs/RE_SETTINGS.md §4 |
 | `0xa26ff940` | prm_banks | data | V | 7 x 28 B bank objects | Pointers: 0xa2711a88 CONST records, 0xa2711a8c CPRAM ROM, 0xa2711a90 FLASH, 0xa2711a94 BKRAM, 0xa2711a98 EEROM, 0xa2711a9c MODE, 0xa2711aa0 DEVICE, 0xa2711aa4 FLASHD1, 0xa2711aa8 FLASHD2 | docs/RE_SETTINGS.md §3 |
 | `0xa26ff994` | mode_bank_obj | data | V | 28 B: +0 u16 id 7, +2 u8 copy, +4 shadow 0xa2a78000, +12 ROM list, +16 RAM 0x624ea400, +20 size 0x40000 | Stock: the MODE bank object, the 4th prm_bank_new of prm_banks_init (after FLASH, BKRAM, EEROM); its pointer is at 0xa2711a9c | docs/INTERNAL_STORAGE.md §8 |
+| `0xa26ffa84` | prop_overlay_flag | data | C | u16 | Non-zero: prop_lookup consults prop_overlay_registry first (entry = key >> 4: u16 key, u16 count, pointer to the value). An entry written at run time works as a CSV line does | docs/HIGH_RES.md |
 | `0xa26ffa88` | prop_registry | table | V | 8 B per key>>4 | RAM property registry | docs/PROFILE_INDEX_WB.md |
 | `0xa2707a88` | prop_overlay_registry | table | V | 4096 x 8 B | CSV overlay; active when 0xa26ffa84 != 0 (prop_lookup checks it first) | docs/RE_SETTINGS.md §6 |
 | `0xa2715ab8` | mode_bank_end_cursor | data | V | u32 | First free address after the packed MODE records, stored by prm_bank_fill_defaults (0x6250f9b0). 0xa2715abc EEROM, 0xa2715ac0 BKRAM. Read only by the debug shell `size`; a normal load does not write it | docs/INTERNAL_STORAGE.md §2.8 |
@@ -468,6 +473,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x601e39aa` | sl_pick | func | V | a2 = P, d3 = k, a3 = parent | Ours (v0.25 shade): Film-pick tail, library look sets slot +49 (Shading). Its tail jmp 0x601e3a16 -> ls_pick from v0.32 (was fm_post 0x601e37b4) | patches/looks_split |
 | `0x601e3a16` | sl_pick_tail_jmp | site | V | 5 B jmp rel32 (dc ..) | Ours: v0.32 -> ls_pick (slot +62/+63 from the LOOKS.BIN stash or the Own snapshot), which ends jmp fm_post 0x601e37b4 | patches/looks_split |
 | `0x604cda94` | lens_btn_lists | table | V |  | L-Fn validator lists 0x604cda94/a8/bc (28/28/29 codes) | docs/LENS_BUTTONS.md |
+| `0x60769db9` | facade_set_busy | func | V | d0 -> word 0x61fa71e8; retf [],0 | facade_SetValue sets it around settings_mgr_set (a0 the facade's +4 object, d0 setting, d1 value) once its state tests pass; a write made while a list is built is refused by those tests, the bracketed settings_mgr_set is not | docs/HIGH_RES.md |
 | `0x607b6430` | kh_ret0 | func | V | clr d0; rets | sdk sub-command stub (entered by calls (a1) at 0x607adda1) | docs/PLUGINS.md §9 |
 | `0x607b6433` | kh | func | V | jmp target from 0x60ce011a, on ca_key_generic's frame | kh_chk -> 1: ret [d2,a2,a3],40; else rebuild registers, call 0x60cc9a05, jmp 0x60ce0121 | docs/PLUGINS.md §9 |
 | `0x607b6454` | kh_chk | func | V | call entry [d2,d3,a2,a3],24 -> d0 1 handled | ap_P, P+852 EP7K, hook word B+24 inside B's cached code bytes -> calls hook(d0 event, d1 B, a0 CA, a1 record) | docs/PLUGINS.md §9 |
@@ -493,6 +499,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x607fa129` | facade_SetValue | func | C | (id, flags, value) | GUI set call to settings manager at 0x607fa355 | docs/FIRMWARE_GUIDE.md §3 |
 | `0x60827440` | settings_mgr_set | func | V |  | Settings manager entry; listeners 0x608280ac.. | docs/FIRMWARE_GUIDE.md §3 |
 | `0x60886900` | oishare_prop_list | func | V |  | OI.Share remote property list (entry 0x608868e5 <- 0x6097c7d4) | docs/LOOK_MENUS.md |
+| `0x6088bc94` | quality_icon_pick | func | V | d0, d1, a1 | Quality icon by size class (key 0x8161) and compression (key 0x8151) of the quality; with sid 758 = 1 it takes the High Res quality (sid 867: 8 / 9, sizes 20 / 21) | docs/HIGH_RES.md |
 | `0x60932fa6` | c3d_wheel_polygon | func | C | view vtable +4972 (case 1) | Cursor from sid 1648, ID table 0x60b40c4c, values via 0x602afa81. Hook 0x609330f9 | docs/LOOK_MENUS.md |
 | `0x60a9a918` | sdk_subcmd_api_word | data | V | {name*, fn} word: "api" -> 0x607b4b25 | v0.32 keyhook: -> kh_ret0. Also 0x60a9a920 starttimer (0x607dab9f), 0x60a9a928 stoptimer (0x607dac2e) | docs/PLUGINS.md §9 |
 | `0x60acb0dc` | facade_vtable | table | V | +0 Set, +8 Get, +20/+36 avail, +24 count, +28 val by idx, +152 default | Data-hookable words (0x60acb0e4, 0x60acb0f4/f8, 0x60acb174) | docs/FIRMWARE_GUIDE.md §3, docs/LOOK_MENUS.md |
@@ -593,6 +600,8 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60ddc1f1` | cursor_2cnl_transition | func | V | (n, ., act, list) -> rc | Entry {u32 depth, u16 row, u16 sub, fn pre(a0 act), u16 group, u16 key, fn post(a0 act, a1 &group, d0 &key)}; open -> rc 4 | docs/RE_UI.md §4.2 |
 | `0x60de3540` | CursorMove_Init | func | V | modeId | Cursor_Move_Set_Mode_Actuator: per-mode init table 0x61151474 (314 x 8 B {u16 mode, fn}); default 0x60de3670 (facade +24/+8/+28) | docs/LOOK_MENUS.md |
 | `0x60de477b` | pm_list_builder | func | V |  | Picture-mode rows: 15272==1646 -> 8 rows 0x61152c80; else by sid 26 25 rows 0x61151f90 (string ref 0x60de47c0) | docs/LOOK_MENUS.md |
+| `0x60de9c4f` | quality_item_setup | func | C | a0 = the item | Builds the quality item's list: the setting by the drive's UI value (facade_GetValue 3281: 36, High Res -> 867, else 10; `mov 867,d2` at 0x60de9c71), facade_Count -> item +88, facade_ValByIdx for each index -> the array at +100, the current value's index -> +90. The same choice of setting is made at 0x60dea889 (867 / 10), 0x60de2e84, 0x60e77393 and 0x60ce4df0 (867 / 866) | docs/HIGH_RES.md |
+| `0x60dea84d` | quality_item_commit | func | V | a0 = the item, d0 = the key event (36876 / 38699) | facade_SetValue(setting at +86, kind 0, value = array +100 [index +90]) | docs/HIGH_RES.md |
 | `0x60dec4d4` | profile_view_new | func | V | a0 parent -> new 148 B view (0x60a4ec03), ctor 0x60dec4f4 [d2,d3,a2,a3],88 | Ctor stores vtable 0x61155e14 and registers listener 111 through 0x607f9062 -> +8 | docs/PLUGINS.md §10 |
 | `0x60dec697` | profile_view_dtor | func | V | vtable +4; movm [a2,a3] prologue; a0 view | Restores vtable 0x61155e14, unregisters listener 111. v0.32 diag: word 0x61155e18 -> dg_dtor | docs/PLUGINS.md §10 |
 | `0x60dec790` | colprof_view_update | func | V | a0 view; movm [d2,d3,a2,a3]; add -12; ... ret [d2,d3,a2,a3],28 | Rebuilds the view state (GUI data 175) via the facade; reads ALL state 0x61fc3804, picture mode 111, cursor settings 1091/1096/1097/1686 | docs/EXTRAS_OVERLAY.md |
@@ -847,6 +856,15 @@ Caduceus extension → work list runs synchronously in REC_IMAGE.
 | `0x60040c90` | rec_main_flag_id | data | V | u16 = 203 | Bits 0x1 mbx 75, 0x2 local, 0x4/0x8 CPU2 slot 0/1 | docs/RE_CAPTURE.md §1 |
 | `0x60040d6e` | rec_mbx_ids | data | V | u16 73..79 | 73 REC_FILE, 74 REC_IMAGE, 75 REC_MAIN, 76/77 REC_PREPRO, 78 REC_SOUND, 79 REC_VIEW; 0x60040e32 171 PRE_V1, 0x60040e34 172 PRE_I1, 0x60040e1a 159 REC_EXT | docs/RE_CAPTURE.md §1 |
 | `0x602325b4` | rap_block_names | table | V | char* x 26 | RAP_* / VDC_* debug names; RAP_SHADING_SETTING and RAP_CIRCLE_SHD_SETTING (and _2) are front-end blocks | docs/VIGNETTE_FIX.md |
+| `0x60298f11` | take_proxy_is_full | func | C | -> d0 1 when queued + in flight >= 4 | Holds take_proxy_request_limit. The frame limit test follows at 0x60298f6d: frames >= the request's +18 posts event 0x0408003D (the burst ends by its limit; a released shutter ends it with 0x04080035) | docs/HIGH_RES.md |
+| `0x60298f32` | take_proxy_request_limit | site | C | `cmp 4,d0` | The take proxy accepts 4 requests at a time; a High Res burst needs 8. Its request queue is set up at 0x602984e3 (stock 4 entries), a second queue at 0x6029850f; the request's frame limit is its u16 at +18 | docs/HIGH_RES.md |
+| `0x6029b5e6` | framemgr_highres_alloc_test | site | C | `cmp 1,d0; bne; mov 0,a2` | Frame manager's allocation: d0 = property 0xF0C1 (High Res), d2 the frame ID. The E-M5 III takes the frames of High Res from the 8-frame group 0x4f00 here (its kind 7); the same test is in the group query at 0x6029ba72 | docs/HIGH_RES.md |
+| `0x6029cf0b` | StlRdy2_entry | func | V | state entry (seq_state_table) | The state before the first exposure; waits the start delay of the take parameters (+2000) with the stabiliser running free | docs/HIGH_RES.md |
+| `0x6029d8e5` | StlRdy2_done | func | C | callback | Runs once all of StlRdy2's conditions are met and picks the next state by continue_mode (0x6029d900 `movbu (continue_mode),d0`; 25 = HsContTake for mode 4) | docs/HIGH_RES.md |
+| `0x602a0d95` | HsContTake_entry | func | C | state entry (seq_state_table) | Entered once per frame of a continuous burst (8 times in a High Res burst, continue mode 4) | docs/HIGH_RES.md |
+| `0x602a344d` | take_release_event_site | site | C | `cmp 17,d0; bne; movhu (abort word),d0` | Take sequencer's handler of events 7 / 17 (release let go, half / full): sets bit 0 of its abort word, which ends a burst after the frame in hand | docs/HIGH_RES.md |
+| `0x602a485a` | take_start_delay_read | site | C | `call getter,[d2,d3],12` | Where the take parameters get their start delay; key 0xF0D2 is the High Res Shot delay (setting 759, ms) | docs/HIGH_RES.md |
+| `0x602a4fca` | take_kept_request_site | site | C | `mov (held request),a0` | Continue mode 4: the take sequencer keeps a take request until the burst ends (the first one after frame 0's exposure) | docs/HIGH_RES.md |
 | `0x602a529f` | cap_still_cmd_build | func | V | capture command builder | Calls 0x6055545e, stores cap+0x1326 / +0x13b0 / +0x15f0 / +0x1650 / +0x384a / +0x13b8 / +0x5da0 pointers at cmd+0x1bc..0x1d8 | docs/VIGNETTE_FIX.md |
 | `0x602a79ef` | lens_shading_fetch | func | V | a0 desc (bit 0 -> 0x2000) | Reached from R3/R4 when key 0x8c21 == 1. Front-end command with outputs cap+0x1326 (64 u16), cap+0x13b0, +0x15f0, +0x1650, +0x384a, +0x5da0 | docs/VIGNETTE_FIX.md |
 | `0x602a7eda` | cap_sharp_read | func | C | call 0x6005e971 key 0x8119 -> cap+24010 | Sharpness read (hook sh_get at rel32 +1) | docs/SHARPENING_OFF.md |
@@ -882,11 +900,20 @@ Caduceus extension → work list runs synchronously in REC_IMAGE.
 | `0x603ef606` | xcpu_slot_take | func | V |  | Copies slot record 0xa27409fc + 300*slot, calls its handler | docs/RE_CAPTURE.md §1 |
 | `0x603f07b9` | REC_PRE_V1_CPU2 | func | V | CPU2 task 0x2013, prio 26 | -> mbx 0x600410c4 | docs/RE_CAPTURE.md §1 |
 | `0x603f2b1f` | REC_VIEW_CPU2 | func | V | CPU2 task 0x2014, prio 25 | Results back to CPU0 flag 203 + slot | docs/RE_CAPTURE.md §1 |
+| `0x6042d678` | seq_state_table | table | V | records of 20 B: name, entry function, two tables, id | The take sequencer's states. HsContTake's entry word is at 0x6042d76c; replacing a state's entry word is a data-only hook for "this state begins" | docs/HIGH_RES.md |
 | `0x6053adbc` | rec_main_route_jtab | table | V | 28 x u32 | Route code (+52) -> handler | docs/RE_CAPTURE.md §1 |
 | `0x6053da74` | rec_image_cmd_jtab | table | V | 19 x u32 (cmd 0x1001..0x1013) | REC_IMAGE per-command tail | docs/RE_CAPTURE.md §1 |
 | `0x6055545e` | cap_still_cmd_shading | func | V | d0 capture-mode id, a0 cmd; 5 callers | Fifth 0x8c21 reader (call 0x605554bc). Record bit 3 && key == 1 -> cmd+4 \|= 0x2000. Twin of 0x602ab42d. v0.25 sc_get covers it | docs/VIGNETTE_FIX.md |
 | `0x60555739` | cap_mode_record | func | V | d0 id -> a0 record or 0 | 45 x 48-B records at 0x6055ca20; +4 bit 3 = shading allowed (still ids 0x1xxxx yes, LV 0x2xxxx and 0x90000 sensor-check no) | docs/VIGNETTE_FIX.md |
 | `0x6055ca20` | cap_mode_records | table | V | 45 x 48 B {u32 id, u16 flags, ...} | Id 0x10000/0x110000/0x210000/0x50000/0x1000e/0x10019 ... have flags 0x000b (bit 3) | docs/VIGNETTE_FIX.md |
+| `0x6076aad2` | app_mode_get | func | I | -> d0 = word 0x61fa748c; retf [],0 | The application's mode as the recording-done handler tests it (12 while a take's recording is open) | docs/HIGH_RES.md |
+| `0x609166e4` | combined_shot_release | func | C | a0 = the sequence object | Releases a combined shot's buffers through the controller at the object's +716. Called from the "recording done" handler at 0x6094257d for sequences with the High Res or a composite attribute; that pointer is 0 on this body after a High Res burst: address error at 0x609167c7 (read of 0xb8) | docs/HIGH_RES.md |
+| `0x6093474c` | seq_attr_test | func | V | d0 mask -> d0 = seq_attributes & mask; retf [],0 | 762 call sites | docs/HIGH_RES.md |
+| `0x6093531d` | judgeseqatt_highres_read | site | C | `mov 758,d0; call sid_get,[],4; cmp 1,d0; bne` | In JudgeSeqAtt: the read of the High Res flag (sid 758) that sets ATT_PIXSHIFT 0x4000. Reached in the Sequential drive (gated by sid 1487). Nothing in the stock E-P7 sets sid 758; answered with 1, the stock 8-frame sensor-shift sequence runs | docs/HIGH_RES.md |
+| `0x60942536` | rcvRecordingDoneIn_active | func | C | a0 = the sequence object | The application's "recording done" handler (name from its trace string). Attributes with 0x4200: combined_shot_release through the object's +716 (0x60942579), then its own ending; else from 0x609425e4 the ending of a normal sequence, which reads sid 19 (Rec View) and hands the UI back with or without a review | docs/HIGH_RES.md |
+| `0x60b89a04` | app_event_table | table | V | 76 x {u32 event, handler} | Application events of a take: 0x0408003B a frame taken, 0x0408003D frame limit reached, 0x04080035 burst ended by the release, 0x04080033 sequence end; 0x040800F0 (a record job finished or cancelled, from the record layer) and 0x040A0081 (a review starts) are handled elsewhere | docs/HIGH_RES.md |
+| `0x61facd64` | seq_attributes | data | C | u32 | The application's attributes of the sequence in hand; JudgeSeqAtt sets them (ATT_PIXSHIFT 0x4000; 0x200 a composite). About 60 places test 0x4000. With it set the end of a sequence waits for a combine this body does not have: MENU / OK stay shut unless a review runs. Taken off before the end is reported, the sequence ends as a normal burst | docs/HIGH_RES.md |
+| `0x6223dabc` | continue_mode | data | C | u8 | 1 sequential, 3 silent high-speed, 4 High Res | docs/HIGH_RES.md |
 | `0xa26a0aa0` | rec_history | data | V | +0 tail, +2 head, +8 256 x {u8 task letter, u8 stage, u16 cmd} | No timestamps; .bss. Stages 60/62 begin/end, 91/93 view, 101 REC_MAIN | docs/RE_CAPTURE.md §1 |
 | `0xa27409e8` | xcpu_slot_ring | data | V | u8 index, busy bytes +1.., keys 0xa27409ec+8n, records 0xa27409fc+300n | CPU0 <-> CPU2 REC messages | docs/RE_CAPTURE.md §1 |
 
@@ -939,6 +966,7 @@ CPU access to buffers only through the window mapper, lock, flush ([FIRMWARE_GUI
 | `0x60350843` | buf_free | func | V | d0 slot (<48), a? job |  | docs/RE_CAPTURE.md §2 |
 | `0x60350975` | buf_lookup | func | V | job, id -> 88-B record | job+6592: 48 records: +0 bus, +8 fmt, +10 stride px, +12 w, +14 h, +16/18 active, +20/22 x/y, +72 size | docs/FIRMWARE_GUIDE.md §7 |
 | `0x603510af` | job_req_slot_get | func | V |  | 3 x 0x1058 B at job+0x968; none free -> 0x9ece | docs/RE_CAPTURE.md §2 |
+| `0x6035175e` | dma_copy_request | func | C | d0 size, a0 destination, a1 source | Queues a DMA copy and returns at once (the source must stay as it is until the copy ran). Hardware masters see RAM at bus 0xc0000000..; the CPUs cannot address all of it | docs/HIGH_RES.md |
 | `0x603537eb` | job_ctor | func | C |  | Job constructor (stills, LV, movie). Size 15488 at 0x603537f0 (Caduceus 15512), tail memset 0x6035390c. Pre-dispatch 0x60353c70 -> 0x60354709 -> work list | docs/FIRMWARE_GUIDE.md §6 |
 | `0x60353b15` | job_flag_strip | func | V |  | Type &0xf0==0x40 or &0xf00==0x100: clears 0x40/0x80/0x300/0x4000/0x40000/0x100000 (art keys only) | docs/BLOOM_HALATION.md |
 | `0x60353bcf` | job_color_shading | func | V |  | Keys 9/11 always get 0x80000 (creative shading 0x6035b03a) | docs/GRAIN_PORT.md |
@@ -1002,6 +1030,11 @@ CPU access to buffers only through the window mapper, lock, flush ([FIRMWARE_GUI
 | `0x603b54b0` | req_pre_pass_cfg | func | V | a0 request -> d0 | Kind 0/16: request+0x668, kind 4: +0x108, kind 5: +0xd8 | docs/VIGNETTE_FIX.md |
 | `0x603b5ddc` | gamma_cache_cmp | func | I | a0, a1 -> d0 (4 = same) | Second half of the gamma-stage cache check (after pointer compare) | docs/RE_LIVEVIEW.md §4 |
 | `0x603b5e8c` | gamma_curve_analyse | func | I | a0, a1 curve, d0 out | Run per distinct curve when gamma_select returns 1; outputs to stage frame +44..+64 (meaning unknown) | docs/RE_LIVEVIEW.md §4 |
+| `0x603e14ef` | rec_job_setup_site | site | C | `clr d0; mov d0,(136,a2)`; a2 = ctx, a3 = cap | Record layer's job set-up, before the job's fields are derived. ctx: +28 pExifParam, +56 Handle[0..8], +136 the file buffer, +194 Mode, +236 MultiNum | docs/HIGH_RES.md |
+| `0x603e6827` | rec_imgpro_sr_flag_site | site | C | `mov d3,a0; clr d0; movbu d0,(5535,a0)`; d3 = the IMGPRO parameters | Where the record layer clears the image processor's super-resolution flag of a frame (the E-M5 III sets ucPixShiftSR, +5533, here) | docs/HIGH_RES.md |
+| `0x603ebd24` | rec_setup | func | V | (8,sp) cap, (16,sp) ctx at 0x603ec127 | Record set-up; after the AF / AE areas are scaled (0x603ec127) the E-M5 III sets the High Res output size and per-frame tables | docs/HIGH_RES.md |
+| `0x603ecb42` | pool_alloc | func | C | d0 size, d1 0, a0 tag (the record layer passes 0x6053db1c), a1 pool, (4,sp) 1, (8,sp) a line number -> d0 | Buffer from an image pool; pool 3 gave 5292032 B during a burst's save. 0 when there is none | docs/HIGH_RES.md |
+| `0x603ecbe1` | pool_free | func | C | d0 buffer, d1 0, a0 tag, a1 pool, (4,sp) 1, (8,sp) a line number | Gives a pool_alloc buffer back | docs/HIGH_RES.md |
 | `0x604eb450` | sf_reduce_sizes | table | V |  | Global; changing it changes stock Soft Focus | docs/BLOOM_HALATION.md |
 | `0x604ec02e` | sf_weight_table | table | V |  | By level (request+1832/+708) | docs/BLOOM_HALATION.md |
 | `0x604edc78` | rgb_gamma_tables | table | V | ~97 x 256 u16 (0..4095) to 0x604f9c78 | Slot 0 identity | docs/VIDEO_LOG.md |
@@ -1036,6 +1069,10 @@ CPU access to buffers only through the window mapper, lock, flush ([FIRMWARE_GUI
 | `0x607c8768` | g3_next | func | V | calls, shares the frame: r (48,sp), span (76), previous offset (80) | Ours: one row's offset, gc_next's arithmetic: one xorshift32 step, o = ((r >> 8) & 0xffff) * (16383 - Hw) >> 16; (84,sp) = g3_ring + o, (88,sp) = g3_ring + the offset before | patches/grain_g2 |
 | `0x607c87a2` | g3_row | func | V | calls, shares the frame: pointer (52,sp), pixels (56), ring pointers (84) and (88), T2 (8) | Ours: one row or one piece of it. 64 pixels at a time through g2_blk, the rest one by one. Writes only even bytes from the pointer on | patches/grain_g2 |
 | `0x607c87b7` | g2_blk | site | V | a0 image, a1 ring + o, a2 ring + previous o, d3 groups, a3 T2 | Ours: the unrolled loop, 518 instructions for 64 px: per pixel s = (k,a1) + (k,a2), Y = (2k,a0), T2[(Y << 6) + s] back to (2k,a0) | patches/grain_g2 |
+| `0x60b0a93e` | picture_size_table | table | V | 34 x {u16 width, height, size id, landscape} | Size ids of the still qualities: 0 = 5184 x 3888 .. 17 = 4032 x 3024, and the High Res sizes 20 = 8160 x 6120, 21 = 5760 x 4320 (a second copy at 0x60b7833e). sid 867 (values 8 / 9) is the High Res quality that selects them; this body cannot record them | docs/HIGH_RES.md |
+| `0x60bb33f8` | rawcomp_start | func | C | a0 = description: u32 source, destination, size; u16 width, height, bits | Starts the lossless raw compressor (the ORF strip's stream). Source and destination are bus addresses. Accepts 10400 x 7792 | docs/HIGH_RES.md |
+| `0x60bb34df` | rawcomp_wait | func | C | a0 = description, d0 = ticks at most | Waits for rawcomp_start's end; the compressed length is then in the description's +8 | docs/HIGH_RES.md |
+| `0xb0000000` | raw_frame_buffers | data | C | frame k of a burst at + k x 0x1efa000 | Raw frames of a burst: 5200 x 3904, 12 bit packed, 10 pixels in 16 B (4 little-endian words, 8 bits unused), rows of 8320 B. The stock in-place pixel correction of a frame runs before its save job is queued | docs/HIGH_RES.md |
 
 ## 9. JPEG and EXIF
 
@@ -1073,8 +1110,10 @@ fileif API in section 4. From an ordinary CPU0 task each call is a synchronous R
 | `0x605b771f` | sd_lo_slot62 | data | V | sd_lo[62..63] (sd_lo 0x605b76e1, sd_span 0x605b7721) | Loader v3 range check is (s8 byte - s8 lo) <= span unsigned (0x605b75e8..) | docs/SPLIT_TONE.md |
 | `0x605b7780` | cb_zero | func | V | jmp from sd_load_block_site, a0 = block or 0; ends `jmp 0x605b74a9` (a block) or `jmp 0x605b74a6` (none) | Ours (clean_boot, sec 3, 33 B in place of halation h2's hl_pc, which h6 left unused): replays the three displaced instructions and clears the block's 1024 B with byte stores, so no mark or pointer of an earlier session (DRAM keeps its contents through a crash-restart) is ever read from P. No call, no stack; every register but a1 (loaded two instructions on) and the flags are as without it | docs/GRAIN_HANG.md |
 | `0x60613000` | fs_library | data | V | 0x60613000-0x60650000 | FS library (no calls into section 5) | docs/SD_BUNDLES.md |
+| `0x60615edf` | dcf_node_path | func | C | a0 node, a1 buffer | Writes the path of a DCF file node (in the drive states at 0xa2787078, its directory at +8) to the buffer | docs/HIGH_RES.md |
 | `0x60618b53` | card_mount_dcf_init | func | V |  | Card mount sequence (dcfnum.c); last step card_param_csv_load 0x6061907a | docs/RE_SETTINGS.md §6 |
 | `0x6062fc44` | FILECLBK | func | V | task 16, prio 55, stack 0x1000 | Dispatch by class: 0x0000xxxx low-level (unmount 18, mount 97, sector read 83, table 0x6070a410), 0x0001xxxx fileif | docs/SD_BUNDLES.md |
+| `0x6062fc77` | fileclbk_request_site | site | C | `mov (12,sp),d0; and -65536,d0` | FILECLBK after a request is received: (12,sp) its code, (16,sp) its parameters. Class 0 codes 0x30..0x3a go through the table 0x6070a364; 0x32 is "new file" (the parameters' +24 is the new file's node by the next request), 0x33 ends a file's saving | docs/HIGH_RES.md |
 | `0x60634a81` | FILEFGND | func | V | task 17 | Driver completions; never block here | this atlas (descriptor), docs/SD_BUNDLES.md |
 | `0x60634fbc` | fopen | func | C | a0 path (C:\..), a1 mode -> a0 handle/0; `[],4` | Impl 0x60636358, msg 0x10001 | docs/SD_BUNDLES.md |
 | `0x60634fc5` | fclose | func | C | a0 handle; `[d2,a2,a3],16` | msg 0x10002 | docs/SD_BUNDLES.md |
@@ -1084,6 +1123,7 @@ fileif API in section 4. From an ordinary CPU0 task each call is a synchronous R
 | `0x60635243` | fseek | func | C | a0, d0 off, d1 whence (2 SET, 0 CUR, 1 END); `[d2,d3,a2,a3],20` | Impl 0x6064610d; size handle+268, pos +308 | docs/SD_BUNDLES.md |
 | `0x60643765` | fileif_classify | func | V | -> 0 direct / 1 RPC / 2 other CPU | Direct in FILECLBK and task listed at 0xa2786068 | docs/SD_BUNDLES.md |
 | `0x60646851` | drive_letter | func | V |  | Drive 0 = C: (adds 67) | docs/SD_BUNDLES.md |
+| `0x6070a364` | fileclbk_class30_table | table | V | 11 x handler (codes 0x30..0x3a) | Used by FILECLBK's class-0 handler 0x6062fe7c: most set a sub-code (0x2000 \| n) in the parameters and call the DCF request 0x60618907 | docs/HIGH_RES.md |
 | `0x60765cc8` | fopen_w_precedent | func | V |  | Section-5 app code opens with "w" | docs/LOOK_PICKER.md |
 | `0x6077d590` | media_status_set | func | V | d0 media type, d1 status (0xF000 MOUNT OK); ret [d2],20 | Called by 0x60863da7 (0x60863e90, dead for our use) | docs/SD_BUNDLES.md, docs/REVIEW_v04.md |
 | `0x607d5510` | ls_chk | func | V | jmp from 0x6143a4ed; a3 = L, d3 = size, a2 = P | Ours (looks_split, sec-5 dead sdk-api claim 0x607d5500..0x607d5900): ls_sc, then call fm_check, jmp 0x6143a4f2 | patches/looks_split |
@@ -1120,6 +1160,7 @@ Detail: [MOVIE_COLOUR.md](MOVIE_COLOUR.md), [VIDEO_LOG.md](VIDEO_LOG.md), [VIDEO
 
 | Address | Name | Kind | Tag | Signature / layout | Notes | Source |
 |---|---|---|---|---|---|---|
+| `0x601a9c3c` | sr_position_table | table | V | 8 x (X1, X2, Y) | The stabiliser's 8 sensor positions of a High Res burst (super-resolution drive). In half pixels from frame 1 (rows, columns): (0,0), (1,-3), (-2,-4), (-3,-1), (-2,2), (-4,2), (-5,-1), (-5,-3) [measured on frames] | docs/HIGH_RES.md |
 | `0x601f2761` | lens_dev_get | func | V | d0 0 -> a0 device 0xa271ca70 or 0 | device+0x440 L_REF_M, +1092 L_ID[]; predicate 0x601f46dc (Panasonic) | docs/APERTURE_RING.md |
 | `0x601f5ed7` | lens_status_parse | func | V |  | DIS_FCENC store; second parser 0x601f6322 | docs/APERTURE_RING.md |
 | `0x601f9df3` | lens_req_dispatch | func | V |  | Every lens request from power-on | docs/APERTURE_RING.md |
