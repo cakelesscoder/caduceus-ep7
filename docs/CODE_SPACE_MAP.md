@@ -336,6 +336,13 @@ Data only: no code space, no hook. Build: the v0.33b chain command with `--extra
 | 0x603d19dd (4 B, imm32 of `mov 105000000,d0` at 0x603d19db) | 2, data in code | **movie_bitrate**: ulMaxBitrate 105 M -> 157.5 M. 0x603d19db is a branch target (from 0x603d19c2 / 0x603d19ca); only the immediate changes |
 <!-- movie_bitrate: end -->
 
+## ev_iso_step (patches/ev_iso_step, docs/EV_ISO_STEP.md; dev layer on v0.36.1; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e4200–0x607e4240 (64 B claim)** | 5 | **ev_iso_step** `.evs`: Custom Menu D's row list, 14 B at 0x607e4210. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut). Inside the run 0x607e41ee–0x607e42d2, into which nothing outside the dead handlers and their table refers (build.py scans the claim). 16 B stock guards at both ends |
+| 0x61150b7c (8 B) | 6 data | Custom Menu D's row record -> the list in `.evs` (as found, with rows 64 and 141) |
+
 ## look_hw (v0.34a dev layer, patches/look_hw, docs/LOOK_FORMAT_V4.md; built + emulator-verified, not camera-tested)
 
 <!-- look_hw: start -->
