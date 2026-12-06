@@ -481,4 +481,16 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x60acb0dc (4) | data | facade +0 (value write, stock 0x607fa129) -> hr_sv, which calls it and after a write of the drive keeps / sets back the quality (hr_sync). **The layers that pin this word as stock are applied before high_res** |
 | Shooting Menu 1 rows and page, drive rows / descriptors / rule maps / lists, bitmaps 6374 and 6528, string 2441 | data | the High Res Shot menu item, the drive row and its icons, the Charge Time row's symbol |
 | heap P+896, P+940, P+944 | heap | +944 the quality kept while the drive is High Res; +896 'EP7X' armed (written last), +940 the 16-KB block (HIGHRES.BIN at its +1020, the blob's hook word at its end); P+896..959 reserved |
+
+## hr_mode (patches/hr_mode, docs/HIGH_RES.md "ND"; dev layer after high_res and spot_af; camera-tested on one E-P7; the greying static checks only)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e6800–0x607e6940 (320 B claim)** | 5 | **hr_mode** `.hmb`: page C2's row list, setting 1077's validator values, the value list and the texts of the row "Computational Mode", its condition byte and routine (27 B of code), at 0x607e6810. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut); nothing outside the dead handlers and their table refers into the claim (build.py scans it). 16 B stock guards at both ends |
+| 0x604d1ae4 (10 B) | data | validator record 1041 (setting 1077): list -> {0, 1, 2, 3} in `.hmb`, 4 bytes |
+| 0x6117de78, 0x6116037c (36 B each) | 6 data | the Custom Menu C pages' record of row 310 (Mode Guide), both menu trees -> row 1077 |
+| 0x6114ae30 (12 B), 0x61161234 (4 B) | 6 data | list A of 2CNL kinds 73 / 74 and the Custom Menu viewer's value-column types: the entries of row 681 -> 1077 |
+| 0x61150b74 (8) | 6 data | page C2's row record (column mode 92) -> the list in `.hmb` (as found, with 1077 at its end) |
+| 0x60adff08 (12 B) | data | the menu's condition record of row 310 -> row 1077, one condition (103) |
+| 0x60ade2e0 (4) | data | the menu condition routines' entry 103 (stock 0x60829c7d, in no row's conditions) -> the routine in `.hmb`: 1 (greyed) while setting 775, High Res Shot, is 0 |
 <!-- high_res: end -->
