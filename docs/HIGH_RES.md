@@ -42,7 +42,9 @@ What does not work · Sites · Firmware facts.
 
 ## Use
 
-1. Build with the high_res layer, flash, and copy `HIGHRES.BIN` to `EP7MOD/` on the card.
+1. Build with the high_res layer, flash, and copy `HIGHRES.BIN` to `EP7MOD/` on the card. A release that includes
+   the layer carries the built file as `releases/<version>/card/EP7MOD/HIGHRES.BIN` (with its hash in the release's
+   `SHA256SUMS`); `caduceus.py` then writes it to `EP7MOD/` of its output and copies it to the card.
 2. Shooting Menu 1 → High Res Shot → On; optional start delay (Charge Time row).
    Right after flashing the drive list may not offer the High Res row yet: it appears once this menu item has
    been opened, and stays [V].
