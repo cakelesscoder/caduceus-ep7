@@ -312,6 +312,15 @@ grain_g2 in either order (checked: generated/halation_h6/with_g2).
 <!-- clean_boot: end -->
 
 <!-- nv_store: begin -->
+## lens_info (patches/lens_info; dev layer on v0.36.1, after focus_ring when it is built; camera-tested on one E-P7)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x6025a08c (32 B; RAM 0x61fc1dcc) | .data image | page A's row list: the stock list's 16 slots (4 ids, then 12 of two lists nothing points at; build.py scans the image for words naming them) hold the list as found with 5053 (Lens Info Settings) at its end |
+| 0x61150b5c (8) | 6 data | page A's row record -> that list |
+| 0x6117da88, 0x6115ff8c (36 B each) | 6 data | the Custom Menu A pages' record of row 5082, both menu trees -> the tree's stock record of row 5053 |
+| 0x611481cc, 0x611482d4 (24 B each) | 6 data | page A's two transitions of row 5082 -> row 5053's to Lens Info Settings (14, 92) |
+
 ## nv_store (patches/nv_store, docs/INTERNAL_STORAGE.md §8; development layer after clean_boot; emulator-verified, not camera-tested)
 
 Steps S0 + S1 of "looks in the camera's own memory": a read-only probe of the camera's settings image and a 16-byte marker in its

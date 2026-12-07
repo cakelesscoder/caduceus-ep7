@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1004 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1013 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -634,6 +634,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60e593be` | lc_pm_handler | func | V |  | Tests row 111 for 27/51/52/53,21,8,9,13,15,63; else 0x60e59713 (sid 281 cycle) | docs/MOVIE_COLOUR.md |
 | `0x60e5db2e` | SsMenuMain_StWizardMenu_Entry | func | V | state 2 entry of ss 3 | Restores cursor from menu_history; wizard screen object 0x61fc5060 | docs/RE_UI.md §5.1 |
 | `0x60e8af1c` | menu_value_column | func | V |  | Runtime-text cases by item id (Artist/Copyright, Lens Info) | docs/LOOK_MENUS.md |
+| `0x60e8b064` | menu_value_column_lens_info | site | V | `cmp 5054,d3 .. cmp 5057,d3` | menu_value_column's cases of rows 5054..5057: the lens's values from the GUI data block 172 (1556 B, gui_db_get), 84 B a lens: the name (u16 characters) at +716, the focal length at +784, the aperture at +788; a name over 8 characters is cut to 8 and `...` | patches/lens_info/build.py |
 | `0x60e9e771` | gui_transition_log | func | V | (event, old ss/state, new ss/state) | "Event 0x%04x: [%s][%s]-->[%s][%s]" | docs/RE_UI.md §2.1 |
 | `0x60e9eb89` | gui_event_trace | func | V | (kind, code, arg) | Event trace ring entry, not a filter | docs/RE_UI.md §2.3 |
 | `0x60ea15a3` | gui_timer_start | func | I | (id, ticks) | 76 callers; cancel 0x60ea15ca | docs/RE_UI.md §2.3 |
@@ -658,7 +659,10 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6113e938` | gui_sendkey_map | table | V | {u32 send-key id, u32 GUI event} | Send-key id n -> GUI event 0x90nn for the Fn range (0x57 -> 0x9057, 0x58 -> 0x9058); 0x7fff = none. Read by 0x60dd4ba9 | docs/PLUGINS.md §7 |
 | `0x611401f4` | act_factory_table | table | V | 45 x {u32 kind, fn create} | e.g. 5 Cursor_Move_Set_Mode, 21 Cursor_2CNL, 24 main menu, 26 Plural_Direct, 27 Plural_Lv_Control, 8/9 Func_Scp | docs/RE_UI.md §3.2 |
 | `0x6114040c` | act_key_slot_table | table | V | 16 x {u32 event-0x9003, stub} |  | docs/RE_UI.md §3.2 |
+| `0x61148094` | custom_menu_a_transitions | table | C | 14 x 24 B {u32 type, u32 row (\| value << 16), u32, u32 group, u32 key, u32}; second table 0x611481e4, 11 entries | What OK does on a row of Custom Menu A (2CNL kind 69, 0x6114c1ec): a picker (group 8) or a screen (group 14). Both tables hold entries of rows the E-P7 does not list (570, 1303, 5083, 1101, 1413, 5082); row 5053's stock entry elsewhere is {1, 5053, 0, 14, 92, 0} | patches/lens_info/build.py |
 | `0x6114b2e0` | cursor_2cnl_kind_table | table | V | 156 x 36 B {kind, column kind, column mode, listA, nA, listB, nB, listC, nC} | Bound 0x9c hard-coded (0x60dda6a0, 0x60dda760). listA 12 B inline column; listB (Right) / listC (OK) 24 B transitions | docs/RE_UI.md §4.2 |
+| `0x6114c4e0` | lens_info_edit_2cnl | data | C | 2CNL record, kind 134, column mode 147; rows 0x611502de | A lens of the list: rows Lens Name (5054), Focal Length (5055), Aperture Value (5056), Set (5057). Works on the E-P7 (camera) | patches/lens_info/build.py |
+| `0x6114c504` | lens_info_list_2cnl | data | C | 2CNL record, kind 135, column mode 145 | Lens Info Settings, screen (14, 92): the list of 10 lenses (row 5053 opens it). Nothing on the stock E-P7 lists the row; with it on a page the list shows two stock lenses (9 mm and 15 mm F8.0) and takes new ones (camera) | patches/lens_info/build.py |
 | `0x6114d1a8` | cursor_2cnl_vtable | table | V | Cursor_2CNL_Actuator (0x88 B) | +0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561 | docs/RE_UI.md §4.2 |
 | `0x61150328` | cursor_move_mode_lists | table | V | 150 x 12 B {u32 mode, u32 u16-list, u16 n} | Default rows (0x60de21b0); bound 0x96 | docs/RE_UI.md §4.3 |
 | `0x61150568` | btnfn_rows | struct | C | {42, 0x611500f2, 2} = [47, 48] | Button Function rows (Cursor_Move mode 42) | docs/BUTTONS.md |
@@ -672,6 +676,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x61155e14` | colprof_view_vtbl | data | V | Colour Profile editor view vtable; +0 update 0x60dec790, +4 0x60dec697 | overlay_probe re-points +0 (update) to ov_upd, which sets the overlay flag each time the editor paints | docs/EXTRAS_OVERLAY.md |
 | `0x61159f08` | scp_cell_table | table | V | 39 x 14 B {u16 sid, 6 x u16} | Copied by Func_Scp_Actuator::initActModeDetail 0x60df1429 to actuator +0x5c; per-mode swaps in 0x60df149c | docs/RE_UI.md §6 |
 | `0x6115ba70` | func_scp_vtable | table | V | Func_Scp_Actuator (actuator kinds 8/9) |  | docs/RE_UI.md §3.2, §6 |
+| `0x61161148` | custom_menu_value_column_fns | table | V | 9 x {u32 row id, u32 fn} | Rows whose value column the Custom Menu viewer draws with a function: 65, 167, 179, 263, 433, 657, 652, 5053 (0x60df6a86), 290; the table of value-column types (0x61161198) follows | patches/lens_info/build.py |
 | `0x6116ae1c` | item_table | table | C | 74 rows x 52 B | Row 16 = aspect at 0x6116b190 | docs/ASPECT.md |
 | `0x61177140` | lv_control_select | table | C | {0, 30, 0x61176e70}: 30 x 24 B | SCP/LC option strips; aspect record 0x61176fc0 {270,5,A,B} | docs/ASPECT.md |
 | `0x611794a8` | menu_tab_2cnl_table | table | V | 7 x {u16 tab, u32 2CNL kind} | Tabs 0..6 -> 2CNL 62..68; loop bound 7 in 0x60e0f2cb | docs/RE_UI.md §4.1 |
@@ -679,6 +684,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6117af14` | menu_desc_aspect | struct | C | {270, 6, 0x6117a834} | Image Aspect option list (12-B {u32 value, u16 type, u16 string, u32 cond}) | docs/ASPECT.md |
 | `0x6117b1ec` | menu_page_video | struct | V |  | Video page: 13 items, desc 652 -> 0x6117aa98 | docs/LOOK_MENUS.md |
 | `0x6117b410` | main_menu_root | table | V | 7 tabs | Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list} | docs/LOOK_MENUS.md |
+| `0x6117e3d0` | lens_info_row_record | data | C | 36 B row record {5053, 11, 11, 0, label 2793, help 2794, lists} | Row 5053 (Lens Info Settings) in the first menu tree, on the page of id 0x13d4 (and at 0x6117e634 + 11 x 36 on page 0xd05); the second tree's is at 0x611608d4. The record works on another Custom Menu page (camera) | patches/lens_info/build.py |
 | `0x61185bdc` | editor_rec_color1 | struct | C | 56 B: +0 key, +4 init, +8 child_get, +12 Up, +16 Down, +20 Left, +24 Right, +28/+32 dial, +36 catch-all, +40, +44 INFO, +48/+52 0 | COLOR1 (0x13b3). COLOR2 0x61185c14, COLOR3 0x61185c4c, COLOR4 0x61185c84, CC 0x13a9 at 0x61185ba4. Docs quoting 0x61185be8.. give the +12 word | docs/LOOK_EDITOR.md §1 (base corrected here) |
 | `0x61186ba4` | editor_desc_table | table | V | 47 x {u16 key, u16 n, u32 child list} | COLOR1-4 keys 0x13b3/0x13b4/0x13b5/0x140c | docs/FIRMWARE_GUIDE.md §4 |
 | `0x61187534` | editor_parent_vtable | table | V |  | Ctor 0x60e20691/0x60e206a9. Parent: +100 key, +120 child count, +122 cursor, +124 child[] | docs/LOOK_EDITOR.md |
@@ -712,6 +718,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x61fc1530` | osd_string_tables | data | V | u32[bank] -> u32 string pointer table | Bank 0 = *res (p0 of the loaded string resource), written by 0x60eac6f2 | docs/I18N_ZH.md |
 | `0x61fc15bc` | osd_style_tables | data | V | u32[bank] | Bank 0 = res[1] of the loaded string resource (text styles / pFontsList) | docs/I18N_ZH.md |
 | `0x61fc1c00` | cursor_2cnl_handlers | data | V | 7 words: Up, Down, Left, Right, dial, dial, other | RAM .data, image 0x60259ec0: 0x60ddab47, 0x60ddac5f, 0x60ddad77, 0x60ddaee9, 0x60ddb06d, 0x60ddb0de, 0x60ddb14e. Data-hookable | docs/RE_UI.md §4.2 |
+| `0x61fc1dcc` | custom_menu_a_rows | data | C | 16 x u16 (RAM .data; init image 0x6025a08c) | Page A's row list (65, 241, 5009, 81; record 0x61150b5c {u16 0, u16 count, u32 list}), then two lists of other bodies (4 and 8 ids) that no word of the image names. A longer list of page A fits in place (camera) | patches/lens_info/build.py |
 | `0x61fc27d0` | profile_view_parts | table | C | .data, init image 0x6025aa90 | Part 3 guide label: init word 0x6025aa98 (stock 0x60decbfc) | docs/LOOK_EDITOR.md, docs/MIN_SHUTTER.md |
 | `0x61fc4328` | scp_screen | data | V | IGui_Controler* | SCP screen; LC 0x61fc432c; group-18 editor 0x61fc4330; open key 0x61fc4370 | docs/RE_UI.md §5, §6 |
 | `0x61fc4ffc` | menu_history | data | V | 10 x 6 B {u16 item, u8 cursor, ., u16 x}; depth u8 0x61fc5038 | Push 0x60ea7dcc, pop 0x60ea7d42, drop 0x60ea7da4, peek 0x60ea7c89 | docs/RE_UI.md §5.1 |
@@ -1046,6 +1053,7 @@ capture-setup code that fills those fields. Quantisation is scaled at run time f
 |---|---|---|---|---|---|---|
 | `0x6028d08a` | makernote_nr_read | func | V | sid 143 | MakerNote Noise Filter read | docs/CODE_SPACE_MAP.md |
 | `0x602a9691` | cap_orientation_latch | func | V |  | Stills latch orientation into cap+24168 (also 0x602a9d33); copied to +18 at 0x603029b7..cd | docs/VIDEO_ROTATION.md |
+| `0x602a99be` | exif_lens_info | site | C | `mov 0xf951,d0; call prop_get; .. cmp 255,d2; beq ..; asl 5,d2; mov 0xf9b1,d0; call prop_handle` | The picture data's lens fields from Lens Info Settings: key 0xf951 is the selected lens (255 none). Unless bit 0x1000 of the word at +23996 of the data is set (returns before), the lens's 32-B name of key 0xf9b1 goes to +1972 (EXIF LensModel), key 0x9132 x 10 / 100 to +1880 (focal length) and key 0xf9d2 (d1 = the lens) / 100 to +1888 (aperture). Camera: a file taken with a stock and with an added lens selected carries its name, focal length and aperture; with a lens with contacts mounted the file carries that lens's own | patches/lens_info/build.py |
 | `0x60301252` | usercomment_fill | func | V |  | Fills cap+1668..1784 with spaces | patches/exif_name/ex.s.in |
 | `0x6030288d` | cap_copyright_get | func | C | call 0x6005e971,[d2,d3],12 key 0x5ef1 | Once per capture setup; Caduceus EXIF hook | patches/exif_name/build.py |
 | `0x60302898` | artist_copyright_write | func | V |  | 0x60302898..0x603028b3 write cap+1384/+1554 | docs/FEATURE_GAPS.md |
@@ -1053,6 +1061,7 @@ capture-setup code that fills those fields. Quantisation is scaled at run time f
 | `0x603b6120` | jpeg_q_scale | func | V | Sf (halfword from param block) | q = max(1,min(255,(base*Sf+128)>>8)) [clamp outside?]; engine regs 0x99901xxx; last Sf cache 0xa27393fc; shift at 0x603b619c | docs/JPEG_QUALITY.md |
 | `0x603ee48c` | variant_exif_copy | func | V |  | Copies Artist/Copyright to variant jobs (not +1448) | docs/FEATURE_GAPS.md |
 | `0x604dadf0` | exif_tag_table | table | C | rows {tag, type, count, cap offset} | 0x10E ImageDescription cap+1448 (32 B), 0x9286 UserComment cap+1660 (125), Artist cap+1384, Copyright cap+1554, Orientation row 0x604dae20 (cap+18) | patches/exif_name/ex.s.in, docs/FEATURE_GAPS.md |
+| `0x604db0b4` | exif_tag_lens_model | data | V | 12 B {u16 tag 0xa434, u16 type 2, u32 count 32, u32 offset 0x7b4} | The EXIF tag table's LensModel entry: 32 characters at +0x7b4 (1972) of the picture data; LensSpecification (0xa432, 4 rationals at +0x794) is the entry before | patches/lens_info/build.py |
 | `0x604ddeb4` | exif_software_tmpl | data | V | "Version x.x" | Digits stored at +8/+10 by 0x60301243..0x6030124e | docs/FEATURE_GAPS.md |
 | `0x60533048` | jpeg_q_ptrs | table | V |  | Luma 0x60533058, chroma 0x60533098 (Annex K Q50), then Huffman; used at 0x603b6186 | docs/JPEG_QUALITY.md |
 | `0x613e8627` | jpeg_param_dump | func | V | +0x10 ulJpegCodeSize, +0x14 usJpegSf, +0x16 usJpegType, +0x18 usCtrlThAB | Debug print (also 0x613f121b) | docs/JPEG_QUALITY.md |

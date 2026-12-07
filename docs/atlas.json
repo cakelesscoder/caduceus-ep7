@@ -2480,6 +2480,16 @@
    "source": "docs/VIDEO_ROTATION.md"
   },
   {
+   "addr": "0x602a99be",
+   "name": "exif_lens_info",
+   "kind": "site",
+   "subsystem": "jpeg_exif",
+   "confidence": "C",
+   "sig": "`mov 0xf951,d0; call prop_get; .. cmp 255,d2; beq ..; asl 5,d2; mov 0xf9b1,d0; call prop_handle`",
+   "notes": "The picture data's lens fields from Lens Info Settings: key 0xf951 is the selected lens (255 none). Unless bit 0x1000 of the word at +23996 of the data is set (returns before), the lens's 32-B name of key 0xf9b1 goes to +1972 (EXIF LensModel), key 0x9132 x 10 / 100 to +1880 (focal length) and key 0xf9d2 (d1 = the lens) / 100 to +1888 (aperture). Camera: a file taken with a stock and with an added lens selected carries its name, focal length and aperture; with a lens with contacts mounted the file carries that lens's own",
+   "source": "patches/lens_info/build.py"
+  },
+  {
    "addr": "0x602ab42d",
    "name": "cap_still_cmd_shading_b",
    "kind": "func",
@@ -4868,6 +4878,16 @@
    "sig": "rows {tag, type, count, cap offset}",
    "notes": "0x10E ImageDescription cap+1448 (32 B), 0x9286 UserComment cap+1660 (125), Artist cap+1384, Copyright cap+1554, Orientation row 0x604dae20 (cap+18)",
    "source": "patches/exif_name/ex.s.in, docs/FEATURE_GAPS.md"
+  },
+  {
+   "addr": "0x604db0b4",
+   "name": "exif_tag_lens_model",
+   "kind": "data",
+   "subsystem": "jpeg_exif",
+   "confidence": "V",
+   "sig": "12 B {u16 tag 0xa434, u16 type 2, u32 count 32, u32 offset 0x7b4}",
+   "notes": "The EXIF tag table's LensModel entry: 32 characters at +0x7b4 (1972) of the picture data; LensSpecification (0xa432, 4 rationals at +0x794) is the entry before",
+   "source": "patches/lens_info/build.py"
   },
   {
    "addr": "0x604ddeb4",
@@ -8430,6 +8450,16 @@
    "source": "docs/LOOK_MENUS.md"
   },
   {
+   "addr": "0x60e8b064",
+   "name": "menu_value_column_lens_info",
+   "kind": "site",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "`cmp 5054,d3 .. cmp 5057,d3`",
+   "notes": "menu_value_column's cases of rows 5054..5057: the lens's values from the GUI data block 172 (1556 B, gui_db_get), 84 B a lens: the name (u16 characters) at +716, the focal length at +784, the aperture at +788; a name over 8 characters is cut to 8 and `...`",
+   "source": "patches/lens_info/build.py"
+  },
+  {
    "addr": "0x60e9e771",
    "name": "gui_transition_log",
    "kind": "func",
@@ -8700,6 +8730,16 @@
    "source": "docs/RE_UI.md §3.2"
   },
   {
+   "addr": "0x61148094",
+   "name": "custom_menu_a_transitions",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "14 x 24 B {u32 type, u32 row (| value << 16), u32, u32 group, u32 key, u32}; second table 0x611481e4, 11 entries",
+   "notes": "What OK does on a row of Custom Menu A (2CNL kind 69, 0x6114c1ec): a picker (group 8) or a screen (group 14). Both tables hold entries of rows the E-P7 does not list (570, 1303, 5083, 1101, 1413, 5082); row 5053's stock entry elsewhere is {1, 5053, 0, 14, 92, 0}",
+   "source": "patches/lens_info/build.py"
+  },
+  {
    "addr": "0x6114b2e0",
    "name": "cursor_2cnl_kind_table",
    "kind": "table",
@@ -8708,6 +8748,26 @@
    "sig": "156 x 36 B {kind, column kind, column mode, listA, nA, listB, nB, listC, nC}",
    "notes": "Bound 0x9c hard-coded (0x60dda6a0, 0x60dda760). listA 12 B inline column; listB (Right) / listC (OK) 24 B transitions",
    "source": "docs/RE_UI.md §4.2"
+  },
+  {
+   "addr": "0x6114c4e0",
+   "name": "lens_info_edit_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "2CNL record, kind 134, column mode 147; rows 0x611502de",
+   "notes": "A lens of the list: rows Lens Name (5054), Focal Length (5055), Aperture Value (5056), Set (5057). Works on the E-P7 (camera)",
+   "source": "patches/lens_info/build.py"
+  },
+  {
+   "addr": "0x6114c504",
+   "name": "lens_info_list_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "2CNL record, kind 135, column mode 145",
+   "notes": "Lens Info Settings, screen (14, 92): the list of 10 lenses (row 5053 opens it). Nothing on the stock E-P7 lists the row; with it on a page the list shows two stock lenses (9 mm and 15 mm F8.0) and takes new ones (camera)",
+   "source": "patches/lens_info/build.py"
   },
   {
    "addr": "0x6114d1a8",
@@ -8840,6 +8900,16 @@
    "source": "docs/RE_UI.md §3.2, §6"
   },
   {
+   "addr": "0x61161148",
+   "name": "custom_menu_value_column_fns",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "9 x {u32 row id, u32 fn}",
+   "notes": "Rows whose value column the Custom Menu viewer draws with a function: 65, 167, 179, 263, 433, 657, 652, 5053 (0x60df6a86), 290; the table of value-column types (0x61161198) follows",
+   "source": "patches/lens_info/build.py"
+  },
+  {
    "addr": "0x6116ae1c",
    "name": "item_table",
    "kind": "table",
@@ -8908,6 +8978,16 @@
    "sig": "7 tabs",
    "notes": "Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list}",
    "source": "docs/LOOK_MENUS.md"
+  },
+  {
+   "addr": "0x6117e3d0",
+   "name": "lens_info_row_record",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "36 B row record {5053, 11, 11, 0, label 2793, help 2794, lists}",
+   "notes": "Row 5053 (Lens Info Settings) in the first menu tree, on the page of id 0x13d4 (and at 0x6117e634 + 11 x 36 on page 0xd05); the second tree's is at 0x611608d4. The record works on another Custom Menu page (camera)",
+   "source": "patches/lens_info/build.py"
   },
   {
    "addr": "0x61185bdc",
@@ -9428,6 +9508,16 @@
    "sig": "7 words: Up, Down, Left, Right, dial, dial, other",
    "notes": "RAM .data, image 0x60259ec0: 0x60ddab47, 0x60ddac5f, 0x60ddad77, 0x60ddaee9, 0x60ddb06d, 0x60ddb0de, 0x60ddb14e. Data-hookable",
    "source": "docs/RE_UI.md §4.2"
+  },
+  {
+   "addr": "0x61fc1dcc",
+   "name": "custom_menu_a_rows",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "16 x u16 (RAM .data; init image 0x6025a08c)",
+   "notes": "Page A's row list (65, 241, 5009, 81; record 0x61150b5c {u16 0, u16 count, u32 list}), then two lists of other bodies (4 and 8 ids) that no word of the image names. A longer list of page A fits in place (camera)",
+   "source": "patches/lens_info/build.py"
   },
   {
    "addr": "0x61fc27d0",
