@@ -419,7 +419,35 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 | 0x603d19db (6 B) | 2, hook | encoder setter `mov 105000000,d0` -> `jmp mq_ceil` + nop (mq_ceil in the claim above): 157.5 M for ulBitRate > 100 M, else 105 M; back to 0x603d19e1. 0x603d19db is a branch target (0x603d19c2 / 0x603d19ca): the jmp starts there. **A layer that edits this instruction must chain** |
 <!-- movie_quality: end -->
 
+## ae_bkt (patches/ae_bkt; dev layer on v0.36.1, after any layer that adds rows to page C2; camera-tested on one E-P7)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607d6d00–0x607d6e00 (256 B claim)** | 5 | **ae_bkt** `.bka`: bk_get, bk_set, bk_evs, bk_on (222 B) and page C2's row list, at 0x607d6d08. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut); nothing outside the dead handlers and their table refers into the claim (build.py scans it). 8 B stock guards at both ends |
+| **0x601e0620–0x601e0660 (claim; code 57 B)** | 1 | **ae_bkt** `.bkg`: bk_gg, bk_gs, bk_ge, each `btst 1,(0xa272e421)` (section 9, the last to load); not loaded -> `jmp` to the call's stock target, else `jmp bk_get` / `bk_set` / `bk_evs`. The exposure code (section 2) runs while the sections load when the lens has no contacts. The head of grain_g2's unused r2 piece 0x601e0620–0x601e06c2 (after look_hw's), written into the grain_cpu edit; the layer moves `grain_g2.unused_r2` on to 0x601e0660. Pinned false positive: 0x601e05f7 (inside look_hw's `jmp` at 0x601e05f5, read as a call d16) |
+| 0x601e06b4–0x601e06bf (11 B) | 1 | **ae_bkt** `.bkl`: the C2 row's literal label "Bracketing" (record label kind 5), the same in every language. The tail of the r2 piece `.bkg` starts; `grain_g2.unused_r2` keeps 0x601e0660–0x601e06b4 |
+| 15 call sites 0x60421dd3 … 0x60429e16 (rel32, 4 B each) | hooks | the exposure code's reads of the bracket type, frames and step (keys 0x85f1, 0x8281, 0x80ea): `call prop_get` -> `call bk_gg` |
+| 0x604274c6 (rel32, 4 B) | hook | the exposure code's store of the bracket's frame index after a shot: `call prop_set` -> `call bk_gs` (bk_set: the store; after a bracket's last frame in a sequential drive, bit 0 of the take sequencer's abort word 0x6223e33c) |
+| 0x60426992, 0x60427b0d, 0x602a92d0 (rel32, 4 B each) | hooks | the exposure code's two reads of the EV step and the take parameters' one: `call prop_get` -> `call bk_ge` (bk_evs: while the menu's bracket is on, a step the bracket's step fits) |
+| 0x6117dd7c, 0x61160280 (36 B each) | 6 data | the Custom Menu C pages' record of row 271 (Frame Rate), both menu trees -> row 605 (Bracketing) |
+| 0x6114ae24 (12 B), 0x6116121c (4 B), 0x611485d4 (24 B) | 6 data | list A of 2CNL kinds 73 / 74 and the value-column types: the entries of row 271 -> 605; the C pages' transition of row 5111 -> 605's to the Bracketing page (14, 31) |
+| 0x61150b74 (8) | 6 data | page C2's row record -> the list in `.bka` (as found, with 605 at its end) |
+| 0x6114fef4 (2 B), 0x61150504 (2 B) | 6 data | the Bracketing page's row list and count: 476, 608, 614, 606, 616, 860 -> 476 AE BKT, 860 Focus BKT |
+
 <!-- look_hw_ui: begin -->
+
+## focus_bkt (patches/focus_bkt; dev layer on v0.36.1, after ae_bkt; planner and differential camera-tested by console writes, the layer itself untested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x601e07c4–0x601e081f (91 B) | 1 | **focus_bkt** `.fbc`: fb_get, fb_cal. grain_g2's unused r2 piece 0x601e07c0–0x601e084d, after 0x601e07c1 (a jmp d16 target read from data at 0x601ca7b5); written into the grain_cpu edit. Pinned false positive 0x601e1177 (inside lv_art's `mov 0xf6b1,d0` at 0x601e1176). `grain_g2.unused_r2` goes on from 0x601e0820 |
+| 0x601e0660–0x601e06b2 (82 B) | 1 | **focus_bkt** `.fbn`: fb_k (`jmp prop_get`), fb_n. The r2 piece between ae_bkt's `.bkg` and its `.bkl` (0x601e0660–0x601e06b4), all of it |
+| **0x607d6e00–0x607d6f00 (256 B claim)** | 5 | **focus_bkt** `.fbu` at 0x607d6e08: fb_dif, fb_dn (68 B), the Focus BKT page's list B (4 × 24 B at 0x607d6e50) and list C (24 B after it). Dead `sdk api` handlers after ae_bkt's claim; the only words naming them are in the api table 0x60aa2b30–0x60aa6088 |
+| 0x602af6a7, 0x606d2caf (rel32, 4 B each) | hooks | reads of key 0x96e2 (setting 1542): `call prop_get` -> `call fb_get` |
+| 0x6065ff72 (rel32, 4 B) | hook | the focus planner's read of key 0x96e2: `call prop_get` -> `call fb_cal` |
+| 0x6071688f (26 B) | data | the planner's frames before / after the focus point for 3..15 frames -> 0 / n - 1 |
+| 0x6114c6ec (16 B) | 6 data | the Focus BKT page's 2CNL record: list B -> 0x607d6e50 (4), list C -> 0x607d6eb0 (1) |
+
 ## look_hw_ui (patches/look_hw_ui, docs/EXTRAS_MENU_V2.md section 6; v0.34b dev layer after look_hw; emulator-verified, not camera-tested)
 
 Build: the v0.34a chain command with `--extra look_hw_ui=patches/look_hw_ui/build.py` last. Independent of movie_bitrate /

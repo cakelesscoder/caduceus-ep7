@@ -1950,6 +1950,16 @@
    "source": "docs/ASPECT.md, docs/FIRMWARE_GUIDE.md §3"
   },
   {
+   "addr": "0x6019c9fc",
+   "name": "lens_focus_tables",
+   "kind": "table",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "13 x {u32 id, u32 table}",
+   "notes": "Built-in focus tables for the lenses 0x1001..0x1017; 0x601f53c6 copies the mounted lens's into lens record +9433, 0x601f5375 the lens's own data",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x601d3a20",
    "name": "display_cmd_jtab",
    "kind": "table",
@@ -2250,6 +2260,46 @@
    "source": "docs/APERTURE_RING.md"
   },
   {
+   "addr": "0x601f4316",
+   "name": "lens_id_bytes",
+   "kind": "func",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "-> a0 = lens record + 1092",
+   "notes": "The mounted lens's ID bytes: +0, +1 the maker (0, 0 Olympus; 2 or 3, 0 Panasonic / Leica), +2, +3 the model (0x1019 = 12-40 PRO as on other bodies)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x601f4694",
+   "name": "lens_is_olympus",
+   "kind": "func",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "1 when the lens maker bytes are 0, 0. 23 callers, three in the focus code (0x606d2e9d, 0x606d4920, 0x606d681e) each followed by model lists",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x601f46c4",
+   "name": "lens_is_maker1",
+   "kind": "func",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "1 when the maker bytes are 1, 0. One caller 0x60200447",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x601f46dc",
+   "name": "lens_is_panasonic",
+   "kind": "func",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "1 when the maker byte is 2 or 3 and the next 0. 10 callers",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x601f5ed7",
    "name": "lens_status_parse",
    "kind": "func",
@@ -2498,6 +2548,16 @@
    "sig": "same contract as 0x6055545e",
    "notes": "R2 of VIDEO_HIDDEN §5 (call 0x602ab488); +0x10000 always",
    "source": "docs/VIGNETTE_FIX.md"
+  },
+  {
+   "addr": "0x602af697",
+   "name": "seq_focus_plan_mode",
+   "kind": "func",
+   "subsystem": "seq",
+   "confidence": "V",
+   "sig": "a0 a record -> d0",
+   "notes": "0 when key 0x96e2 is 0 or the record's +0 is 2, else 2 for shooting modes 207 / 216 (byte +8), else 1",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x602af887",
@@ -5510,6 +5570,26 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6065fefa",
+   "name": "fcs_focus_bracket_reset",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "`call ..,[],4`",
+   "notes": "Clears the planner's 56 B from 0x622beafe and sets 0x622beb32 = 0x8000; called from the focus state code 0x606ca209..0x606cb9b6",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x6065ff16",
+   "name": "fcs_calc_focus_bracket_info",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "a0, a1 two outs; called from 0x606a495f",
+   "notes": "Plans a bracket's focus positions: runs when key 0x9331 (setting 1333, focus stacking) is 1 or key 0x96e2 (setting 1542) is non-zero; frames before / after the focus point from 0x6071688b; the step from the lens's focus table (lens record +9433, rows of 64 B, indexed by bytes +8 / +9), its value at +1764, the aperture block 0xa271c5d0 and the focus differential (key 0x9731, setting 865); positions to 0x622beb10, order to 0x622beb00, step to 0x622beb2e. Camera: with 1542 at 8 and a Panasonic lens, step 475 at differential 5, 8 positions one step apart, the lens moved",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x6069166d",
    "name": "fcs_limit_calc_fl",
    "kind": "func",
@@ -5558,6 +5638,16 @@
    "sig": "task 37 entry",
    "notes": "prio 55, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x6071688b",
+   "name": "fcs_bracket_split",
+   "kind": "table",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "u8 pairs at +2n-2, n 3..15",
+   "notes": "Frames before and after the focus point per frame count (stock 2 / 5 for 8, 5 / 9 for 15); the n = 15 pair is also the value for counts outside 3..15",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x6075b405",
@@ -7098,6 +7188,16 @@
    "sig": "call entry [d2],4; reads the caller's (4,sp) = event -> d0",
    "notes": "Pure: reads only the stack and image tables; ends retf (MDR). Result goes to btn_dispatch",
    "source": "docs/PLUGINS.md §9"
+  },
+  {
+   "addr": "0x60ccf98c",
+   "name": "ui_setting_set",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "d0 setting, d1 value; `call ..,[d2,a2],20`",
+   "notes": "The menus' setter, as the MF-clutch bracket code uses it for setting 859",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x60ccf9f3",
@@ -8800,6 +8900,16 @@
    "source": "patches/lens_info/build.py"
   },
   {
+   "addr": "0x6114c6d8",
+   "name": "focus_bkt_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {124, 3, mode 139, A 0x6114b154 (4), B 0x61146d8c (3), C 0, 0}",
+   "notes": "The Focus BKT page: rows 1332, 862, 865, 1086. ▶ on 862 / 1086 opens the pickers (8, 366) / (8, 424); 865 (focus differential) has only its inline list A entry, whose list holds the current value alone (camera, Panasonic lens)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x6114d1a8",
    "name": "cursor_2cnl_vtable",
    "kind": "table",
@@ -9738,6 +9848,16 @@
    "sig": ".bss u8 (uncached 0xa22ab793)",
    "notes": "overlay_probe: ghosting counter, incremented each draw, shown as 2 hex digits in row D",
    "source": "docs/EXTRAS_OVERLAY.md"
+  },
+  {
+   "addr": "0x622beafe",
+   "name": "fcs_bracket_state",
+   "kind": "data",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "56 B",
+   "notes": "+0 u16 frames planned since the reset, +2 order (u8 per frame), +0x12 positions (u16), +0x30 u16 step, +0x32 u8 done flag, +0x34 u16 base position. All zero apart from +0x34 = 0x8000 while the planner has not run (camera)",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x622cbc14",
