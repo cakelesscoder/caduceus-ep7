@@ -17,11 +17,12 @@
  * on its side, all with the stock rectangle call on GUI layer 2 (white, colour 2; notice and bar on its
  * translucent dark colour 6, the number on the delay's black screen); cleared (`clc`) at the delay's end and at `orf`'s.
  *
- * The stock High Res burst's first save job becomes an 8-frame Mode-0x100c job (`grp`, at the job set-up) and keeps
+ * The stock High Res burst's first save job becomes a Mode-0x100c job of the burst's frames (8; ND2 / ND4: 2 / 4)
+ * (`grp`, at the job set-up) and keeps
  * its stock pass; it is frame 0's final stage, and its file buffer (ctx+136, kept at its record function) holds
  * frame 0's ORF. At the next job set-up (frame 1's job; or at hr_r, when that is reached for the grouped job) `orf`
- * copies that ORF up to its raw strip, waits until the jobs of frames 2..7 are queued (every frame has then had the
- * stock in-place pixel correction, which runs before a frame's job is queued), cancels the jobs of frames 1..7 the
+ * copies that ORF up to its raw strip, waits until the jobs of the frames from 2 on are queued (every frame has then had the
+ * stock in-place pixel correction, which runs before a frame's job is queued), cancels the jobs of the frames from 1 on the
  * way the stock cancel does, merges into bus 0xc8000000 (7792 rows of 16640 B; not CPU-addressable, so through a
  * pool-3 buffer and the DMA copy), has the camera's raw compressor pack the output from there to 0xb1efa000 (frames
  * 1..4's buffers) and writes header and stream beside the burst's stock ORF (frame 0's: its path from the DCF
@@ -52,7 +53,7 @@
  * (CPU 1 / CPU 2 / this CPU); +14800 / +14840 / +14880 their packets (`wch`), +14920 0 when CPU 2 is used;
  * +14924 1 when the merge scales, +14928 its values (`gan`: 16 B a kind of cell), +15056 `msr`'s sums, +15120
  * the frames' gains, +15280 their two values;
- * state from +15616: +15616 something is drawn on the display, +15624 the frame's number in the burst, +15632 the job's Mode and handles, +15668 the grouped ctx (0 / 1: none), +15740 the file
+ * state from +15616: +15616 something is drawn on the display, +15624 the frame's number in the burst, +15628 the burst's frames, +15632 the job's Mode and handles, +15668 the grouped ctx (0 / 1: none), +15740 the file
  * buffer, +15744 the raw strip's offset, +15748 the compressed length, +15752 the file handle, +15756 the pool-3
  * buffer, +15768 the frames' jobs' Kind, +15800 the compressor's description, +15872 the mailbox state read,
  * +15960 a new-file request's parameters, +15964 the stock file's saving ended,
@@ -140,8 +141,9 @@ hook:
  cmp 5,d3                             /* point 5: a frame of the burst begins */
  bne 2f
  call frm,[d2,d3,a2,a3],20
- mov (15624,a3),d0                    /* the 8th: the application's sequence attributes (0x61facd64) lose */
- cmp 8,d0                             /* ATT_PIXSHIFT 0x4000 before the burst's end is reported, so the */
+ mov (15624,a3),d0                    /* the last (`nfr`): the application's sequence attributes (0x61facd64) lose */
+ call nfr,[],4
+ cmp d1,d0                            /* ATT_PIXSHIFT 0x4000 before the burst's end is reported, so the */
  bne 2f                               /* application ends the sequence as a normal one (this body has no combine */
  mov (0x61facd64),d0                  /* that would end a High Res one and hand the UI back) */
  and -16385,d0
@@ -151,6 +153,8 @@ hook:
  bne 2f
  clr d0
  mov d0,(15624,a3)
+ call nfr,[],4                        /* its frames */
+ mov d1,(15628,a3)
 2:
  cmp 7,d3                             /* point 7: the application's "recording done" with ATT_PIXSHIFT still set: */
  bne 2f                               /* taken off as at the 8th frame */
@@ -171,8 +175,8 @@ hook:
  cmp 0,a1
  beq h_out
  movhu (236,a1),d0
- cmp 8,d0
- bne h_out
+ cmp 0,d0
+ beq h_out
  mov (15668,a2),d0                    /* the job this blob grouped */
  mov a1,d1
  cmp d1,d0
@@ -393,7 +397,7 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  inc4 a1
  add -1,d3
  bne 3b
- mov 100,d2                           /* until the 6 jobs of frames 2..7 lie in REC_IMAGE's mailbox (each */
+ mov 100,d2                           /* until the jobs of the frames from 2 on (`nfr` - 2) lie in REC_IMAGE's mailbox (each */
 1:                                    /* frame is corrected in place before its job is queued), at most 100 */
  movhu (0x60040d70),d0                /* x 50 ticks */
  exth d0
@@ -401,14 +405,16 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  add 15872,a0
  call ep7_mbxref,[d2,d3,a2,a3],24
  mov (15876,a3),d0
- cmp 6,d0
+ call nfr,[],4
+ add -2,d1
+ cmp d1,d0
  bcc 2f
  mov 50,d0
  call ep7_dly,[d2,a2,a3],16
  add -1,d2
  bne 1b
 2:
- mov (15768,a3),d0                    /* the jobs of frames 1..7 cancelled as the stock cancel does: word 0 of */
+ mov (15768,a3),d0                    /* the jobs of the frames from 1 on cancelled as the stock cancel does: word 0 of */
  cmp 3,d0                             /* the frame ID's record, 8 B an ID from 1, 216 B a Kind from 0xa26a0a0c; */
  bcc 4f                               /* the record task's receive and send test it and set Status 0x1f01 */
  mov d0,d1
@@ -423,8 +429,10 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  add d1,d0
  add -1570109436,d0                   /* the record of ID 0 */
  mov a3,a1
- add 15640,a1                         /* the frame IDs of frames 1..7 */
- mov 7,d2
+ add 15640,a1                         /* the frame IDs of frames 1.. */
+ call nfr,[],4
+ mov d1,d2
+ add -1,d2
 3:
  mov (a1),d1
  cmp 0,d1
@@ -444,7 +452,15 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  mov 8,d0
  call bsy,[d2,d3,a2,a3],20
  call hsp,[d2,d3,a2,a3],20
+ call ndm,[],4
+ cmp 0,d0
+ beq o_flk
+ clr d0
+ mov d0,(14924,a3)                   /* ND: no gain between the frames */
+ bra o_mrg
+o_flk:
  call flk,[d2,d3,a2,a3],20
+o_mrg:
  mov (15756,a3),a0
  call mrg,[d2,d3,a2,a3],88
  cmp 0,d0
@@ -459,12 +475,14 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  mov d0,(a2)
  mov -1309696000,d0                   /* 0xb1efa000 */
  mov d0,(4,a2)
- mov 129658880,d0
+ call rwb,[],4                        /* the source's bytes, width and rows */
+ call hgt,[],4
+ mulu d1,d0
  mov d0,(8,a2)
- mov 10400,d0
- movhu d0,(12,a2)
- mov 7792,d0
- movhu d0,(14,a2)
+ call wdt,[],4
+ movhu d1,(12,a2)
+ call hgt,[],4
+ movhu d1,(14,a2)
  mov 12,d0
  movhu d0,(16,a2)
  mov a2,a0
@@ -481,10 +499,10 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  add 10,a1
 4:
  movhu (a1),d0
- mov 10400,d1
+ call wdt,[],4
  cmp 256,d0
  beq 5f
- mov 7792,d1
+ call hgt,[],4
  cmp 257,d0
  beq 5f
  cmp 278,d0
@@ -531,7 +549,12 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  inc a0
  cmp 0,d0
  bne 5b
+ call ndm,[],4                        /* the name's first character: H, with ND N */
+ cmp 0,d0
  mov 72,d0
+ beq o_nam
+ mov 78,d0
+o_nam:
  movbu d0,(-13,a0)
  mov 1,d1
 3:
@@ -1296,9 +1319,16 @@ rnw:                                  /* call rnw,[d2,d3,a2,a3],20 (a3 = B): thi
 2:
  ret [d2,d3,a2,a3],20
 
-pgr:                                  /* call pgr,[d2,d3,a2,a3],20: the progress bar for d0 of the 7792 rows:
+pgr:                                  /* call pgr,[d2,d3,a2,a3],20: the progress bar for d0 of the 7792 rows, with
+                                         ND twice d0 of the 3904:
                                          d0 / 32 + d0 / 64 + d0 / 256 + d0 / 1024 pixels */
  mov d0,d1
+ call ndm,[],4
+ cmp 0,d0
+ beq p_hr
+ add d1,d1
+p_hr:
+ mov d1,d0
  lsr 5,d0
  lsr 6,d1
  add d1,d0
@@ -1427,7 +1457,7 @@ mrg:                                  /* call mrg,[d2,d3,a2,a3],88 (a0 = the poo
  mov d1,(14828,a3)
 m_chunk:
  mov (4,sp),d0
- mov 7792,d1
+ call hgt,[],4
  sub d0,d1
  cmp 64,d1
  bls 1f
@@ -1468,6 +1498,330 @@ m_chunk:
  mov 1,d0
  ret [d2,d3,a2,a3],88
 
+ndm:                                  /* call ndm,[],4: d0 = 1 with the menu's mode ND (setting 1077's bank byte,
+                                         0x6250f941, not 0: 1, 2 = 2, 4 frames, else 8), else 0 */
+ movbu (0x6250f941),d0
+ cmp 0,d0
+ beq 1f
+ mov 1,d0
+1:
+ ret [],4
+
+nfr:                                  /* call nfr,[],4: d1 = the burst's frames: 8, or with the mode 1 / 2 (ND2 / ND4)
+                                         2 / 4 */
+ movbu (0x6250f941),d1
+ cmp 1,d1
+ beq 1f
+ cmp 2,d1
+ beq 2f
+ mov 8,d1
+ ret [],4
+1:
+ mov 2,d1
+ ret [],4
+2:
+ mov 4,d1
+ ret [],4
+
+fend:                                 /* call fend,[],4: d0 = the end of the burst's frames, 0xb0000000 + 0x1efa000 x
+                                         `nfr` */
+ movbu (0x6250f941),d0
+ cmp 1,d0
+ beq 1f
+ cmp 2,d0
+ beq 2f
+ mov -1082327040,d0
+ ret [],4
+1:
+ mov -1277214720,d0
+ ret [],4
+2:
+ mov -1212252160,d0
+ ret [],4
+
+hgt:                                  /* call hgt,[],4: d1 = the output's rows, 7792 or with ND a frame's 3904 */
+ movbu (0x6250f941),d1
+ cmp 0,d1
+ bne 1f
+ mov 7792,d1
+ ret [],4
+1:
+ mov 3904,d1
+ ret [],4
+
+wdt:                                  /* call wdt,[],4: d1 = the output's width, 10400 or with ND a frame's 5200 */
+ movbu (0x6250f941),d1
+ cmp 0,d1
+ bne 1f
+ mov 10400,d1
+ ret [],4
+1:
+ mov 5200,d1
+ ret [],4
+
+rwb:                                  /* call rwb,[],4: d0 = the bytes of an output row, 16640 or with ND 8320 */
+ movbu (0x6250f941),d0
+ cmp 0,d0
+ bne 1f
+ mov 16640,d0
+ ret [],4
+1:
+ mov 8320,d0
+ ret [],4
+
+nch:                                  /* `mch` for the mode ND, in its frame: a0 = a packet (first Y, rows, target, a
+                                         buffer of this CPU, first strip, the strip after the last): those strips
+                                         (20 groups, 320 B, of a row) of those rows into the target, each the
+                                         samples of the burst's 2, 4 or 8 frames (1 << the mode) added (`nad`, u16
+                                         sums in the buffer), the sums of 2 or 4 made eighths (x 4, x 2) and the
+                                         rounded eighths packed (`npk`). The frames are read through the
+                                         cached alias.
+                                         (4,sp) the rows' first Y, (8) the strip, (12) Y, (16) the frame's
+                                         groups, (20) frames left, (28) the output position, (32) the target,
+                                         (44) the rows, (36) the frames, (40) the sums' shift, (48) rows left, (52) the strip's offset in a row, (56)
+                                         the sums, (64) the strip after the last */
+ mov (a0),d0
+ mov d0,(4,sp)
+ mov (4,a0),d0
+ mov d0,(44,sp)
+ mov (8,a0),d0
+ mov d0,(32,sp)
+ mov (12,a0),d0
+ mov d0,(56,sp)
+ mov (28,a0),d0
+ mov d0,(64,sp)
+ mov (24,a0),d0
+ mov d0,(8,sp)
+ movbu (0x6250f941),d0
+ and 3,d0
+ mov 1,d1
+ asl d0,d1
+ mov d1,(36,sp)
+ mov 3,d1
+ sub d0,d1
+ mov d1,(40,sp)
+n_strip:
+ mov (8,sp),d0
+ mov d0,d1
+ asl 8,d0
+ asl 6,d1
+ add d1,d0
+ mov d0,(52,sp)
+ mov (32,sp),d1
+ add d1,d0
+ mov d0,(28,sp)
+ mov (4,sp),d0
+ mov d0,(12,sp)
+ mov (44,sp),d0
+ mov d0,(48,sp)
+n_row:
+ mov (56,sp),a0
+ mov 100,d0
+ clr d1
+1:
+ mov d1,(a0)
+ inc4 a0
+ add -1,d0
+ bne 1b
+ mov (12,sp),d0                       /* frame 0's groups: 0x70000000 + 8320 Y + the strip's offset */
+ mov d0,d1
+ asl 13,d0
+ asl 7,d1
+ add d1,d0
+ mov (52,sp),d1
+ add d1,d0
+ add 1879048192,d0
+ mov d0,(16,sp)
+ mov (36,sp),d0
+ mov d0,(20,sp)
+n_frm:
+ mov (16,sp),a0
+ mov (56,sp),a1
+ call nad,[d2,d3,a2,a3],20
+ mov (16,sp),d0
+ add 32481280,d0                      /* 0x1efa000: the next frame */
+ mov d0,(16,sp)
+ mov (20,sp),d0
+ add -1,d0
+ mov d0,(20,sp)
+ bne n_frm
+ mov (40,sp),d1                       /* the sums of 2 or 4 frames to eighths: x 4 or x 2, two u16 a word */
+ cmp 0,d1
+ beq 1f
+ mov (56,sp),a0
+ mov 100,d0
+2:
+ mov (a0),d2
+ asl d1,d2
+ mov d2,(a0)
+ inc4 a0
+ add -1,d0
+ bne 2b
+1:
+ mov (56,sp),a0
+ mov (28,sp),a1
+ call npk,[d2,d3,a2,a3],20
+ mov (28,sp),d0
+ add 8320,d0
+ mov d0,(28,sp)
+ mov (12,sp),d0
+ inc d0
+ mov d0,(12,sp)
+ mov (48,sp),d0
+ add -1,d0
+ mov d0,(48,sp)
+ beq 1f
+ jmp n_row
+1:
+ mov (8,sp),d0
+ inc d0
+ mov d0,(8,sp)
+ mov (64,sp),d1
+ cmp d1,d0
+ beq 1f
+ jmp n_strip
+1:
+ ret [d2,d3,a2,a3],124
+
+nad:                                  /* call nad,[d2,d3,a2,a3],20: the samples of 20 groups (10 pixels of 12 bit
+                                         in 4 words) from a0 added to u16 sums from a1 */
+ mov a0,a2
+ add 320,a2
+1:
+ mov (a0),d0
+ mov d0,d1
+ and 4095,d1
+ movhu (a1),d3
+ add d1,d3
+ movhu d3,(a1)
+ mov d0,d1
+ lsr 12,d1
+ and 4095,d1
+ movhu (2,a1),d3
+ add d1,d3
+ movhu d3,(2,a1)
+ lsr 24,d0
+ mov (4,a0),d2
+ mov d2,d1
+ and 15,d1
+ asl 8,d1
+ or d1,d0
+ movhu (4,a1),d3
+ add d0,d3
+ movhu d3,(4,a1)
+ mov d2,d1
+ lsr 4,d1
+ and 4095,d1
+ movhu (6,a1),d3
+ add d1,d3
+ movhu d3,(6,a1)
+ mov d2,d1
+ lsr 16,d1
+ and 4095,d1
+ movhu (8,a1),d3
+ add d1,d3
+ movhu d3,(8,a1)
+ lsr 28,d2
+ mov (8,a0),d0
+ mov d0,d1
+ extbu d1
+ asl 4,d1
+ or d1,d2
+ movhu (10,a1),d3
+ add d2,d3
+ movhu d3,(10,a1)
+ mov d0,d1
+ lsr 8,d1
+ and 4095,d1
+ movhu (12,a1),d3
+ add d1,d3
+ movhu d3,(12,a1)
+ lsr 20,d0
+ movhu (14,a1),d3
+ add d0,d3
+ movhu d3,(14,a1)
+ mov (12,a0),d0
+ mov d0,d1
+ and 4095,d1
+ movhu (16,a1),d3
+ add d1,d3
+ movhu d3,(16,a1)
+ lsr 12,d0
+ and 4095,d0
+ movhu (18,a1),d3
+ add d0,d3
+ movhu d3,(18,a1)
+ add 16,a0
+ add 20,a1
+ cmp a2,a0
+ bne 1b
+ ret [d2,d3,a2,a3],20
+
+npk:                                  /* call npk,[d2,d3,a2,a3],20: 20 groups packed to a1 from the u16 sums of 8
+                                         samples at a0, each (sum + 4) / 8 */
+ mov a1,a2
+ add 320,a2
+1:
+ movhu (a0),d0
+ add 4,d0
+ lsr 3,d0
+ movhu (2,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 12,d1
+ or d1,d0
+ movhu (4,a0),d2
+ add 4,d2
+ lsr 3,d2
+ mov d2,d1
+ asl 24,d1
+ or d1,d0
+ mov d0,(a1)
+ lsr 8,d2
+ movhu (6,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 4,d1
+ or d1,d2
+ movhu (8,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 16,d1
+ or d1,d2
+ movhu (10,a0),d3
+ add 4,d3
+ lsr 3,d3
+ mov d3,d1
+ asl 28,d1
+ or d1,d2
+ mov d2,(4,a1)
+ lsr 4,d3
+ movhu (12,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 8,d1
+ or d1,d3
+ movhu (14,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 20,d1
+ or d1,d3
+ mov d3,(8,a1)
+ movhu (16,a0),d0
+ add 4,d0
+ lsr 3,d0
+ movhu (18,a0),d1
+ add 4,d1
+ lsr 3,d1
+ asl 12,d1
+ or d1,d0
+ mov d0,(12,a1)
+ add 20,a0
+ add 16,a1
+ cmp a2,a1
+ bne 1b
+ ret [d2,d3,a2,a3],20
+
 mch:                                  /* call mch,[d2,d3,a2,a3],124: a0 = a packet (first Y, rows, target, strip
                                          buffers, first strip, the strip after the last): those strips of those
                                          output rows into the target. Of 26 strips of 200 cells
@@ -1488,6 +1842,11 @@ mch:                                  /* call mch,[d2,d3,a2,a3],124: a0 = a pack
                                          count, (72) their output position, (76) a group's first 3 words, (104)
                                          the scaling tables (`tbl`: behind the strip buffers, 512 B a Y & 3; the
                                          strip's first cell is of even parity) or 0: no scaling */
+ movbu (0x6250f941),d0
+ cmp 0,d0
+ beq m_hr
+ jmp nch
+m_hr:
  mov (a0),d0
  mov d0,(4,sp)
  mov (4,a0),d0
@@ -1656,7 +2015,7 @@ m_dma:
  mov (40,sp),d3
  mov (44,sp),a2
 7:
- mov 16640,d0
+ call rwb,[],4
  mov d3,a0
  mov d2,a1
  call ep7_dmacp,[d2,d3,a2,a3],56
@@ -1674,8 +2033,9 @@ m_dma:
  call ep7_dly,[d2,a2,a3],16
  bra 7b
 8:
- add 16640,d2
- add 16640,d3
+ call rwb,[],4
+ add d0,d2
+ add d0,d3
  add -1,a2
  cmp 0,a2
  bne 7b
@@ -1693,7 +2053,8 @@ m_dma:
  mov (44,sp),d1
  add d1,d0
  mov d0,(4,sp)
- cmp 7792,d0
+ call hgt,[],4
+ cmp d1,d0
  beq 9f
  jmp m_chunk
 9:
@@ -1770,10 +2131,13 @@ frm:                                  /* call frm,[d2,d3,a2,a3],20 (a3 = B): a f
  ret [d2,d3,a2,a3],20
 
 fnt:                                  /* call fnt,[d2,d3,a2,a3],20 (a3 = B): the exposures' notice, "BUSY n/8" (n =
-                                         d0, 1..8) over t_l2; the first time after `dsp` */
+                                         d0, 1..8; for 8 the frames, `nfr`) over t_l2; the first time after `dsp` */
  add 17,d0
  mov t_l4,a0
  movbu d0,(5,a0)
+ call nfr,[],4
+ add 17,d1
+ movbu d1,(7,a0)
  mov (15616,a3),d0
  cmp 0,d0
  bne 1f
@@ -2272,12 +2636,12 @@ bcl:                                  /* call bcl,[],4: that draw batch closed *
  ret [],4
 
 hot:                                  /* call hot,[d2,d3,a2,a3],48 (a0 = a packet, a3 = its list's address less
-                                         13760): the sensor's hot pixels out of all 8 frames, before the merge
+                                         13760): the sensor's hot pixels out of the burst's frames, before the merge
                                          spreads each over 8 places. Frame 0's rows from the packet's +0 to
                                          before its +4 (within 2..3901), a strip of 200 pixels at a time
                                          unpacked to the packet's first strip buffer: a pixel over twice its
                                          left and its right neighbour of its colour (`hq`'s measure) goes to
-                                         h_cand, which lists it when `hq` holds in frame 0 and in frame 7 (image
+                                         h_cand, which lists it when `hq` holds in frame 0 and in the last frame (High Res: image
                                          2.5 rows and 1.5 pixels off, so no detail of the scene passes both).
                                          Then every listed pixel, in every frame, becomes the rounded mean of
                                          the two beside it, stored through the cached alias and through the
@@ -2378,6 +2742,10 @@ h_ent:
  mov q_tab,a2
  mov 8,d2
 h_frm:
+ call fend,[],4                       /* a buffer past the burst's frames: left out */
+ mov (a2),d1
+ cmp d0,d1
+ bcc h_skp
  mov (20,sp),a0
  mov (a0),d0
  mov (a2),d1                          /* the frame's buffer for frame 0's */
@@ -2410,6 +2778,7 @@ h_frm:
  mov (4,a1),d0
  mov (28,sp),d1
  call spx,[d2,d3],12
+h_skp:
  add 8,a2
  add -1,d2
  bne h_frm
@@ -2423,7 +2792,7 @@ h_end:
 
 h_cand:                               /* call h_cand,[d2,d3,a2],16 (a3 as `hot`'s): a0 = a group in frame 0, d0 = a pixel
                                          counted from that group's first; listed when `hq` holds for it there
-                                         and in frame 7 and the list has room. Keeps a1 */
+                                         and in the burst's last frame and the list has room. Keeps a1 */
 1:
  cmp 10,d0
  blt 2f
@@ -2437,7 +2806,9 @@ h_cand:                               /* call h_cand,[d2,d3,a2],16 (a3 as `hot`'
  cmp 0,d0
  beq 3f
  mov a2,a0
- add 227368960,a0                     /* frame 7's buffer for frame 0's */
+ call fend,[],4
+ add d0,a0
+ add 1309696000,a0                    /* the last frame's buffer for frame 0's */
  mov d2,d0
  call hq,[d2,d3,a2],20
  cmp 0,d0
@@ -2765,8 +3136,8 @@ rst:                                  /* call rst,[],0: a0 = ctx, a1 = B; uses d
  cmp 4108,d0
  bne 1f
  movhu (236,a0),d0
- cmp 8,d0
- bne 1f
+ cmp 0,d0
+ beq 1f
  clr d0
  movhu d0,(236,a0)
  mov d0,(60,a0)
@@ -2828,7 +3199,9 @@ j_f:
  mov d0,a0
  mov d3,(15632,a0)                     /* B+15632 + 4k */
  inc d2
- cmp 9,d2
+ mov (15628,a1),d0                    /* the burst's frames */
+ inc d0
+ cmp d0,d2
  bne j_k
  mov (15636,a1),d0
  mov (56,a2),d1
@@ -2847,9 +3220,11 @@ j_c:
  mov d0,a0
  mov d1,(52,a0)                       /* Handle[k - 1] */
  inc d2
- cmp 9,d2
+ mov (15628,a1),d0
+ inc d0
+ cmp d0,d2
  bne j_c
- mov 8,d0
+ mov (15628,a1),d0
  movhu d0,(236,a2)
  movhu (194,a2),d0
  mov d0,(15632,a1)
@@ -2918,7 +3293,7 @@ t_l1:                                 /* BUSY */
  .byte 2, 13, 11, 14, 255
 t_l2:                                 /* DON'T TOUCH THE CAMERA */
  .byte 4, 9, 8, 15, 12, 0, 12, 9, 13, 3, 6, 0, 12, 6, 5, 0, 3, 1, 7, 5, 10, 1, 255
-t_l4:                                 /* BUSY n/8 (`fnt` sets n) */
+t_l4:                                 /* BUSY n/8 (`fnt` sets n and the frames) */
  .byte 2, 13, 11, 14, 0, 18, 26, 25, 255
 font:                                 /* 5 x 7 glyphs, a byte a row, bit 4 the left pixel: space A B C D E H M N O
                                          R S T U Y ' G I 1 2 3 4 5 6 7 8 / */

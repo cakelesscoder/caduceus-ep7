@@ -1,14 +1,15 @@
 # High Res Shot on the E-P7
 
 An 80 MP raw file (10400 x 7792) from one press: the body runs its stock 8-frame pixel-shift burst and merges the
-frames in the camera. E-P7 firmware 1.1. Code: `patches/high_res/` (`hr.s.in` the firmware layer, `blob.s` the
+frames in the camera. A second mode, ND, averages a burst of 2, 4 or 8 unshifted frames into one 20 MP raw file
+(see ND). E-P7 firmware 1.1. Code: `patches/high_res/` (`hr.s.in` the firmware layer, `blob.s` the
 merge; `blob.py`, `build.py`, `verify.py` build and check them).
 
 **[V]** = seen on the camera or read in the image, **[I]** = inference. Addresses are CPU addresses.
 
 Contents: Findings · Use · Limits · Times · Architecture · Loading and the blob contract · A shot, step by step ·
 The merge · Display · Memory the layer uses, and what is free · Rules for code on this body · Build, check, change ·
-What does not work · Sites · Firmware facts.
+ND · What does not work · Sites · Firmware facts.
 
 ## Findings
 
@@ -54,6 +55,8 @@ What does not work · Sites · Firmware facts.
 4. One press. The display shows the start delay's seconds, then "BUSY n/8" during the exposures, then
    "MERGING IMAGES" with a progress bar. The 80 MP file is written beside the burst's 20 MP ORF, with `H` for the
    name's first character (`HC040088.ORF` beside `PC040088.ORF`).
+5. With the hr_mode layer (built after spot_af): Custom Menu C2 → Computational Mode chooses High Res or ND2 / ND4 /
+   ND8 (see ND); the row is greyed while High Res Shot is Off. Without that layer the mode is High Res.
 
 Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
 
@@ -85,8 +88,8 @@ Two parts, because the firmware image has little free space and the card has ple
 
 | Part | Where it lives | Size | What it does |
 |---|---|---|---|
-| Firmware layer `hr.s.in` | dead table space in the image (6 regions) | 1071 B | switches the stock burst on, loads the blob, passes events to it |
-| Blob `blob.s` → `EP7MOD/HIGHRES.BIN` | on the card; at run time in a 16-KB heap block | 9.5 KB | merge, brightness gain, hot pixels, display, file |
+| Firmware layer `hr.s.in` | dead table space in the image (6 regions) | 1260 B | switches the stock burst on, loads the blob, passes events to it |
+| Blob `blob.s` → `EP7MOD/HIGHRES.BIN` | on the card; at run time in a 16-KB heap block | 10.2 KB | merge, brightness gain, hot pixels, display, file |
 
 The layer contains no merge logic and the blob patches no firmware code. Without the file the layer's hooks run the
 replaced stock instructions and nothing else: the menu item and drive row exist but take a normal sequence.
@@ -191,7 +194,7 @@ checks each region for references before using it.
 | `.pla` | 0x601e1c68–0x601e1d3c | 144 / 212 B | 68 B | dead EVF gamma table; plugin_loader uses the same range, so never both |
 | `.plb` | 0x601e1a8c–0x601e1b3c | 20 / 176 B | 156 B | as `.pla` |
 | `.plc` | 0x601de960–0x601dea2a | 68 / 202 B | 134 B | halation h2's `.hlb` tail; needs halation h6 |
-| `.pld` | 0x601e08d0–0x601e0b30 | 142 / 608 B | 466 B | halation h2's `.text`; needs halation h6 |
+| `.pld` | 0x601e08d0–0x601e0b30 | 210 / 608 B | 398 B | halation h2's `.text`; needs halation h6 |
 | `.ple` | 0x601e0850–0x601e08c2 | 100 / 114 B | 14 B | below crash_log's pin at 0x601e08c2 |
 | `.plh` | 0x604af33c–0x604af6fc | 597 / 960 B | 363 B | section 2: code here runs only once section 2 is loaded (bit 1 of the sections-loaded word) |
 | — | 0x601e3ae4–0x601e3b33 | 0 / 80 B | 80 B | halation h2's `.hlc`, unused since h6 |
@@ -202,7 +205,7 @@ with a build that changes nothing else.
 
 **Heap (card table P).** P+896 `'EP7X'` (armed, written last), P+940 the block's pointer, P+944 the quality kept while the drive is
 High Res (+ 1; 0 none); P+896..959 is reserved
-for this layer. The block B: +1020 the file, +1024..13759 the blob (9.5 KB used, about 3.2 KB free), +13760..16379
+for this layer. The block B: +1020 the file, +1024..13759 the blob (10.2 KB used, about 2.3 KB free), +13760..16379
 the blob's lists, packets and state, +16380 the hook word. B+0..1019 is not used.
 
 **RAM during the merge.** Safe only inside the merge, from the cancel of the frames' jobs to the file's end:
@@ -248,12 +251,49 @@ python3 -I patches/high_res/blob.py HIGHRES.BIN 0 patches/high_res/blob.s
 
 - `build.py` applies the layer last, on a finished spec. It checks every hooked site against the expected stock
   bytes, every region for references from outside, the count of near calls, and the stores.
-- `verify.py`: **R** the spec is reproducible, **D** only the declared bytes differ from the base (1204 B), **X** the
+- `verify.py`: **R** the spec is reproducible, **D** only the declared bytes differ from the base (1407 B), **X** the
   hooks decode as intended, **T** the stock functions the layer jumps on to (sid_get, ap_load, HsContTake's entry,
   malloc) are as pinned.
 - A blob change needs no flash: build the file and copy it to the card. A layer change needs a build and a flash.
 - For another firmware version: the sites are found from the High Res flag read in JudgeSeqAtt (`mov 758,d0`), the
   sequencer's state name strings, the take proxy's `cmp 4,d0`, and the override flag beside the parameter lookup.
+
+## ND: the burst's frames averaged
+
+Status: camera-tested on one E-P7 and measured on one burst (tripod, static scene), the `N` file against the
+burst's first frame: same mean level in every colour plane (within 0.2 of 4095), no offset between the two (phase
+correlation peak at 0, 0) and no loss of edge contrast (0.985), noise 2.4 to 2.65 times lower in flat areas. The
+average of 8 frames would give 2.83; the rest is the 12-bit rounding, which adds 0.29 to a noise of about 0.8 in
+the darkest areas. That file was measured with the stabiliser's command still sent between the frames; the blob with both modes, the
+menu row and the bursts of 2 and 4 frames run on the camera, and the sharpness without that command has not been
+measured. The worker's two routines pass a model check (`nd_check.py`).
+
+The blob has a second mode that turns the 8-frame burst into one 20 MP raw file with the frames averaged: the
+motion of 8 exposures in one picture, as an ND8 filter of the same total time would give, and less noise than one
+frame. The mode is setting 1077 (bank byte 0x6250f941): 0 High Res; 1, 2, 3 ND with a
+burst of 2, 4 or 8 frames (ND2, ND4, ND8). The hr_mode layer gives it a menu row;
+without that layer the setting stays 0. Menu item and drive are used as for High Res.
+
+- **Burst length.** The take sequencer ends a High Res burst when its frames taken (0x6223da98) are 8
+  (0x602a117d). `hr_fc` compares with 2 or 4 there in the mode 1 or 2, and `hr_e17` counts to that; the blob ends the sequence at that frame, waits for and cancels only those frames' jobs, and its hot-pixel
+  pass leaves the other buffers alone (`nfr`, `fend`). The grouped job has the burst's frames (`grp`); the frame group stays that of 8.
+  Camera-tested: ND2 and ND4 take 2 and 4 frames and merge.
+- **Frame rate.** After a High Res frame the take sequencer sends the stabiliser its command 58 and goes on at the
+  answer; in the mode ND `hr_is` takes the other continue modes' path, which goes on at once. Measured on one E-P7
+  (a stopwatch in the merged file, 1/250 s): a frame every 67 ms, as in silent sequential shooting, against 100 ms
+  with the command. About 60 ms of that is not exposure at any shutter speed (silent sequential: 67 ms a frame at
+  1/250 s, 125 ms at 1/15 s).
+- **No sensor shift.** The stabiliser's getter of a frame's position (0x6011589c: d0 the frame, the row of the
+  table 0x601a9c3c) is hooked at 0x601158cb (`hr_sr`): with a file loaded and the mode ND it returns the first row
+  for every frame.
+- **Merge.** The worker `mch` enters `nch` in the mode ND: for a strip of 20 groups of an output row it adds
+  the frames' samples (`nad`, u16 sums in the CPU's buffer; the sums of 2 or 4 frames are then made eighths) and
+  packs the rounded eighths (`npk`), about 60 instructions a pixel for 8 frames. The three CPUs share the strips as in the High Res merge. The output has a frame's size
+  (3904 rows of 8320 B; `hgt`, `wdt`, `rwb` give the mode's sizes), so the stock compressor packs it as it packs a
+  frame and the file keeps the 20 MP ORF's header. No brightness gain between the frames; the hot-pixel pass stays.
+- **File.** Beside the burst's first frame (`P...ORF`), with `N` for the name's first character.
+- **Limits.** The exposures are separate, with the burst's gaps between them, so fast motion can show steps where
+  a real filter gives a smooth blur. No live preview. At most eight frames, 3 stops.
 
 ## What does not work
 
@@ -276,12 +316,14 @@ python3 -I patches/high_res/blob.py HIGHRES.BIN 0 patches/high_res/blob.s
 
 ## Sites
 
-1071 B of code in the regions above and these sites:
+1260 B of code in the regions above and these sites:
 
 | Site | Purpose |
 |---|---|
 | ap_post's `call ap_load` | loads `EP7MOD/HIGHRES.BIN` once per power-on |
 | JudgeSeqAtt's read of sid 758 | High Res attribute when armed |
+| stabiliser 0x601158cb, a burst frame's sensor position | the table's row, or the first row with a file loaded and the mode ND |
+| take sequencer 0x602a1177, the frame count that ends a High Res burst | 8, or 2 / 4 in the modes ND2 / ND4 |
 | parameter lookup 0x6005d92f | property 0xF0C1 only in the High Res drive with the menu item on |
 | frame manager 0x6029b5e6, 0x6029ba72 | frames from group 0x4f00 |
 | take proxy 0x60298f32, 0x602984e3, 0x6029850f | 8 take requests |
@@ -306,7 +348,7 @@ python3 -I patches/high_res/blob.py HIGHRES.BIN 0 patches/high_res/blob.s
 | Sequence attributes | word 0x61facd64; test 0x6093474c (d0 mask) | the application tests ATT_PIXSHIFT 0x4000 in about 60 places; with it set, the end of a sequence waits for a combine this body does not have |
 | High Res quality | sid 867: 8 (the default table's value, 8160 x 6120) or 9 (5760 x 4320); picture sizes 20 = 8160 x 6120, 21 = 5760 x 4320 in the size tables 0x60b0a93e / 0x60b7833e | the UI uses it in place of the quality setting (10 / 866) when the drive's UI value (3281) is 36 |
 | Sequencer state table | records of 20 B near 0x6042d678: name, entry function, two tables, id | StlRdy2 0x6029cf0b, HsContTake 0x602a0d95 |
-| Sensor-shift table | 0x601a9c3c, 8 x (X1, X2, Y) | the 8 High Res positions |
+| Sensor-shift table | 0x601a9c3c, 8 x (X1, X2, Y) | the 8 High Res positions; read by the getter 0x6011589c (d0 the frame, a0 the result), whose `add table,a1` at 0x601158cb is `hr_sr`'s site |
 | Task-level call on another CPU | 0x60056716 (d0 CPU 0..2, a0 function, a1 argument) | the function runs in a task of that CPU |
 | CPU number | word 0x8050 | |
 | DMA copy | 0x6035175e (d0 size, a0 destination, a1 source) | queued, returns at once; bus 0xc0000000.. = RAM |

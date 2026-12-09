@@ -11,7 +11,7 @@ BASE = the spec the layer went on, NEW = the built spec.
      of the regions are BASE's.
   X  sites decode as intended in NEW: ap_post `call16 hr_ap,[d2,d3,a2,a3],24`; `mov 758,d0; call hr_sid,[],4` followed by
      the stock `cmp 1,d0; bne`; the state table word = hr_hct; the record-layer sites = `jmp hr_h / hr_j / hr_r`; the
-     kept-request site = `jmp hr_c; nop`; the frame-manager sites; the take-proxy bytes; the quality UI immediates; the UI model's vtable words = hr_sv / hr_qc.
+     kept-request site = `jmp hr_c; nop`; the frame-manager sites; the stabiliser position site = `jmp hr_sr; nop`; the take-proxy bytes; the quality UI immediates; the UI model's vtable words = hr_sv / hr_qc.
   T  tail targets in NEW are stock: sid_get, ap_load, HsContTake's entry; malloc's head as pinned.
 """
 import importlib.util, json, struct, sys
@@ -52,6 +52,7 @@ def main():
     allowed = [(int(lo, 16), int(lo, 16) + n) for lo, hi, n in s['regions'].values()]
     allowed += [(int(s['sites']['ap'], 16), int(s['sites']['ap'], 16) + 5), (int(s['sites']['sid'], 16), int(s['sites']['sid'], 16) + 7)]
     allowed += [(int(s['sites']['hsite'], 16), int(s['sites']['hsite'], 16) + 7)]
+    allowed += [(int(s['sites'][k], 16), int(s['sites'][k], 16) + 6) for k in ('srsite', 'fcsite', 'issite')]
     allowed += [(int(s['sites']['csite'], 16), int(s['sites']['csite'], 16) + 6), (int(s['sites']['jsite'], 16), int(s['sites']['jsite'], 16) + 5),
                 (int(s['sites']['ksite'], 16), int(s['sites']['ksite'], 16) + 6)]
     allowed += [(int(s['sites']['gasite'], 16), int(s['sites']['gasite'], 16) + 6), (int(s['sites']['gbsite'], 16), int(s['sites']['gbsite'], 16) + 10)]
@@ -106,6 +107,15 @@ def main():
     a = int(s['sites']['gasite'], 16)
     if im[a - BASE:a + 6 - BASE] != HR.jmp_nop(a, sy['hr_ga']):
         fail(f'X: frame-manager site {a:#x}')
+    a = int(s['sites']['srsite'], 16)
+    if im[a - BASE:a - BASE + 6] != bytes([0xdc]) + struct.pack('<i', sy['hr_sr'] - a) + b'\xcb':
+        fail('X: the stabiliser position site is not `jmp hr_sr; nop`')
+    a = int(s['sites']['fcsite'], 16)
+    if im[a - BASE:a - BASE + 6] != bytes([0xdc]) + struct.pack('<i', sy['hr_fc'] - a) + b'\xcb':
+        fail('X: the frame count site is not `jmp hr_fc; nop`')
+    a = int(s['sites']['issite'], 16)
+    if im[a - BASE:a - BASE + 6] != bytes([0xdc]) + struct.pack('<i', sy['hr_is'] - a) + b'\xcb':
+        fail('X: the stabiliser command site is not `jmp hr_is; nop`')
     a = int(s['sites']['gbsite'], 16)
     if im[a - BASE:a + 10 - BASE] != HR.jmp_nop(a, sy['hr_gb']) + b'\xcb' * 4:
         fail(f'X: frame-manager site {a:#x}')

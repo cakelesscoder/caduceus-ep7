@@ -49,10 +49,19 @@
  *   hr_e17  <- `jmp; nop x5` over `cmp 17,d0; bne {e7}; movhu ({abortw}),d0` at {e17site}, where the take
  *              sequencer's handler of events 7 / 17 (the release let go, half / full; d0 the event) goes on to set
  *              bit 0 of its abort word, which ends a burst after the frame in hand. Continue mode 4 (High Res) with
- *              the take proxy's 8 requests out ({nreq} >= 8): event 17 -> jmp {e17skip} (dropped); event 7 -> the
+ *              the take proxy's requests for all the burst's frames out ({nreq} >= 8, or 2 / 4 as at hr_fc): event 17 -> jmp {e17skip} (dropped); event 7 -> the
  *              pending-release pointer ({pend7}) into a1 and jmp {e7keep} (the event is kept for the end, the abort
- *              bit is not set): the burst runs to its 8 frames. Else the replaced instructions: event 17 -> the
+ *              bit is not set): the burst runs to its last frame. Else the replaced instructions: event 17 -> the
  *              load and jmp {e17back}; other events -> jmp {e7}.
+ *   hr_fc   <- `jmp; nop` over `movhu ({fcnt}),d0` at {fcsite}, where the take sequencer, in continue mode 4
+ *              with no abort, ends the burst when its frames taken are 8: the count, compared with 8 or, with
+ *              setting 1077's bank byte 1 / 2 (ND2 / ND4), 2 / 4, in place of the `cmp 8,d0` there; jmp {fcback}
+ *              (the `beq`). In .plh.
+ *   hr_is   <- `jmp; nop` over `movbu ({cmode}),d0` at {issite}, where the take sequencer, after a frame's take,
+ *              sends the stabiliser its command 58 in continue mode 4 (the answer sets the sequencer's event
+ *              0x400000) and in the other modes sets that event at once. Continue mode 4 with setting 1077's
+ *              bank byte not 0 (ND, which has no shift to make): jmp {isnow}, the other modes' path; else the load and
+ *              jmp {isback}. In .plh.
  *   hr_dl   <- `jmp; nop x2` over `call getter,[d2,d3],12` at {dlsite}, where the take parameters get their start
  *              delay (+2000; a wait in StlRdy2 before the first exposure, in which the stabiliser runs free): 0
  *              for the High Res Shot delay's key 0xF0D2 (a High Res burst then starts at once whatever the menu's
@@ -87,6 +96,10 @@
  *              set again and P+{pq} cleared (hr_ap clears it at arming). The write is the setter the model's
  *              +0 calls ({uiset}: a0 the model's +4 object, d0 the setting, d1 the value) inside its flag
  *              ({uibusy} with 1, then 0), without that function's state tests. hr_p (in .pla): ap_P.
+ *   hr_sr   <- `jmp; nop` over `add {srtab},a1` at {srsite}, in the stabiliser's getter of a High Res frame's
+ *              sensor position (d0 the frame 0..7, a0 the result: X1, X2, Y from the table's 6-B row). Armed, a file
+ *              loaded and the mode ND (setting 1077's bank byte 0x6250f941 not 0): the row pd_zero, so the burst's frames are taken without a shift;
+ *              else the table's row. jmp {srback}. In .pld.
  * Stores: P+{pf}, P+{plg}, P+{pq}, the block's hook word and its file area, the take proxy request's +18, the stack. No
  * absolute store. No mul/div/setlb.
  */
@@ -204,8 +217,22 @@ hr_e17:                           /* d0 = the event (7, 17 or another), a2 = the
  movbu (ep7_cmode),d1
  cmp 4,d1
  bne 2f
+ movbu (0x6250f941),d1            /* the burst's frames: 2 / 4 with the mode 1 / 2, else 8 */
+ cmp 1,d1
+ bne 4f
+ mov (ep7_nreq),d1
+ cmp 2,d1
+ bra 6f
+4:
+ cmp 2,d1
+ bne 5f
+ mov (ep7_nreq),d1
+ cmp 4,d1
+ bra 6f
+5:
  mov (ep7_nreq),d1
  cmp 8,d1
+6:
  bcs 2f
  cmp 17,d0
  bne 1f
@@ -240,11 +267,34 @@ hr_lko:
  exthu d1
  jmp ep7_lkback
 
+hr_sr:                            /* in the frame of the stabiliser's position getter (`ret [d2,d3],28`): a0 = the result, a1 = 6 x the frame */
+ mov a0,(12,sp)
+ mov a1,(16,sp)
+ call hr_p,[],4
+ cmp 1,d0
+ bne 1f
+ mov ({pf},a0),d0
+ cmp {magic},d0
+ bne 1f
+ movbu (0x6250f941),d0            /* the mode (setting 1077's bank byte) */
+ cmp 0,d0                         /* ND (not 0): every frame at the first frame's position */
+ beq 1f
+ mov pd_zero,a1
+ bra 2f
+1:
+ mov (16,sp),a1
+ add ep7_srtab,a1
+2:
+ mov (12,sp),a0
+ jmp ep7_srback
+
 pd_end:
  .balign 2
 pd_rows:                          /* Shooting Menu 1's rows: the stock five and 775 (High Res Shot) */
  .short 10003, 111, 34, 1, 1038, 775
 pd_rend:
+pd_zero:                          /* a sensor position of the burst: X1, X2, Y */
+ .short 0, 0, 0
 
  .section .ple,"ax"
 hr_apx:                           /* call hr_apx,[d2,d3,a2,a3],20; a0 handle, a2 = P */
@@ -321,6 +371,36 @@ hr_c:                             /* take sequencer, continue mode 4, a take req
 1:
  mov (ep7_heldq),a0
  jmp ep7_cback
+
+hr_fc:                            /* take sequencer, continue mode 4, a frame is through and nothing aborts */
+ movbu (0x6250f941),d0
+ cmp 1,d0
+ bne 1f
+ movhu (ep7_fcnt),d0
+ cmp 2,d0
+ jmp ep7_fcback
+1:
+ cmp 2,d0
+ bne 2f
+ movhu (ep7_fcnt),d0
+ cmp 4,d0
+ jmp ep7_fcback
+2:
+ movhu (ep7_fcnt),d0
+ cmp 8,d0
+ jmp ep7_fcback
+
+hr_is:                            /* take sequencer, a frame's take is through */
+ movbu (0x6250f941),d0
+ cmp 0,d0
+ beq 1f
+ movbu (ep7_cmode),d0
+ cmp 4,d0
+ bne 1f
+ jmp ep7_isnow
+1:
+ movbu (ep7_cmode),d0
+ jmp ep7_isback
 
 hr_dl:                            /* frame of the take parameters' builder at {dlsite}: d0 = the delay's key, d1 = 0, a0 = 0 */
  cmp 61650,d0                     /* 0xF0D2, the High Res Shot delay: hr_tk waits it out */

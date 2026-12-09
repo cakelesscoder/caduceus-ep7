@@ -94,6 +94,15 @@ UICNTW = UIVT + 24                                 # (a0 the model, d0 the setti
                                                    # chain these words (CODE_SPACE_MAP), so hr_qc goes on to the word's routine
 GACALL = 0x6029b645                                # call 0x6029be82,[d2,d3,a2],20 (d0 ID, d1 group, a0 0x100)
 GACALL_HEAD = 'cd3d08e014'
+SRSITE = 0x601158cb                                # stabiliser, a High Res frame's sensor position: add SRTAB,a1 (a1 = 6 x the frame)
+SRSITE_BYTES = bytes.fromhex('fcd13c9c1a60')
+SRTAB = 0x601a9c3c                                 # 8 x (X1, X2, Y), s16
+FCSITE = 0x602a1177                                # take sequencer, continue mode 4, after a frame: movhu (FCNT),d0; cmp 8,d0; beq (the burst's end)
+FCSITE_BYTES = bytes.fromhex('fcac98da2362a008c80e')
+FCNT = 0x6223da98                                  # the burst's frames taken
+ISSITE = 0x602a10d0                                # take sequencer, a frame's take is through: movbu (CMODE),d0; cmp 4,d0; bne ISNOW; the stabiliser's
+ISSITE_BYTES = bytes.fromhex('fca8bcda2362a004c90a')   # command 58 (its answer sets the sequencer's event 0x400000)
+ISNOW = 0x602a10e2                                 # the other continue modes: that event set at once
 GBSITE = 0x6029ba72                                # frame manager group query: bne; clr d0; call GRP,[d2,d3],36
 GBSITE_BYTES = bytes.fromhex('c91a00dda2021400c024')
 GBELSE = 0x6029ba8c
@@ -158,7 +167,7 @@ PLD_FP = (0x601e3b54, 0x601e3b58, 0x6005d0c1, 0x603db3cf, 0x608ebdcf)   # dead E
 PLE_FP_PIN = (0x608ebdce, 'fab4081ea0')            # `mov (7688,sp),d0`: its d16 and the next byte read as 0xa01e08b4
 REGIONS_ALL = dict(REGIONS, **{'.plc': PLC, '.pld': PLD, '.ple': PLE, '.plh': PLH})
 HL_REGIONS = ('.pld', '.ple')               # inside halation's edits, h2 code no longer run
-STORES = ['mov a0,(8,sp)', 'mov a0,(940,a2)', 'mov d0,(944,a0)', 'mov d0,(944,a2)', 'mov d0,(136,a2)', 'mov d0,(16380,a0)', 'mov d0,(4,a0)', 'mov d0,(4,sp)', 'mov d0,(8,sp)',
+STORES = ['mov a0,(8,sp)', 'mov a0,(12,sp)', 'mov a1,(16,sp)', 'mov a0,(940,a2)', 'mov d0,(944,a0)', 'mov d0,(944,a2)', 'mov d0,(136,a2)', 'mov d0,(16380,a0)', 'mov d0,(4,a0)', 'mov d0,(4,sp)', 'mov d0,(8,sp)',
           'mov d0,(896,a2)', 'mov d1,(8,sp)', 'movbu d0,(5535,a0)', 'movhu d0,(18,a0)', 'movm [d2,d3,a2,a3],(sp)']
 
 
@@ -176,7 +185,7 @@ def sub_table():
                 lksite=hex(LKSITE), lkreg=hex(LKREG), sect=hex(SECT), fosite=hex(FOSITE), foback=hex(FOSITE + 8),
                 e17site=hex(E17SITE), e17skip=hex(E17SKIP), e17back=hex(E17SITE + 10), abortw=hex(ABORTW), e7=hex(E7),
                 e7keep=hex(E7KEEP), pend7=hex(PEND7), nreq=hex(NREQ), gbsite=hex(GBSITE), gbback=hex(GBSITE + 10),
-                gbelse=hex(GBELSE), grp=hex(GRP), magic=hex(struct.unpack('<I', MAGIC)[0]), mname=MAGIC.decode())
+                gbelse=hex(GBELSE), grp=hex(GRP), srsite=hex(SRSITE), srback=hex(SRSITE + 6), srtab=hex(SRTAB), fcsite=hex(FCSITE), fcnt=hex(FCNT), fcback=hex(FCSITE + 8), issite=hex(ISSITE), isback=hex(ISSITE + 6), isnow=hex(ISNOW), magic=hex(struct.unpack('<I', MAGIC)[0]), mname=MAGIC.decode())
 
 
 def rel_refs(im, lo, hi):
@@ -288,7 +297,7 @@ def check_base(spec, stock, im):
     if struct.unpack_from('<I', im, UIVT - BASE)[0] != UISV or struct.unpack_from('<I', stock, UICNTW - BASE)[0] != 0x607f95dc or \
             not BASE <= cnt < BASE + len(im) or any(lo <= cnt < hi for lo, hi in REGIONS_ALL.values()):
         raise SystemExit(f'{UICNTW:#x}: the UI model\'s vtable is not as studied')
-    for site, bts in ((GASITE, GASITE_BYTES), (GBSITE, GBSITE_BYTES),
+    for site, bts in ((GASITE, GASITE_BYTES), (GBSITE, GBSITE_BYTES), (SRSITE, SRSITE_BYTES), (FCSITE, FCSITE_BYTES), (ISSITE, ISSITE_BYTES),
                       (LKSITE, LKSITE_BYTES), (DLSITE, DLSITE_BYTES), (TKSITE, TKSITE_BYTES), (E17SITE, E17SITE_BYTES), (FOSITE, FOSITE_BYTES), (CLSITE, CLSITE_BYTES)):
         n = len(bts)
         if stock[site - BASE:site + n - BASE] != bts or im[site - BASE:site + n - BASE] != bts:
@@ -360,7 +369,7 @@ def build_code(apl, cnt):
                 ep7_cback=CSITE + 6, ep7_heldq=HELDQ, ep7_gaback=GASITE + 6, ep7_uicnt=cnt, ep7_gacall=GACALL, ep7_gbelse=GBELSE,
                 ep7_gbback=GBSITE + 10, ep7_grp=GRP, ep7_lkback=LKSITE + 6, ep7_lkreg=LKREG, ep7_sect=SECT,
                 ep7_foback=FOSITE + 8, ep7_e17skip=E17SKIP, ep7_e17back=E17SITE + 10, ep7_abortw=ABORTW, ep7_e7=E7,
-                ep7_e7keep=E7KEEP, ep7_pend7=PEND7, ep7_nreq=NREQ)
+                ep7_e7keep=E7KEEP, ep7_pend7=PEND7, ep7_nreq=NREQ, ep7_srtab=SRTAB, ep7_srback=SRSITE + 6, ep7_fcnt=FCNT, ep7_fcback=FCSITE + 8, ep7_isback=ISSITE + 6, ep7_isnow=ISNOW)
     src = SB3.subst((HERE / 'hr.s.in').read_text(), sub_table())
     out, sy, lst = ST.assemble(src, syms, REGIONS_ALL)
     for k, (lo, hi) in REGIONS_ALL.items():
@@ -413,7 +422,7 @@ def build_code(apl, cnt):
     tails = [(a, args) for a, op, args in ins if op == 'jmp' and not inside(int(args, 16))]
     if sorted(int(t, 16) for _, t in tails) != sorted([SID_GET, DLSITE + 7, DLSITE + 7, TKSITE + 6, HSITE + 7, JSITE + 5, KSITE + 6, CSITE + 6, GASITE + 6, cnt, cnt, UISV, GACALL, GBELSE, GBSITE + 10,
                                                        LKSITE + 6, LKREG, LKREG, LKREG,
-                                                       E17SKIP, E17SITE + 10, E7, E7KEEP, FOSITE + 8, CLSKIP, CLSITE + 11, HCT]):
+                                                       E17SKIP, E17SITE + 10, E7, E7KEEP, FOSITE + 8, CLSKIP, CLSITE + 11, HCT, SRSITE + 6, FCSITE + 8, FCSITE + 8, FCSITE + 8, ISSITE + 6, ISNOW]):
         raise SystemExit(f'tail jumps {tails}')
     far = sorted(int(args.split(',')[0], 16) for _, op, args in ins if op == 'call' and not inside(int(args.split(',')[0], 16))
                  and int(args.split(',')[0], 16) not in (apl, ST.AP_P))
@@ -691,6 +700,12 @@ def apply(spec, version='0.36.1-hr'):
         f'FILECLBK {FOSITE:#x} -> jmp hr_fo (the blob\'s hook, call \'FOPN\', then the two instructions)')
     put(spec, stock, E17SITE, E17SITE_BYTES, jmp_nop(E17SITE, sy['hr_e17']) + b'\xcb' * 4,
         f'take sequencer {E17SITE:#x} events 7 / 17 -> jmp hr_e17 (no abort bit in continue mode 4 once 8 take commands are out)')
+    put(spec, stock, SRSITE, SRSITE_BYTES, jmp_nop(SRSITE, sy['hr_sr']),
+        f'stabiliser {SRSITE:#x} High Res frame position -> jmp hr_sr (the table\'s row, or no shift in the mode ND)')
+    put(spec, stock, FCSITE, FCSITE_BYTES[:6], jmp_nop(FCSITE, sy['hr_fc']),
+        f'take sequencer {FCSITE:#x}, the frame count that ends a High Res burst -> jmp hr_fc (8, or the mode\'s 2 / 4)')
+    put(spec, stock, ISSITE, ISSITE_BYTES[:6], jmp_nop(ISSITE, sy['hr_is']),
+        f'take sequencer {ISSITE:#x}, the stabiliser command after a High Res frame -> jmp hr_is (left out in the mode ND)')
     put(spec, stock, GBSITE, GBSITE_BYTES, jmp_nop(GBSITE, sy['hr_gb']) + b'\xcb' * 4,
         f'frame manager {GBSITE:#x} High Res group query -> jmp hr_gb (property 0xF0C1: group 0x4f00)')
     put(spec, stock, LSITE, bytes.fromhex('a004'), bytes.fromhex('a008'),
@@ -718,7 +733,7 @@ def apply(spec, version='0.36.1-hr'):
         regions={k: [hex(lo), hex(hi), len(out[k])] for k, (lo, hi) in REGIONS_ALL.items()},
         heap=dict(armed=PF, block=PLG, quality=PQ),
         sites=dict(ap=hex(apsite), sid=hex(SID_SITE), hctw=hex(HCTW),
-                   hsite=hex(HSITE), jsite=hex(JSITE), ksite=hex(KSITE), csite=hex(CSITE), lksite=hex(LKSITE), fosite=hex(FOSITE), e17site=hex(E17SITE), gasite=hex(GASITE), uicntw=hex(UICNTW), gbsite=hex(GBSITE), lsite=hex(LSITE), qsite=hex(QSITE), rsite=hex(RSITE)),
+                   hsite=hex(HSITE), jsite=hex(JSITE), ksite=hex(KSITE), csite=hex(CSITE), srsite=hex(SRSITE), fcsite=hex(FCSITE), issite=hex(ISSITE), lksite=hex(LKSITE), fosite=hex(FOSITE), e17site=hex(E17SITE), gasite=hex(GASITE), uicntw=hex(UICNTW), gbsite=hex(GBSITE), lsite=hex(LSITE), qsite=hex(QSITE), rsite=hex(RSITE)),
         targets=dict(ap_load=hex(apl), sid_get=hex(SID_GET), hct=hex(HCT), uicnt=hex(cnt)),
         symbols={k: hex(v) for k, v in sy.items() if k.startswith(('hr_', 'pc_', 'pd_', 'a_', 's_', 't_', 'f_', 'm_', 'r_', 'e_', 'q_', 'd_', 'l_', 'pe_', 'pf_'))})
     return spec

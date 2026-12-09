@@ -461,9 +461,9 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x601e1c68–0x601e1cf8 (144 B, claim to 0x601e1d3c) | 1 | **high_res** `.pla`: hr_ap (ap_load, then fopen / fclose of `EP7MOD/HIGHRES.BIN`), hr_sid, hr_p, path string. plugin_loader's `.pla` placement |
 | 0x601e1a8c–0x601e1aa0 (20 B, claim to 0x601e1b3c) | 1 | high_res `.plb`: hr_r. plugin_loader's `.plb` placement |
 | 0x601de960–0x601de9a4 (68 B, claim to 0x601dea2a) | 1 | high_res `.plc`: hr_h, hr_j, hr_blob. Halation h2's dead `.hlb` tail (unused since h6), inside halation's edit; build-checked |
-| 0x601e08d0–0x601e095e (142 B, claim to 0x601e0b30) | 1 | high_res `.pld`: hr_gb, hr_e17, hr_lk, Shooting Menu 1's rows. Halation h2's `.text` (no longer run since h6), inside halation's edit |
+| 0x601e08d0–0x601e09c2 (242 B, claim to 0x601e0b30) | 1 | high_res `.pld`: hr_gb, hr_e17, hr_lk, hr_sr, Shooting Menu 1's rows, a zero sensor position. Halation h2's `.text` (no longer run since h6), inside halation's edit |
 | 0x601e0850–0x601e08b4 (100 B, claim to 0x601e08c2) | 1 | high_res `.ple`: hr_apx, hr_ga. Halation h2's `.text` head, between grain r2 and crash_log's pin |
-| 0x604af33c–0x604af591 (597 B, claim to 0x604af6fc) | 2 | high_res `.plh`: hr_lk2, hr_fo, hr_c, hr_dl, hr_tk, hr_hct, hr_cl, hr_qc, hr_sv, hr_sync. The drive setting's second row table, read by nothing once its descriptor points into the first |
+| 0x604af33c–0x604af5ea (686 B, claim to 0x604af6fc) | 2 | high_res `.plh`: hr_lk2, hr_fo, hr_c, hr_fc, hr_is, hr_dl, hr_tk, hr_hct, hr_cl, hr_qc, hr_sv, hr_sync. The drive setting's second row table, read by nothing once its descriptor points into the first |
 | 0x601e3ae4–0x601e3b33 | 1 | free (halation h2's `.hlc`, no longer run since h6) |
 | 0x607c751f–0x607c7583 | 5 | **Not free.** Inside halation h6's claim and `KH.scan`-clean, but overwriting it (even with `nop`) stops the camera from booting. The rest of the h6 claim's free part is unverified |
 | 0x601df730 (5, d16) | hook | ap_post's `call ap_load,[d2,d3,a2,a3],24` -> hr_ap (as plugin_loader's pl_ap) |
@@ -472,6 +472,7 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x6029b5e6 (6), 0x6029ba72 (10) | hooks | frame manager's High Res tests -> `jmp hr_ga` / `jmp hr_gb` |
 | 0x60298f32 (2), 0x602984e3 (14), 0x6029850f (2) | values | take proxy: 8 requests, its request queue 8 x 4 B at 0x6223cf48, the second queue 17 entries |
 | 0x602a4fca (6), 0x602a344d (10), 0x602a485a (7), 0x6029d900 (6) | hooks | take sequencer -> hr_c, hr_e17, hr_dl, hr_tk |
+| 0x601158cb (6), 0x602a1177 (6), 0x602a10d0 (6) | hooks | the mode ND: stabiliser position getter -> hr_sr; take sequencer, the frame count that ends the burst -> hr_fc, the stabiliser command after a frame -> hr_is |
 | 0x6042d76c (4) | data | the sequencer's state table word of HsContTake's entry 0x602a0d95 -> hr_hct |
 | 0x603e6827 (7), 0x603e14ef (5), 0x603ec127 (6) | hooks | record layer -> hr_h, hr_j, hr_r |
 | 0x6062fc77 (8) | hook | FILECLBK's dispatcher -> `jmp hr_fo` |
