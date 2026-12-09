@@ -8,9 +8,9 @@ BASE = the spec the layer went on, NEW = the built spec.
   D  delta: every byte that differs between the BASE and NEW images lies in .hmb or one of the sites.
   O  no two edits of NEW overlap.
   M  the menu in NEW: page C2's row list is BASE's with 1077 at its end and lies in .hmb; the row's record in both
-     menu trees names 1077 with four values, literal label and help (a help line 26 characters at most) and a value
-     list of 0..3 (literal texts), all in .hmb; list A holds {0, 1077, 0} and the value-column types {1077, 1}; the
-     setting's validator record lists 0..3.
+     menu trees names 1077 with seven values, literal label and help (a help line 26 characters at most) and a value
+     list of 0, 1, 2, 3, 5, 6, 7 (literal texts), all in .hmb; list A holds {0, 1077, 0} and the value-column types
+     {1077, 1}; the setting's validator record lists the same values.
   C  the row's condition: the menu's condition record of 1077 has one condition, 103; that entry of the routines'
      table points into .hmb, at `movm [d2],(sp); add -4,sp; clr d2; mov 775,d0; call <the settings' getter>,[],4;
      cmp 0,d0; bne; mov 1,d2; mov d2,d0; exthu d0; ret [d2],8`; no other record uses 103.
@@ -69,12 +69,14 @@ def main():
     ids = list(struct.unpack(f'<{n}H', rd(lst, 2 * n)))
     if z or not inh(lst, 2 * n) or ids != HM.rows_of(ib) + [HM.SID] or n > 7:
         fail(f'M: rows {ids}')
+    want = [v for v, _ in HM.VALUES]
+    nw = len(want)
     for t, r in enumerate(HM.RECS):
         sid, nv, n2, z, lk, _, lp, hk, _, hp, vl, z2, vl2 = struct.unpack('<4HHHIHHI3I', rd(r, 36))
-        if (sid, nv, n2, z, lk, hk, z2) != (HM.SID, 4, 4, 0, 5, 5, 0) or vl != vl2 or not inh(vl, 48):
+        if (sid, nv, n2, z, lk, hk, z2) != (HM.SID, nw, nw, 0, 5, 5, 0) or vl != vl2 or not inh(vl, 12 * nw):
             fail(f'M: record {r:#x}')
-        es = [struct.unpack('<IHHI', rd(vl + 12 * j, 12)) for j in range(4)]
-        if [e[0] for e in es] != [0, 1, 2, 3] or any(e[1] != 5 for e in es) \
+        es = [struct.unpack('<IHHI', rd(vl + 12 * j, 12)) for j in range(nw)]
+        if [e[0] for e in es] != want or any(e[1] != 5 for e in es) \
                 or max(map(len, text(hp).split('\r\n'))) > 26:
             fail(f'M: record {r:#x} lists')
         vals = [text(e[3]) for e in es]
@@ -82,7 +84,7 @@ def main():
     if rd(HM.LIST_A, 12) != struct.pack('<3I', 0, HM.SID, 0) or rd(HM.COLTYPE, 4) != struct.pack('<HH', HM.SID, 1):
         fail('M: list A')
     vl, alt, nb = struct.unpack('<IIH', rd(HM.VAL_REC + 4, 10))
-    if rd(HM.VAL_REC, 4) != HM.VAL_STOCK[:4] or rd(HM.VAL_REC + 14, 6) != HM.VAL_STOCK[14:] or alt or nb != 4 or not inh(vl, 4) or rd(vl, 4) != bytes(range(4)):
+    if rd(HM.VAL_REC, 4) != HM.VAL_STOCK[:4] or rd(HM.VAL_REC + 14, 6) != HM.VAL_STOCK[14:] or alt or nb != nw or not inh(vl, nw) or rd(vl, nw) != bytes(want):
         fail('M: the validator record')
     print(f'M ok: rows {ids}; "{shown[0]}": {shown[1]}')
     sid, z, cp, cn = struct.unpack('<HHIB', rd(HM.COND_REC, 9))

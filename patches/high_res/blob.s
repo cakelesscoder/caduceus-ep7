@@ -483,7 +483,9 @@ o_mrg:
  movhu d1,(12,a2)
  call hgt,[],4
  movhu d1,(14,a2)
- mov 12,d0
+ call n14,[],4                        /* the input's bits: 12, or 14 with a 14-bit ND mode */
+ add d0,d0
+ add 12,d0
  movhu d0,(16,a2)
  mov a2,a0
  call ep7_rcomp,[d2,d3,a2],16
@@ -521,6 +523,21 @@ o_mrg:
  add 12,a1
  add -1,d2
  bne 4b
+ call n14,[],4                        /* 14-bit ND: the maker note's ValidBits (tag 0x611 at file offset 0x140a) */
+ cmp 0,d0                             /* 12 -> 14 */
+ beq o_vb
+ mov (15756,a3),a0
+ add 3194880,a0
+ add 5130,a0
+ movhu (a0),d0
+ cmp 1553,d0
+ bne o_vb
+ movhu (8,a0),d0
+ cmp 12,d0
+ bne o_vb
+ mov 14,d0
+ movhu d0,(8,a0)
+o_vb:
  mov 100,d2                           /* the stock file's path and its saving's end (h_fop): at most 100 waits of 50 */
 1:
  mov a3,a0
@@ -1455,6 +1472,25 @@ mrg:                                  /* call mrg,[d2,d3,a2,a3],88 (a0 = the poo
  mov d1,(14904,a3)
 2:
  mov d1,(14828,a3)
+ call n14,[],4                        /* 14 bit: 29 strips; CPU 1 0..10, CPU 2 11..21, this CPU 22..28; without */
+ cmp 0,d0                             /* CPU 2 CPU 1 0..15 and this CPU 16..28 */
+ beq m_chunk
+ mov 29,d0
+ mov d0,(14908,a3)
+ mov (14920,a3),d0
+ cmp 0,d0
+ bne 3f
+ mov 11,d0
+ mov d0,(14828,a3)
+ mov d0,(14864,a3)
+ mov 22,d0
+ mov d0,(14868,a3)
+ mov d0,(14904,a3)
+ bra m_chunk
+3:
+ mov 16,d0
+ mov d0,(14828,a3)
+ mov d0,(14904,a3)
 m_chunk:
  mov (4,sp),d0
  call hgt,[],4
@@ -1499,7 +1535,8 @@ m_chunk:
  ret [d2,d3,a2,a3],88
 
 ndm:                                  /* call ndm,[],4: d0 = 1 with the menu's mode ND (setting 1077's bank byte,
-                                         0x6250f941, not 0: 1, 2 = 2, 4 frames, else 8), else 0 */
+                                         0x6250f941, not 0: its low 2 bits 1, 2 = 2, 4 frames, else 8; bit 2 a
+                                         14-bit output), else 0 */
  movbu (0x6250f941),d0
  cmp 0,d0
  beq 1f
@@ -1507,9 +1544,10 @@ ndm:                                  /* call ndm,[],4: d0 = 1 with the menu's m
 1:
  ret [],4
 
-nfr:                                  /* call nfr,[],4: d1 = the burst's frames: 8, or with the mode 1 / 2 (ND2 / ND4)
-                                         2 / 4 */
+nfr:                                  /* call nfr,[],4: d1 = the burst's frames: 8, or with the mode's low 2 bits 1 / 2
+                                         (ND2 / ND4) 2 / 4 */
  movbu (0x6250f941),d1
+ and 3,d1
  cmp 1,d1
  beq 1f
  cmp 2,d1
@@ -1526,6 +1564,7 @@ nfr:                                  /* call nfr,[],4: d1 = the burst's frames:
 fend:                                 /* call fend,[],4: d0 = the end of the burst's frames, 0xb0000000 + 0x1efa000 x
                                          `nfr` */
  movbu (0x6250f941),d0
+ and 3,d0
  cmp 1,d0
  beq 1f
  cmp 2,d0
@@ -1549,37 +1588,60 @@ hgt:                                  /* call hgt,[],4: d1 = the output's rows, 
  mov 3904,d1
  ret [],4
 
-wdt:                                  /* call wdt,[],4: d1 = the output's width, 10400 or with ND a frame's 5200 */
+wdt:                                  /* call wdt,[],4: d1 = the output's width: 10400, with ND a frame's 5200, with
+                                         14-bit ND 5220 (580 groups of 9) */
  movbu (0x6250f941),d1
  cmp 0,d1
  bne 1f
  mov 10400,d1
  ret [],4
 1:
+ btst 4,d1
+ bne 2f
  mov 5200,d1
  ret [],4
+2:
+ mov 5220,d1
+ ret [],4
 
-rwb:                                  /* call rwb,[],4: d0 = the bytes of an output row, 16640 or with ND 8320 */
+rwb:                                  /* call rwb,[],4: d0 = the bytes of an output row: 16640, with ND 8320, with
+                                         14-bit ND 9280 */
  movbu (0x6250f941),d0
  cmp 0,d0
  bne 1f
  mov 16640,d0
  ret [],4
 1:
+ btst 4,d0
+ bne 2f
  mov 8320,d0
+ ret [],4
+2:
+ mov 9280,d0
+ ret [],4
+
+n14:                                  /* call n14,[],4: d0 = 1 with a 14-bit ND mode (bit 2 of setting 1077's bank
+                                         byte 0x6250f941), else 0 */
+ movbu (0x6250f941),d0
+ lsr 2,d0
+ and 1,d0
  ret [],4
 
 nch:                                  /* `mch` for the mode ND, in its frame: a0 = a packet (first Y, rows, target, a
                                          buffer of this CPU, first strip, the strip after the last): those strips
-                                         (20 groups, 320 B, of a row) of those rows into the target, each the
-                                         samples of the burst's 2, 4 or 8 frames (1 << the mode) added (`nad`, u16
-                                         sums in the buffer), the sums of 2 or 4 made eighths (x 4, x 2) and the
-                                         rounded eighths packed (`npk`). The frames are read through the
+                                         of those rows into the target, each the samples of the burst's 2, 4 or 8
+                                         frames (1 << the mode's low 2 bits) added (`nad`, u16 sums in the
+                                         buffer) and the sums of 2 or 4 made eighths (x 4, x 2). 12 bit: strips
+                                         of 20 groups (320 B, 200 pixels) of a row, the rounded eighths packed
+                                         (`npk`, 320 B). 14 bit: strips of 18 groups (288 B, 180 pixels), the
+                                         sums' halves packed (`npf`, 320 B); in strip 28 the pixels past 5199
+                                         repeat the pixel two to their left. The frames are read through the
                                          cached alias.
                                          (4,sp) the rows' first Y, (8) the strip, (12) Y, (16) the frame's
-                                         groups, (20) frames left, (28) the output position, (32) the target,
-                                         (44) the rows, (36) the frames, (40) the sums' shift, (48) rows left, (52) the strip's offset in a row, (56)
-                                         the sums, (64) the strip after the last */
+                                         groups, (20) frames left, (24) 1 with 14 bit, (28) the output position,
+                                         (32) the target, (44) the rows, (36) the frames, (40) the sums' shift,
+                                         (48) rows left, (52) the strip's offset in a row, (56) the sums, (60)
+                                         the source's bytes a strip, (64) the strip after the last */
  mov (a0),d0
  mov d0,(4,sp)
  mov (4,a0),d0
@@ -1600,23 +1662,42 @@ nch:                                  /* `mch` for the mode ND, in its frame: a0
  mov 3,d1
  sub d0,d1
  mov d1,(40,sp)
+ call n14,[],4                        /* 14 bit: strips of 18 groups (288 B, 180 pixels), else 20 (320 B) */
+ mov d0,(24,sp)
+ mov 320,d1
+ cmp 0,d0
+ beq n_strip
+ mov 288,d1
 n_strip:
- mov (8,sp),d0
+ mov d1,(60,sp)
+ mov (8,sp),d0                        /* the output's strip: 320 B a strip */
  mov d0,d1
  asl 8,d0
  asl 6,d1
  add d1,d0
- mov d0,(52,sp)
  mov (32,sp),d1
- add d1,d0
- mov d0,(28,sp)
+ add d0,d1
+ mov d1,(28,sp)
+ mov (24,sp),d1                       /* the source's strip: 320 or 288 B a strip */
+ cmp 0,d1
+ beq 1f
+ mov (8,sp),d1
+ asl 5,d1
+ sub d1,d0
+1:
+ mov d0,(52,sp)
  mov (4,sp),d0
  mov d0,(12,sp)
  mov (44,sp),d0
  mov d0,(48,sp)
 n_row:
- mov (56,sp),a0
+ mov (56,sp),a0                       /* the sums cleared: 100 words, or 90 with 14 bit */
  mov 100,d0
+ mov (24,sp),d1
+ cmp 0,d1
+ beq 1f
+ mov 90,d0
+1:
  clr d1
 1:
  mov d1,(a0)
@@ -1637,6 +1718,7 @@ n_row:
 n_frm:
  mov (16,sp),a0
  mov (56,sp),a1
+ mov (60,sp),d0
  call nad,[d2,d3,a2,a3],20
  mov (16,sp),d0
  add 32481280,d0                      /* 0x1efa000: the next frame */
@@ -1650,6 +1732,10 @@ n_frm:
  beq 1f
  mov (56,sp),a0
  mov 100,d0
+ mov (24,sp),d2
+ cmp 0,d2
+ beq 2f
+ mov 90,d0
 2:
  mov (a0),d2
  asl d1,d2
@@ -1658,11 +1744,34 @@ n_frm:
  add -1,d0
  bne 2b
 1:
+ mov (24,sp),d0
+ cmp 0,d0
+ bne 1f
  mov (56,sp),a0
  mov (28,sp),a1
  call npk,[d2,d3,a2,a3],20
- mov (28,sp),d0
- add 8320,d0
+ bra 4f
+1:
+ mov (8,sp),d0                        /* 14 bit, strip 28: pixels 5200..5219 repeat the pixel two to their left */
+ cmp 28,d0
+ bne 1f
+ mov (56,sp),a0
+ add 320,a0
+ mov 20,d0
+3:
+ movhu (-4,a0),d1
+ movhu d1,(a0)
+ add 2,a0
+ add -1,d0
+ bne 3b
+1:
+ mov (56,sp),a0
+ mov (28,sp),a1
+ call npf,[d2,d3,a2,a3],20
+4:
+ call rwb,[],4
+ mov (28,sp),d1
+ add d1,d0
  mov d0,(28,sp)
  mov (12,sp),d0
  inc d0
@@ -1679,14 +1788,15 @@ n_frm:
  mov (64,sp),d1
  cmp d1,d0
  beq 1f
+ mov (60,sp),d1
  jmp n_strip
 1:
  ret [d2,d3,a2,a3],124
 
-nad:                                  /* call nad,[d2,d3,a2,a3],20: the samples of 20 groups (10 pixels of 12 bit
-                                         in 4 words) from a0 added to u16 sums from a1 */
+nad:                                  /* call nad,[d2,d3,a2,a3],20: the samples of d0 / 16 groups (10 pixels of 12
+                                         bit in 4 words) from a0 added to u16 sums from a1 */
  mov a0,a2
- add 320,a2
+ add d0,a2
 1:
  mov (a0),d0
  mov d0,d1
@@ -1818,6 +1928,43 @@ npk:                                  /* call npk,[d2,d3,a2,a3],20: 20 groups pa
  mov d0,(12,a1)
  add 20,a0
  add 16,a1
+ cmp a2,a1
+ bne 1b
+ ret [d2,d3,a2,a3],20
+
+npf:                                  /* call npf,[d2,d3,a2,a3],20: 180 u16 sums of 8 samples at a0 packed to a1 as
+                                         20 groups of 16 B, each 9 pixels of 14 bit from bit 0 up (2 bits left at
+                                         the top), a pixel (sum + 1) / 2 */
+ mov a1,a2
+ add 320,a2
+1:
+ mov a0,a3
+ add 18,a3
+ clr d0
+ clr d1
+2:
+ movhu (a0),d2
+ add 2,a0
+ add 1,d2
+ lsr 1,d2
+ mov d2,d3
+ asl d1,d3
+ or d3,d0
+ add 14,d1
+ cmp 32,d1
+ bcs 3f
+ mov d0,(a1)
+ add 4,a1
+ add -32,d1
+ mov 14,d3
+ sub d1,d3
+ lsr d3,d2
+ mov d2,d0
+3:
+ cmp a3,a0
+ bne 2b
+ mov d0,(a1)
+ add 4,a1
  cmp a2,a1
  bne 1b
  ret [d2,d3,a2,a3],20

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""hr_mode: a Custom Menu C2 row "Computational Mode" (High Res / ND2 / ND4 / ND8) for the High Res blob's mode. docs/HIGH_RES.md.
+"""hr_mode: a Custom Menu C2 row "Computational Mode" (High Res / ND2 / ND4 / ND8 / the three ND with a 14-bit ORF) for
+the High Res blob's mode. docs/HIGH_RES.md.
 
   python3 -I patches/hr_mode/build.py BASE.json --out NEW.json
 
 The row edits setting 1077, which is stored, saved and reset as any setting and which
 spot_af leaves without a reader. The high_res layer and its blob read it from its bank byte (0x6250f941).
-  - setting 1077's validator record gets the value list {0, 1, 2, 3};
+  - setting 1077's validator record gets the value list {0, 1, 2, 3, 5, 6, 7} (bit 2: a 14-bit ORF);
   - the Custom Menu C pages' records of row 310 (Mode Guide, a row the pages carry and this body does not list; both
     menu trees) become the row of 1077: label, help, value lists;
   - the inline entry of row 681 (likewise not listed) in the pages' list A and its entry in the Custom Menu
@@ -45,16 +46,19 @@ LIST_A, LIST_A_OLD = 0x6114ae30, 681               # 2CNL kinds 73 / 74, list A:
 COLTYPE = 0x61161234                               # the Custom Menu viewer's value-column types {u16 id, u16 type}: {681, 1}
 VAL_REC = 0x604cc98c + 20 * 1041                   # validator record of setting 1077: {u16 sid, u16 attr, u32 list, u32 alt, u16 bytes, ..}
 VAL_STOCK = bytes.fromhex('3504800010c34c60000000000200010000010000')
-HMA = (0x607e6810, 0x607e6930)                     # data; the claim keeps 16 stock bytes at each end
-CLAIM = (0x607e6800, 0x607e6940)
+HMA = (0x607e6810, 0x607e69b0)                     # data; the claim keeps 16 stock bytes at each end
+CLAIM = (0x607e6800, 0x607e69c0)
+PINS = ((0x607ec66e, 'fccc0ca3ac60'), (0x607ec688, 'fccc04a3ac60'))   # `mov imm32,d0` (0x60aca30c, 0x60aca304): their
+                                                   # bytes from +1 read as a call d16 into the claim
 COND_REC = 0x60adf518 + 12 * 212                   # the menu's condition records {u16 id, u16 0, u32 condition bytes, u8 count, 3 x 0}: row 310's
 COND_OLD = bytes.fromhex('360100006cecad6001000000')
 PRED, PRED_N = 0x60ade144, 103                     # the conditions' routines (entered with `calls`, d0 = 1: the row is greyed); entry 103
 PRED_OLD = 0x60829c7d
 SID_ON, SID_GET = 775, 0x602cbc0a                  # High Res Shot; a setting's value (d0 = the setting; `call ..,[],4`)
 LABEL = b'Computational Mode\0'
-HELP = b"ND2/4/8: 2, 4 or 8 of the\r\nburst's frames averaged\r\n(blur, less noise), 20 MP.\0"
-VALUES = (b'High Res\0', b'ND2\0', b'ND4\0', b'ND8\0')   # literal texts
+HELP = b"ND2/4/8: 2, 4 or 8 of the\r\nburst's frames averaged\r\n(blur, less noise), 20 MP.\r\n14-bit: needs LibRaw 0.22.\0"
+VALUES = ((0, b'High Res\0'), (1, b'ND2\0'), (2, b'ND4\0'), (3, b'ND8\0'),
+          (5, b'ND2 14-bit\0'), (6, b'ND4 14-bit\0'), (7, b'ND8 14-bit\0'))   # (value, literal text)
 
 
 def rows_of(im):
@@ -76,20 +80,19 @@ def edits(im, ids):
     a = dict(rows=HMA[0])
     a['label'] = at(); out += LABEL
     a['help'] = at(); out += HELP
-    a['valid'] = at(); out += bytes(range(len(VALUES)))
+    a['valid'] = at(); out += bytes(v for v, _ in VALUES)
     a['cond'] = at(); out += bytes([PRED_N])
     a['off'] = at()                                # movm [d2],(sp); add -4,sp; clr d2; mov 775,d0; call SID_GET,[],4;
     out += bytes.fromhex('cf80f8fefc08') + b'\x2c' + struct.pack('<H', SID_ON)   # cmp 0,d0; bne +4; mov 1,d2; mov d2,d0; exthu d0; ret [d2],8
     out += b'\xdd' + struct.pack('<i', SID_GET - at()) + bytes.fromhex('0004a000c9048a01881cdf8008')
     tx = {}
-    for i, v in enumerate(VALUES):
-        if isinstance(v, bytes):
-            tx[i] = at(); out += v
+    for i, (_, t) in enumerate(VALUES):
+        tx[i] = at(); out += t
     out += b'\0' * (-len(out) % 4)
     a['vals'] = []
     for st in STRTAB:
         a['vals'].append(at())
-        out += b''.join(struct.pack('<IHHI', i, 5, 0, tx[i]) if i in tx else struct.pack('<IHHI', i, 4, v, st) for i, v in enumerate(VALUES))
+        out += b''.join(struct.pack('<IHHI', v, 5, 0, tx[i]) for i, (v, _) in enumerate(VALUES))
     if len(out) > HMA[1] - HMA[0]:
         raise SystemExit('.hmb is full')
     n = len(VALUES)
@@ -98,7 +101,7 @@ def edits(im, ids):
     e = {ROWS: (struct.pack('<HHI', 0, len(new), HMA[0]), f'page C2 row record: {ids} -> {new}'),
          LIST_A: (struct.pack('<3I', 0, SID, 0), f'Custom Menu C list A: inline row {LIST_A_OLD} -> {SID}'),
          COLTYPE: (struct.pack('<HH', SID, 1), f'Custom Menu value-column type 1 (list): row {LIST_A_OLD} -> {SID}'),
-         VAL_REC + 4: (struct.pack('<IIH', a['valid'], 0, n), f'setting {SID} validator list -> {list(range(n))}'),
+         VAL_REC + 4: (struct.pack('<IIH', a['valid'], 0, n), f'setting {SID} validator list -> {[v for v, _ in VALUES]}'),
          COND_REC: (struct.pack('<HHIB', SID, 0, a['cond'], 1) + b'\0' * 3, f'menu condition record: row {REC_OLD} -> {SID}, one condition ({PRED_N})'),
          PRED + 4 * PRED_N: (struct.pack('<I', a['off']), f'menu condition routine {PRED_N} -> .hmb: setting {SID_ON} is 0')}
     for t, r in enumerate(RECS):
@@ -126,7 +129,8 @@ def check_base(spec, stock, im):
         raise SystemExit('page C2: stock rows not as studied')
     if not SA.DEAD[0] <= CLAIM[0] < CLAIM[1] <= SA.DEAD[1] or im[CLAIM[0] - BASE:CLAIM[1] - BASE] != stock[CLAIM[0] - BASE:CLAIM[1] - BASE]:
         raise SystemExit('the claim is not stock dead code')
-    bad = SA.refs_into(im, *CLAIM)
+    bad = [r for r in SA.refs_into(im, *CLAIM)
+           if not any(r == a + 1 and im[a - BASE:a + 6 - BASE].hex() == b for a, b in PINS)]
     if bad:
         raise SystemExit(f'references into the claim: {[hex(r) for r in bad[:8]]}')
     for i in range(611):                           # no row's conditions use the routine's entry

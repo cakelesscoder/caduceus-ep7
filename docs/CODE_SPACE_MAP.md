@@ -487,8 +487,8 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 
 | Range | Sec | Use |
 |---|---|---|
-| **0x607e6800–0x607e6940 (320 B claim)** | 5 | **hr_mode** `.hmb`: page C2's row list, setting 1077's validator values, the value list and the texts of the row "Computational Mode", its condition byte and routine (27 B of code), at 0x607e6810. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut); nothing outside the dead handlers and their table refers into the claim (build.py scans it). 16 B stock guards at both ends |
-| 0x604d1ae4 (10 B) | data | validator record 1041 (setting 1077): list -> {0, 1, 2, 3} in `.hmb`, 4 bytes |
+| **0x607e6800–0x607e69c0 (448 B claim)** | 5 | **hr_mode** `.hmb`: page C2's row list, setting 1077's validator values, the value lists and the texts of the row "Computational Mode", its condition byte and routine (27 B of code), 396 B at 0x607e6810. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut); nothing outside the dead handlers and their table refers into the claim (build.py scans it) but two pinned false positives: the `mov imm32,d0` at 0x607ec66e and 0x607ec688, whose bytes from +1 read as a call d16 to 0x607e697b / 0x607e698d. 16 B stock guards at both ends |
+| 0x604d1ae4 (10 B) | data | validator record 1041 (setting 1077): list -> {0, 1, 2, 3, 5, 6, 7} in `.hmb`, 7 bytes |
 | 0x6117de78, 0x6116037c (36 B each) | 6 data | the Custom Menu C pages' record of row 310 (Mode Guide), both menu trees -> row 1077 |
 | 0x6114ae30 (12 B), 0x61161234 (4 B) | 6 data | list A of 2CNL kinds 73 / 74 and the Custom Menu viewer's value-column types: the entries of row 681 -> 1077 |
 | 0x61150b74 (8) | 6 data | page C2's row record (column mode 92) -> the list in `.hmb` (as found, with 1077 at its end) |

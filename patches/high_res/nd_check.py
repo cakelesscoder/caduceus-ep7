@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Model check of the blob's `nad` and `npk` (blob.s, the mode ND). Offline.
+"""Model check of the blob's `nad`, `npk` and `npf` (blob.s, the mode ND). Offline.
 
   python3 -I patches/high_res/nd_check.py
 
-Assembles the two routines, interprets their instructions (the few forms they use) on 8 strips of 200 random 12-bit
-samples, packed as the frames are (10 samples in 4 words), and compares: the sums after 8 `nad` with the samples'
-sums, `npk`'s 320 B with the packed (sum + 4) / 8, and that neither wrote past its buffer.
+Assembles the routines and interprets their instructions (the few forms they use). 12 bit: 8 strips of 200 random
+12-bit samples, packed as the frames are (10 samples in 4 words); the sums after 8 `nad` are compared with the
+samples' sums and `npk`'s 320 B with the packed (sum + 4) / 8. 14 bit: 8 strips of 180 samples; the sums after 8 `nad`
+and `npf`'s 320 B with (sum + 1) / 2 packed 9 to 16 B (14 bit from bit 0 up). Neither may write past its buffer.
 """
 import importlib.util, random, re, struct
 from pathlib import Path
@@ -41,7 +42,7 @@ def main():
     after = dict(zip(order, order[1:] + [None]))
 
     def run(entry, regs, mem):
-        pc, r, z, n = entry, dict(regs), False, 0
+        pc, r, z, c, n = entry, dict(regs), False, False, 0
 
         def val(x):
             return r[x] if x in r else int(x, 0) & M32
@@ -76,8 +77,14 @@ def main():
                 r[a[1]] = (r[a[1]] + val(a[0])) & M32
             elif op == 'extbu':
                 r[a[0]] &= 0xff
+            elif op == 'sub':
+                r[a[1]] = (r[a[1]] - val(a[0])) & M32
+            elif op == 'clr':
+                r[a[0]] = 0
             elif op == 'cmp':
-                z = r[a[1]] == val(a[0])
+                z, c = r[a[1]] == val(a[0]), r[a[1]] < val(a[0])
+            elif op == 'bcs':
+                nx = int(a[0], 16) if c else nx
             elif op in ('bne', 'beq'):
                 nx = int(a[0], 16) if z == (op == 'beq') else nx
             elif op == 'jmp':
@@ -89,21 +96,27 @@ def main():
             pc = nx
 
     random.seed(1)
-    frames = [[random.choice([0, 4095, random.randrange(4096)]) for _ in range(200)] for _ in range(8)]
-    mem, sums, out, n = bytearray(0x8000), 0x6000, 0x7000, 0
-    for f in range(8):
-        mem[0x1000 + 0x200 * f:0x1000 + 0x200 * f + 320] = pack(frames[f])
     zero = dict(d0=0, d1=0, d2=0, d3=0, a2=0, a3=0)
-    for f in range(8):
-        n += run(sy['nad'], dict(zero, a0=0x1000 + 0x200 * f, a1=sums), mem)
-    got = list(struct.unpack_from('<200H', mem, sums))
-    if got != [sum(frames[f][i] for f in range(8)) for i in range(200)] or any(mem[sums + 400:sums + 416]):
-        raise SystemExit('FAILED nad')
-    n += run(sy['npk'], dict(zero, a0=sums, a1=out), mem)
-    if bytes(mem[out:out + 320]) != pack([(v + 4) >> 3 for v in got]) or any(mem[out + 320:out + 336]):
-        raise SystemExit('FAILED npk')
-    print(f'nad, npk ok: {n / 200:.1f} instructions a pixel for 8 frames')
-
+    for npx, rout in ((200, 'npk'), (180, 'npf')):
+        frames = [[random.choice([0, 4095, random.randrange(4096)]) for _ in range(npx)] for _ in range(8)]
+        mem, sums, out, n = bytearray(0x8000), 0x6000, 0x7000, 0
+        nb = npx * 16 // 10
+        for f in range(8):
+            mem[0x1000 + 0x200 * f:0x1000 + 0x200 * f + nb] = pack(frames[f])
+        for f in range(8):
+            n += run(sy['nad'], dict(zero, d0=nb, a0=0x1000 + 0x200 * f, a1=sums), mem)
+        got = list(struct.unpack_from(f'<{npx}H', mem, sums))
+        if got != [sum(frames[f][i] for f in range(8)) for i in range(npx)] or any(mem[sums + 2 * npx:sums + 2 * npx + 16]):
+            raise SystemExit(f'FAILED nad ({npx} samples)')
+        n += run(sy[rout], dict(zero, a0=sums, a1=out), mem)
+        if rout == 'npk':
+            want = pack([(v + 4) >> 3 for v in got])
+        else:
+            q = [(v + 1) >> 1 for v in got]
+            want = b''.join(sum(p << 14 * k for k, p in enumerate(q[g:g + 9])).to_bytes(16, 'little') for g in range(0, npx, 9))
+        if bytes(mem[out:out + 320]) != want or any(mem[out + 320:out + 336]):
+            raise SystemExit(f'FAILED {rout}')
+        print(f'nad, {rout} ok: {n / npx:.1f} instructions a pixel for 8 frames')
 
 if __name__ == '__main__':
     main()

@@ -55,7 +55,8 @@
  *              load and jmp {e17back}; other events -> jmp {e7}.
  *   hr_fc   <- `jmp; nop` over `movhu ({fcnt}),d0` at {fcsite}, where the take sequencer, in continue mode 4
  *              with no abort, ends the burst when its frames taken are 8: the count, compared with 8 or, with
- *              setting 1077's bank byte 1 / 2 (ND2 / ND4), 2 / 4, in place of the `cmp 8,d0` there; jmp {fcback}
+ *              the low 2 bits of setting 1077's bank byte 1 / 2 (ND2 / ND4), 2 / 4, in place of the `cmp 8,d0`
+ *              there; jmp {fcback}
  *              (the `beq`). In .plh.
  *   hr_is   <- `jmp; nop` over `movbu ({cmode}),d0` at {issite}, where the take sequencer, after a frame's take,
  *              sends the stabiliser its command 58 in continue mode 4 (the answer sets the sequencer's event
@@ -217,7 +218,8 @@ hr_e17:                           /* d0 = the event (7, 17 or another), a2 = the
  movbu (ep7_cmode),d1
  cmp 4,d1
  bne 2f
- movbu (0x6250f941),d1            /* the burst's frames: 2 / 4 with the mode 1 / 2, else 8 */
+ movbu (0x6250f941),d1            /* the burst's frames: 2 / 4 with the mode's low 2 bits 1 / 2, else 8 */
+ and 3,d1
  cmp 1,d1
  bne 4f
  mov (ep7_nreq),d1
@@ -374,6 +376,7 @@ hr_c:                             /* take sequencer, continue mode 4, a take req
 
 hr_fc:                            /* take sequencer, continue mode 4, a frame is through and nothing aborts */
  movbu (0x6250f941),d0
+ and 3,d0
  cmp 1,d0
  bne 1f
  movhu (ep7_fcnt),d0

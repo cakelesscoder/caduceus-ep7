@@ -55,8 +55,9 @@ ND · What does not work · Sites · Firmware facts.
 4. One press. The display shows the start delay's seconds, then "BUSY n/8" during the exposures, then
    "MERGING IMAGES" with a progress bar. The 80 MP file is written beside the burst's 20 MP ORF, with `H` for the
    name's first character (`HC040088.ORF` beside `PC040088.ORF`).
-5. With the hr_mode layer (built after spot_af): Custom Menu C2 → Computational Mode chooses High Res or ND2 / ND4 /
-   ND8 (see ND); the row is greyed while High Res Shot is Off. Without that layer the mode is High Res.
+5. With the hr_mode layer (built after spot_af): Custom Menu C2 → Computational Mode chooses High Res, ND2 / ND4 /
+   ND8 or their 14-bit forms (see ND); the row is greyed while High Res Shot is Off. Without that layer the mode is
+   High Res.
 
 Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
 
@@ -271,7 +272,7 @@ measured. The worker's two routines pass a model check (`nd_check.py`).
 The blob has a second mode that turns the 8-frame burst into one 20 MP raw file with the frames averaged: the
 motion of 8 exposures in one picture, as an ND8 filter of the same total time would give, and less noise than one
 frame. The mode is setting 1077 (bank byte 0x6250f941): 0 High Res; 1, 2, 3 ND with a
-burst of 2, 4 or 8 frames (ND2, ND4, ND8). The hr_mode layer gives it a menu row;
+burst of 2, 4 or 8 frames (ND2, ND4, ND8); 5, 6, 7 the same with a 14-bit ORF (bit 2). The hr_mode layer gives it a menu row;
 without that layer the setting stays 0. Menu item and drive are used as for High Res.
 
 - **Burst length.** The take sequencer ends a High Res burst when its frames taken (0x6223da98) are 8
@@ -291,6 +292,26 @@ without that layer the setting stays 0. Menu item and drive are used as for High
   packs the rounded eighths (`npk`), about 60 instructions a pixel for 8 frames. The three CPUs share the strips as in the High Res merge. The output has a frame's size
   (3904 rows of 8320 B; `hgt`, `wdt`, `rwb` give the mode's sizes), so the stock compressor packs it as it packs a
   frame and the file keeps the 20 MP ORF's header. No brightness gain between the frames; the hot-pixel pass stays.
+- **14-bit ORF** (modes 5, 6, 7). The sums are kept at 14 bits instead of 12, so the rounding no longer adds to the
+  averaged noise. Camera-tested on one E-P7, the modes chosen in the menu:
+  - ND8 14-bit: the file opens in LibRaw 0.22 as 14 bit (black 1020, white 16383); no pattern in the 9-pixel groups
+    (the difference to a pixel's same-colour neighbour is even across a group); in flat dark areas the noise is
+    2.79 times lower than the burst's first frame (2.83 for 8 frames).
+  - Dark frames (lens cap), the 12-bit and the 14-bit mode, green, in 14-bit units: noise 1.82 against 1.13 (1.6
+    times lower). Near black the 12-bit file has two values, 0 and 4 (one 12-bit step, 68 % / 32 %); the 14-bit
+    file spreads over more than 20. After 8 frames the noise left (about 1.1, 0.28 of a 12-bit step) is smaller
+    than the 12-bit rounding, so the deepest shadows gain; above about 50–100 the two files are alike.
+  - File size: 16.84 against 16.78 MB on the dark frames, 6 to 15 % more on bright scenes.
+  - The stock compressor takes 14-bit input (0x60bb3546: description +16 = 14, 18 pixels a 32-B unit): 16-B groups
+    of 9 pixels of 14 bit from bit 0 up, 2 bits left at the top (`npf`). Its coding parameters (maker note tags
+    0x640..0x653) stay; an OM-1 Mark II 14-bit High Res ORF has the same ones.
+  - A compressor row is whole units of 18 pixels: the output is 5220 pixels wide (3904 rows of 9280 B). The merge
+    takes 29 strips of 18 groups; in the last, the pixels 5200..5219 repeat the pixel two to their left, so the
+    colour pattern holds. They lie outside the image area (maker note 0x612..0x615).
+  - The maker note's ValidBits (tag 0x611, at file offset 0x140a in this body's ORFs; the blob checks the tag and
+    its value 12 first) is set to 14. LibRaw 0.22 takes the white level and the black levels' scale from it.
+  - Readers: LibRaw 0.22 or later (LibRaw-based programs; darktable with LibRaw chosen for the file). Readers that
+    take an E-P7 ORF as 12 bit read it wrongly.
 - **File.** Beside the burst's first frame (`P...ORF`), with `N` for the name's first character.
 - **Limits.** The exposures are separate, with the burst's gaps between them, so fast motion can show steps where
   a real filter gives a smooth blur. No live preview. At most eight frames, 3 stops.
