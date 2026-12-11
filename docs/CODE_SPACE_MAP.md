@@ -443,15 +443,17 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 
 <!-- look_hw_ui: begin -->
 
-## focus_bkt (patches/focus_bkt; dev layer on v0.36.1, after ae_bkt; planner and differential camera-tested by console writes, the layer itself untested)
+## focus_bkt (patches/focus_bkt; after ae_bkt; v0.37 (re-release): every lens, the step floor and the per-frame drive; camera-tested with an OM 14-42 EZ)
 
 | Range | Sec | Use |
 |---|---|---|
-| 0x601e07c4–0x601e081f (91 B) | 1 | **focus_bkt** `.fbc`: fb_get, fb_cal. grain_g2's unused r2 piece 0x601e07c0–0x601e084d, after 0x601e07c1 (a jmp d16 target read from data at 0x601ca7b5); written into the grain_cpu edit. Pinned false positive 0x601e1177 (inside lv_art's `mov 0xf6b1,d0` at 0x601e1176). `grain_g2.unused_r2` goes on from 0x601e0820 |
-| 0x601e0660–0x601e06b2 (82 B) | 1 | **focus_bkt** `.fbn`: fb_k (`jmp prop_get`), fb_n. The r2 piece between ae_bkt's `.bkg` and its `.bkl` (0x601e0660–0x601e06b4), all of it |
+| 0x601e07c4–0x601e0830 (108 B) | 1 | **focus_bkt** `.fbc`: fb_get, fb_cal (from a bracket's second frame on it calls fb_dx). grain_g2's unused r2 piece 0x601e07c0–0x601e084d, after 0x601e07c1 (a jmp d16 target read from data at 0x601ca7b5); written into the grain_cpu edit. Pinned false positive 0x601e1177 (inside lv_art's `mov 0xf6b1,d0` at 0x601e1176). `grain_g2.unused_r2` goes on from 0x601e0820 |
+| 0x601e0660–0x601e06a7 (71 B; claim to 0x601e06b4) | 1 | **focus_bkt** `.fbn`: fb_k (`jmp prop_get`), fb_n (every lens; the Olympus-lens test 0x601f4694 is not called). The r2 piece between ae_bkt's `.bkg` and its `.bkl` (0x601e0660–0x601e06b4); 0x601e06a7–0x601e06b4 unused r2 bytes |
 | **0x607d6e00–0x607d6f00 (256 B claim)** | 5 | **focus_bkt** `.fbu` at 0x607d6e08: fb_dif, fb_dn (68 B), the Focus BKT page's list B (4 × 24 B at 0x607d6e50) and list C (24 B after it). Dead `sdk api` handlers after ae_bkt's claim; the only words naming them are in the api table 0x60aa2b30–0x60aa6088 |
 | 0x602af6a7, 0x606d2caf (rel32, 4 B each) | hooks | reads of key 0x96e2 (setting 1542): `call prop_get` -> `call fb_get` |
 | 0x6065ff72 (rel32, 4 B) | hook | the focus planner's read of key 0x96e2: `call prop_get` -> `call fb_cal` |
+| 0x601e09e8–0x601e0a74 (140 B, claim to 0x601e0b30) | 1 | **focus_bkt** `.fbx`: fb_st (the planner's step: at least differential x the lens's \|near (rec+34) - infinity (rec+24)\| / 64 pulses) and fb_dx (one FCS drive request a frame, 0x601ffd57 as the stock bracket drive posts it: channel 0, code 10, the lens pulse rec+40 one step towards infinity, not past it, none while channel 0 is busy). Halation h2's dead `.text` tail after high_res's `.pld` (to 0x601e09e6); KH.scan: only dead h2 bytes, the dead EVF step-table words and two section-7 data words (0x612d5e96, 0x612d5f08, hits on the section-5 alias only) refer into it (build-checked) |
+| 0x60660083 (6 B) | hook | the planner's step store `movhu d2,(0x622beb2e)` (frame 0) -> `jmp fb_st` + nop, back to 0x60660089; nothing in the planner branches into its bytes 1..5 (build-checked) |
 | 0x6071688f (26 B) | data | the planner's frames before / after the focus point for 3..15 frames -> 0 / n - 1 |
 | 0x6114c6ec (16 B) | 6 data | the Focus BKT page's 2CNL record: list B -> 0x607d6e50 (4), list C -> 0x607d6eb0 (1) |
 

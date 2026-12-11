@@ -1,4 +1,4 @@
-/* focus_bkt: Focus BKT for lenses that are not Olympus.
+/* focus_bkt: Focus BKT in P / A / S / M for every lens (v0.37.1: Olympus lenses too).
  * .fbc and .fbn (section 1): fb_get, fb_cal, fb_k, fb_n. .fbu (section 5, the menus): fb_dif, fb_dn.
  *
  *   fb_get  <- the `call prop_get,[d2,d3],12` at reads of key 0x96e2 (setting 1542, the focus planner's frame
@@ -8,13 +8,19 @@
  *              planned frames {done} at 14 or more) bit 0 of the take sequencer's abort word ({abortw}), which the
  *              release let go sets, so the burst ends with the planned frames.
  *   fb_n       call fb_n,[d2,d3],12: d0 = while Bracketing (key 0x93f1, setting 605) and Focus BKT (0x8d91, 860)
- *              are 1 and the mounted lens is not an Olympus one (ep7_is_oly 0): the menu's shots clamped to
+ *              are 1, for every lens (v0.37.1: an Olympus lens does not bracket by itself in P / A / S / M,
+ *              where nothing else sets 1542; camera, OM 14-42 EZ): the menu's shots clamped to
  *              3..15; else 0.
  *   fb_dif     a transition's pre routine (`calls`, a0 the page's actuator) on the row of setting 865 (the focus
  *              differential): the setting one up, 10 -> 1. d0 = 1.
  *   fb_dn      the same, one down, 1 -> 10.
  *   fb_k       call fb_k,[d2,d3],12: prop_get of the key d0 (d1 0, a0 0).
- * Stores: the sequencer's abort word; setting 865 through the menus' setter.
+ *   fb_st      the planner's step, at least differential x |near (rec+34) - infinity (rec+24)| / 64 pulses.
+ *   fb_dx      called from fb_cal from a bracket's second frame on: posts an FCS drive request (0x601ffd57, as the
+ *              stock bracket drive 0x6065fbd6 does: channel 0, code 10) to the lens pulse (rec+40) one step towards
+ *              infinity, not past it; nothing while the drive channel is busy. In P / A / S / M nothing else drives
+ *              the lens between bracket frames: the stock per-frame drive (TAKE_FOCUS 0x603) is never sent there.
+ * Stores: the sequencer's abort word; setting 865 through the menus' setter; the planner's step word.
  */
  .am33_2
  .section .fbc,"ax"
@@ -46,6 +52,11 @@ fb_cal:
  or 1,d0
  movhu d0,({abortw})
 8:
+ movbu ({done}),d0               /* the planner's frame counter: from the bracket's second frame on, one drive step */
+ cmp 0,d0                         /* towards infinity as the frame is set up (fb_dx) */
+ beq 1f
+ call fb_dx,[d2,d3,a2,a3],48
+1:
  mov d3,d0
 9:
  ret [d2,d3],12
@@ -66,9 +77,6 @@ fb_n:
  call fb_k,[d2,d3],12
  extbu d0
  cmp 1,d0
- bne 1f
- call ep7_is_oly,[],4
- cmp 0,d0
  bne 1f
  mov 36274,d0                     /* 0x8db2: the shots */
  call fb_k,[d2,d3],12
@@ -119,3 +127,75 @@ fb_dn:
  mov 1,d0
  ret [d2],8
 fb_end:
+
+ .section .fbx,"ax"
+fb_st:                            /* jmp from the planner {stsite} (over `movhu d2,({stepw})`), frame 0: d2 the stock step
+                                     (lens base x differential), d1 the differential, (44,sp) the lens record */
+ mov (44,sp),a0
+ movhu (34,a0),d0
+ movhu (24,a0),d3
+ sub d3,d0
+ bge 1f
+ not d0
+ inc d0
+1:
+ mulu d1,d0
+ lsr 6,d0
+ cmp d2,d0
+ bls 2f
+ mov d0,d2
+2:
+ movhu d2,({stepw})
+ jmp ep7_stback
+
+fb_dx:                            /* call fb_dx,[d2,d3,a2,a3],48 */
+ movhu ({stepw}),d2
+ clr d0
+ call ep7_lrec,[],4               /* a0 = the lens record */
+ cmp 0,a0
+ beq 9f
+ mov a0,a3
+ movhu (40,a3),d0                 /* the lens pulse */
+ movhu (24,a3),d1                 /* infinity */
+ cmp d1,d0
+ bcs 5f
+ sub d2,d0                        /* infinity below: down a step, not past it */
+ bcs 6f
+ cmp d1,d0
+ bcc 7f
+6:
+ mov d1,d0
+ bra 7f
+5:
+ add d2,d0                        /* infinity above: up a step, not past it */
+ cmp d1,d0
+ bls 7f
+ mov d1,d0
+7:
+ clr d1                           /* the request at (4,sp): +0 channel 0, +2 code 10, +4 the pulse, +8 1, +10 the lens */
+ mov d1,(4,sp)                    /* record's +20, +12 20 (as 0x6065fc86) */
+ mov d1,(8,sp)
+ mov d1,(12,sp)
+ mov d1,(16,sp)
+ mov d1,(20,sp)
+ mov d1,(24,sp)
+ movhu d0,(8,sp)
+ mov 10,d1
+ movhu d1,(6,sp)
+ mov 1,d1
+ movbu d1,(12,sp)
+ movbu (20,a3),d1
+ movhu d1,(14,sp)
+ mov 20,d1
+ movbu d1,(16,sp)
+ clr d0
+ call ep7_fbusy,[],0              /* channel 0 busy: no request */
+ cmp 0,d0
+ bne 9f
+ mov sp,a0
+ add 4,a0
+ call ep7_fdrv,[d2,a2],28
+9:
+ ret [d2,d3,a2,a3],48
+fx_end:
+

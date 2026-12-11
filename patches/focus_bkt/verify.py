@@ -42,7 +42,7 @@ def main():
     info = new['focus_bkt']
     sy = {k: int(v, 16) for k, v in info['symbols'].items()}
     reg = {k: (int(a, 16), n) for k, (a, n) in info['regions'].items()}
-    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16)]
+    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16), (FB.STSITE, 6)]
     diff = [i + BASE for i in range(len(im)) if im[i] != ib[i]]
     bad = [a for a in diff if not any(s <= a < s + n for s, n in sites)]
     if bad:
@@ -52,6 +52,8 @@ def main():
     for a in FB.SITES:
         if rd(a, 7) != FB.call(a, sy['fb_get']):
             fail(f'C: site {a:#x}')
+    if rd(FB.STSITE, 6) != b'\xdc' + struct.pack('<i', sy['fb_st'] - FB.STSITE) + b'\xcb':
+        fail('C: the planner\'s step store')
     if rd(FB.CALSITE, 7) != FB.call(FB.CALSITE, sy['fb_cal']):
         fail('C: the planner site')
     k = sy['fb_k']

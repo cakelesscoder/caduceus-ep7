@@ -2316,7 +2316,7 @@
    "subsystem": "lens",
    "confidence": "V",
    "sig": "`call ..,[],4` -> d0",
-   "notes": "1 when the lens maker bytes are 0, 0. 23 callers, three in the focus code (0x606d2e9d, 0x606d4920, 0x606d681e) each followed by model lists",
+   "notes": "1 when the lens maker bytes are 0, 0. 23 callers, three in the focus code (0x606d2e9d, 0x606d4920, 0x606d681e) each followed by model lists. v0.37 (re-release): focus_bkt no longer uses it; an Olympus lens does not bracket by itself in P/A/S/M either (camera, OM 14-42 EZ)",
    "source": "patches/focus_bkt/build.py"
   },
   {
@@ -2358,6 +2358,16 @@
    "sig": "",
    "notes": "Every lens request from power-on",
    "source": "docs/APERTURE_RING.md"
+  },
+  {
+   "addr": "0x601ffd57",
+   "name": "fcs_drive_request",
+   "kind": "func",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "`call ..,[d2,a2],28`, a0 a 24-B request {u8 channel, u16 code (+2), u16 pulse (+4), u8 1 (+8), u16 speed (+10), u8 20 (+12)}",
+   "notes": "Posts a focus drive request: interrupts masked, the channel's busy byte 0x621d083c + channel set, the request copied to the channel's slot, 0x621d043e = 1; an error log and no copy while the channel is busy (0x601ffcb8). The stock bracket drive 0x6065fbd6 (from TAKE_FOCUS 0x603) and focus_bkt's fb_dx post with channel 0, code 10 and an absolute pulse (camera: the lens steps)",
+   "source": "patches/focus_bkt"
   },
   {
    "addr": "0x6020b00c",
@@ -5858,6 +5868,16 @@
    "sig": "task 112 entry",
    "notes": "prio 25, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x606d2211",
+   "name": "tfcs_take_continue_bracket_gate",
+   "kind": "site",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "TAKE_FOCUS 0x603 worker",
+   "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. In P/A/S/M Focus BKT bursts never reach it (v0.37.1 test5 log: no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6)",
+   "source": "patches/focus_bkt"
   },
   {
    "addr": "0x606d4880",
