@@ -94,6 +94,8 @@ body {
 }
 h2, h3 { font-weight: 600; letter-spacing: -.01em; }
 a { color: var(--accent-text); text-underline-offset: 2px; }
+button.linkish { all: unset; color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+button.linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 code { font-family: var(--mono); }
 ::selection { background: var(--accent-soft); }
 :focus { outline: none; }

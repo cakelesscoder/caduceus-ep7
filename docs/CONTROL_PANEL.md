@@ -74,7 +74,7 @@ in the port's own repo.
 4. **List it** in `src/targets/index.ts`. Use `status: 'soon'` with a `doc` link until a camera has run the files.
 5. **Tests.** At least: the export of the built-in library doesn't throw, the files match your firmware's own
    tool byte for byte on a few looks, and a look round-trips through your import if you have one.
-6. **Credit.** Add your project to `NOTICE` and to [`BODIES.md`](BODIES.md).
+6. **Credit.** Add your project to `NOTICE`, to [`BODIES.md`](BODIES.md) and to `src/bodies.ts` (the panel's Cameras page, which credits every port).
 
 Run `cd webapp && npm ci && npm test && npm run build` before opening the PR.
 

@@ -13,6 +13,7 @@ import { decodeLookCode, decodePackCode, encodeLookCode, encodePackCode, isPackC
 import { makeZip } from './zip';
 import { namesBin } from './om3names';
 import { COLORS, OM3, PER, SHARP, profilesBin, sharpLabel, validateBank, type Fw as Om3Fw } from './om3';
+import { BODIES } from './bodies';
 import { CAMERAS, type Cam, type CameraProfile } from './cameras';
 import { OM3_FWS, OM3_REPO, decodeOm3Code, isOm3Code, looksBinImport, om3Fw, om3LinkBank, om3LinkLook, om3PreviewLook, packToBank, setOm3Fw } from './targets/om3';
 import { rrpreset } from './rapidraw';
@@ -236,6 +237,7 @@ function shell() {
           h('button', { class: 'ghost', onclick: sharePack }, 'Share pack')),
         h('span', { class: 'tb-group' },
           h('button', { class: 'ghost', onclick: () => (CAM === 'om3' ? om3InstallDialog() : cam().port ? portInstallDialog() : installDialog()) }, 'Install firmware'),
+          h('button', { class: 'ghost', onclick: () => portsDialog() }, 'Cameras'),
           h('button', { class: 'ghost', onclick: aboutDialog }, 'About'))),
       h('div', { class: 'top-end' },
         h('button', { id: 'fw-btn', class: 'cam-chip', title: 'Your camera and firmware', onclick: () => setupDialog() }, ...fwChip()),
@@ -1718,7 +1720,7 @@ function setupDialog(first = false) {
     h('h3', {}, 'OM SYSTEM OM-3'),
     row('Caduceus for OM-3 v0.19 or later', 'Exports OM3MOD/LOOKS.BIN and NAMES.BIN (choose your firmware version on export). The firmware is a separate project: never use E-P7 firmware on an OM-3.', 'om3'),
     ...PORTS.flatMap(([id, p]) => [h('h3', {}, p.name), row(`${p.by}'s Caduceus port`, p.help, id)]),
-    h('p', { class: 'help' }, 'Other bodies have their own community ports: ', h('a', { href: `${GH}/blob/main/docs/BODIES.md`, target: '_blank', rel: 'noopener' }, 'see where each one stands'), '.'));
+    h('p', { class: 'help' }, 'Other bodies have their own community ports: ', h('button', { class: 'linkish', onclick: () => portsDialog() }, 'see every port and who made it'), '.'));
   const dlg = modal(first ? 'Welcome to the Caduceus Control Panel' : 'Your camera', body);
 }
 function loadSetup() {
@@ -1742,15 +1744,23 @@ function aboutDialog() {
     row('Olympus PEN E-P7', 'cakelesscoder', GH),
     row('OM SYSTEM OM-3', 'androidfanman', OM3_REPO),
     ...PORTS.map(([, p]) => row(p.name, p.by, p.repo)),
-    h('p', { class: 'help' }, 'Other bodies have their own community ports, each with its own install guide and bug reports: ',
-      link('https://github.com/Meghnus/om10mi-mods', 'E-M10 Mark I'), ' (Meghnus), ',
-      link('https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more', 'E-M1 Mark II'), ' (emudojo, in progress), ',
-      link('https://github.com/tadejs/caduceus-om5/tree/om5-port', 'OM-5'), ' (tadejs, paused), ',
-      link('https://github.com/RemeraLl1/epl9-lab', 'E-PL9'), ' (RemeraLl1, research) and ',
-      link('https://github.com/nsud-dev/olympus-firmware-notes', 'E-M5 Mark III'), ' (nsud-dev, research). ',
-      'Never flash one body\'s firmware on another. ', link(`${GH}/blob/main/docs/BODIES.md`, 'See where each one stands'), '.'),
+    h('p', { class: 'help' }, 'Other bodies have their own community ports, each with its own install guide and bug reports. Never flash one body\'s firmware on another. ',
+      h('button', { class: 'linkish', onclick: () => portsDialog() }, 'See every camera port and who made it'), '.'),
     h('h3', {}, 'Credits'),
     h('p', {}, 'Inspired by ', link('https://www.reddit.com/user/fischgurke/', 'u/fischgurke'), '\'s PEN-F HSL firmware mod, and built on the PEN-F research in ', link('https://github.com/fishcu/oly_fw_analysis', 'fishcu/oly_fw_analysis'), '. ', link(`${GH}#credits`, 'Full credits'), '.')));
+}
+/** Every camera port and family project, with credit to the people who made it (src/bodies.ts, docs/BODIES.md). */
+function portsDialog() {
+  const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+  modal('Camera ports', h('div', { class: 'export' },
+    h('p', {}, 'Caduceus started on the PEN E-P7, and people across the community have carried it to other bodies. Thank you to everyone who did the work: each port is theirs, with its own install guide, releases and bug reports.'),
+    h('p', { class: 'warn' }, 'Never flash one body\'s firmware on another. Use the port made for your camera, and report problems there.'),
+    ...BODIES.map((b) => h('div', { class: 'ex-row' },
+      h('div', {}, h('b', {}, `${b.body}: ${b.project}`),
+        h('p', { class: 'help' }, `By ${b.by}. ${b.status}${b.panel ? ' This panel exports its card file.' : ''}`)),
+      link(b.repo, 'Open repo'))),
+    h('p', { class: 'help' }, 'Making a port? Add your camera to this panel instead of building your own editor, so looks and share codes work on every body: ',
+      link(`${GH}/blob/main/docs/CONTROL_PANEL.md`, 'how to add a camera'), '. Full notes: ', link(`${GH}/blob/main/docs/BODIES.md`, 'BODIES.md'), '.')));
 }
 /** Community ports in the camera chooser (profiles with `port` in cameras.ts). */
 const PORTS = (Object.entries(CAMERAS) as [Cam, CameraProfile][]).flatMap(([id, c]) => (c.port ? [[id, c.port] as const] : []));
