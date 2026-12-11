@@ -518,3 +518,46 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x604ccd3c / 0x604ccd50 / 0x604ccd64 / 0x604ccd78 (10 B each) | data | validator records of sids 70 / 74 / 72 / 76 (Dial Function P / A / S / M), +4..+14: list, alt, bytes 128 -> 256 |
 | 0x611d714e / 62 / 76 / 8a (2 B), 0x611d7154 / 68 / 7c / 90 (8 B) | data | view-56 records param 0..3: count 2 -> 4; list1 / list2 -> the new label lists |
 <!-- dial_func: end -->
+
+<!-- high_res: begin -->
+## high_res (patches/high_res, docs/HIGH_RES.md; High Res Shot, last on v0.36.1; never with plugin_loader)
+
+| Range | Sec | Owner / notes |
+|---|---|---|
+| 0x601e1c68–0x601e1cf8 (144 B, claim to 0x601e1d3c) | 1 | **high_res** `.pla`: hr_ap (ap_load, then fopen / fclose of `EP7MOD/HIGHRES.BIN`), hr_sid, hr_p, path string. plugin_loader's `.pla` placement |
+| 0x601e1a8c–0x601e1aa0 (20 B, claim to 0x601e1b3c) | 1 | high_res `.plb`: hr_r. plugin_loader's `.plb` placement |
+| 0x601de960–0x601de9a4 (68 B, claim to 0x601dea2a) | 1 | high_res `.plc`: hr_h, hr_j, hr_blob. Halation h2's dead `.hlb` tail (unused since h6), inside halation's edit; build-checked |
+| 0x601e08d0–0x601e09c2 (242 B, claim to 0x601e0b30) | 1 | high_res `.pld`: hr_gb, hr_e17, hr_lk, hr_sr, Shooting Menu 1's rows, a zero sensor position. Halation h2's `.text` (no longer run since h6), inside halation's edit |
+| 0x601e0850–0x601e08b4 (100 B, claim to 0x601e08c2) | 1 | high_res `.ple`: hr_apx, hr_ga. Halation h2's `.text` head, between grain r2 and crash_log's pin |
+| 0x604af33c–0x604af5ea (686 B, claim to 0x604af6fc) | 2 | high_res `.plh`: hr_lk2, hr_fo, hr_c, hr_fc, hr_is, hr_dl, hr_tk, hr_hct, hr_cl, hr_qc, hr_sv, hr_sync. The drive setting's second row table, read by nothing once its descriptor points into the first |
+| 0x601e3ae4–0x601e3b33 | 1 | free (halation h2's `.hlc`, no longer run since h6) |
+| 0x607c751f–0x607c7583 | 5 | **Not free.** Inside halation h6's claim and `KH.scan`-clean, but overwriting it (even with `nop`) stops the camera from booting. The rest of the h6 claim's free part is unverified |
+| 0x601df730 (5, d16) | hook | ap_post's `call ap_load,[d2,d3,a2,a3],24` -> hr_ap (as plugin_loader's pl_ap) |
+| 0x60935320 (7, rel32) | hook | JudgeSeqAtt's `call sid_get,[],4` after `mov 758,d0` -> hr_sid |
+| 0x6005d92f (6) | hook | parameter lookup -> `jmp hr_lk; nop` |
+| 0x6029b5e6 (6), 0x6029ba72 (10) | hooks | frame manager's High Res tests -> `jmp hr_ga` / `jmp hr_gb` |
+| 0x60298f32 (2), 0x602984e3 (14), 0x6029850f (2) | values | take proxy: 8 requests, its request queue 8 x 4 B at 0x6223cf48, the second queue 17 entries |
+| 0x602a4fca (6), 0x602a344d (10), 0x602a485a (7), 0x6029d900 (6) | hooks | take sequencer -> hr_c, hr_e17, hr_dl, hr_tk |
+| 0x601158cb (6), 0x602a1177 (6), 0x602a10d0 (6) | hooks | the mode ND: stabiliser position getter -> hr_sr; take sequencer, the frame count that ends the burst -> hr_fc, the stabiliser command after a frame -> hr_is |
+| 0x6042d76c (4) | data | the sequencer's state table word of HsContTake's entry 0x602a0d95 -> hr_hct |
+| 0x603e6827 (7), 0x603e14ef (5), 0x603ec127 (6) | hooks | record layer -> hr_h, hr_j, hr_r |
+| 0x6062fc77 (8) | hook | FILECLBK's dispatcher -> `jmp hr_fo` |
+| 0x60942579 (11) | hook | "recording done": `mov (716,a3),a0; call 0x609166e4` -> `jmp hr_cl; nop x5` (no controller: on at 0x609425e4) |
+| 0x60de9c71, 0x60dea8a6, 0x60de2e94, 0x60e773a3, 0x60ce4e03 (3 each) | values | quality UI: `mov 867,dn` -> `mov 10,dn` / `mov 866,dn` (in the High Res drive the quality setting of the other drives) |
+| 0x60acb0f4 (4) | data | facade +24 (count of a setting's values): the routine it held (lu_cnt on v0.36.1) -> hr_qc, which goes on to that routine (quality in the High Res drive: 1, RAW alone) |
+| 0x60acb0dc (4) | data | facade +0 (value write, stock 0x607fa129) -> hr_sv, which calls it and after a write of the drive keeps / sets back the quality (hr_sync). **The layers that pin this word as stock are applied before high_res** |
+| Shooting Menu 1 rows and page, drive rows / descriptors / rule maps / lists, bitmaps 6374 and 6528, string 2441 | data | the High Res Shot menu item, the drive row and its icons, the Charge Time row's symbol |
+| heap P+896, P+940, P+944 | heap | +944 the quality kept while the drive is High Res; +896 'EP7X' armed (written last), +940 the 16-KB block (HIGHRES.BIN at its +1020, the blob's hook word at its end); P+896..959 reserved |
+
+## hr_mode (patches/hr_mode, docs/HIGH_RES.md "ND"; dev layer after high_res and spot_af; camera-tested on one E-P7; the greying static checks only)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e6800–0x607e69c0 (448 B claim)** | 5 | **hr_mode** `.hmb`: page C2's row list, setting 1077's validator values, the value lists and the texts of the row "Computational Mode", its condition byte and routine (27 B of code), 396 B at 0x607e6810. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut); nothing outside the dead handlers and their table refers into the claim (build.py scans it) but two pinned false positives: the `mov imm32,d0` at 0x607ec66e and 0x607ec688, whose bytes from +1 read as a call d16 to 0x607e697b / 0x607e698d. 16 B stock guards at both ends |
+| 0x604d1ae4 (10 B) | data | validator record 1041 (setting 1077): list -> {0, 1, 2, 3, 5, 6, 7} in `.hmb`, 7 bytes |
+| 0x6117de78, 0x6116037c (36 B each) | 6 data | the Custom Menu C pages' record of row 310 (Mode Guide), both menu trees -> row 1077 |
+| 0x6114ae30 (12 B), 0x61161234 (4 B) | 6 data | list A of 2CNL kinds 73 / 74 and the Custom Menu viewer's value-column types: the entries of row 681 -> 1077 |
+| 0x61150b74 (8) | 6 data | page C2's row record (column mode 92) -> the list in `.hmb` (as found, with 1077 at its end) |
+| 0x60adff08 (12 B) | data | the menu's condition record of row 310 -> row 1077, one condition (103) |
+| 0x60ade2e0 (4) | data | the menu condition routines' entry 103 (stock 0x60829c7d, in no row's conditions) -> the routine in `.hmb`: 1 (greyed) while setting 775, High Res Shot, is 0 |
+<!-- high_res: end -->

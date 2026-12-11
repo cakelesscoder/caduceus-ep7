@@ -704,7 +704,8 @@ def copy_synced(src, dst):
 
 
 def copy_to_card(build, card):
-    """DCOLYMP/E1429999.BIN + LOOKS.BIN always; BUNDLES.BIN, MOVIE.BIN and AP.BIN only if the card has none (they hold the user's settings)."""
+    """DCOLYMP/E1429999.BIN + LOOKS.BIN always, and HIGHRES.BIN when the build has one; BUNDLES.BIN, MOVIE.BIN and AP.BIN only if
+    the card has none (they hold the user's settings)."""
     dco = card / 'DCOLYMP'
     try:
         dco.mkdir(exist_ok=True)
@@ -734,6 +735,9 @@ def copy_to_card(build, card):
             else:
                 copy_synced(build / 'EP7MOD' / name, mod / name)
                 check.append(f'EP7MOD/{name}')
+    if (build / 'EP7MOD' / 'HIGHRES.BIN').exists():
+        copy_synced(build / 'EP7MOD' / 'HIGHRES.BIN', mod / 'HIGHRES.BIN')
+        check.append('EP7MOD/HIGHRES.BIN')
     for rel in check:
         if sha((card / rel).read_bytes()) != sha((build / rel).read_bytes()):
             raise Refuse(f'copy check failed for {card / rel}; copy it again by hand. Do not flash.')

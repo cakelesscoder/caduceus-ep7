@@ -88,6 +88,7 @@ Output (`out/`):
 out/DCOLYMP/E1429999.BIN   the patched firmware update
 out/EP7MOD/BUNDLES.BIN     your four Colour Profile slots (the camera rewrites this)
 out/EP7MOD/LOOKS.BIN       the film library
+out/EP7MOD/HIGHRES.BIN     High Res and ND merge code (releases that include High Res)
 out/restore/E1429999.BIN   stock 1.1 restore file. Keep it on your computer.
 out/SHA256SUMS             hashes of the above
 ```
@@ -107,6 +108,7 @@ properly before removing it (Windows "Eject", macOS eject button, Linux "Unmount
   DCOLYMP/E1429999.BIN     patched update (remove after flashing)
   EP7MOD/BUNDLES.BIN
   EP7MOD/LOOKS.BIN
+  EP7MOD/HIGHRES.BIN       (releases that include High Res)
 ```
 
 ## Flash
