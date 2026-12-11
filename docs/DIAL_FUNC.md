@@ -43,8 +43,8 @@ already has. The labels are stock strings: "ISO" (153) and the flash-comp icon `
 - **EC in M with a contact lens.** mdial's stub turns front-dial EC into FNo. whenever a contact lens is fitted, and the
   E-P7 has two dials, so one of shutter or aperture would have to go. Doing this would need a change to mdial's rule
   (for example a separate code for "EC even with a lens"). That is left to a later round.
-- **Manual flash power.** The E-P7 has no built-in flash (the pop-up flash in the request is an E-M10 feature). Manual
-  power for a hot-shoe flash is not a dial function in the rule table.
+- **Manual flash power.** The E-P7 has a built-in pop-up flash (an earlier version of this note wrongly said it
+  had none), but manual flash power is not a dial function in the rule table, so it can't be put on a dial the same way.
 - **ISO / flash comp on the rear dial, or WB / CWB Kelvin (fn 9 / 107)** on the dials: these are possible with the same
   mechanism but are not in this slice.
 

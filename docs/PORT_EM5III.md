@@ -155,4 +155,8 @@ look-applying code would have to be redesigned around that host rather than relo
 
 ## Status
 
-Not started. Waiting for an owner of an E-M5 III who is willing to validate changes on the camera.
+Owners are now working on it (issue #45). nsud-dev ([olympus-firmware-notes](https://github.com/nsud-dev/olympus-firmware-notes))
+runs the OM-5's Live ND merge and parts of handheld high-res on a 1.7 body, and reports that the Color/Mono Profile back end
+(settings, three slots, develop path) is present without its UI, although the `PROFILE` strings above are absent. That
+would make the profile slots a possible look host. RafaelSang has a second 1.7 body for read-only and reversible tests.
+A firmware port lives in its owner's repo; looks, share codes and the Control Panel export stay shared here.

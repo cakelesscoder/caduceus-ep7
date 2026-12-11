@@ -319,12 +319,13 @@ Grouped by how likely and how hard each item is. Feasibility notes for the video
   stock; needs a second, cropped output from the LV job (`docs/PIP_FOCUS.md`).
 - E-M10 IV port: in development, and **needs a volunteer with the camera to test it and report issues** ([issue #21](https://github.com/cakelesscoder/caduceus-ep7/issues/21)). It has no Colour/Mono profiles, so looks need a new home (`docs/PORT_EM10IV.md`).
 - E-M5 III port: ~36 % of v0.20 edits relocate by signature (recording limit and LCD tint do; SD loader and log hook do
-  not), and it has no Colour/Mono profiles. **Needs an owner of the camera to try it and test on the body**
-  (`docs/PORT_EM5III.md`, checker `tools/port_sigmatch.py`). More body assessments are welcome.
+  not). Two owners are working on it in [issue #45](https://github.com/cakelesscoder/caduceus-ep7/issues/45); the profile
+  back end may be present without its UI (`docs/PORT_EM5III.md`, checker `tools/port_sigmatch.py`). More body assessments are welcome.
 
 **Parked**
 - Finer JPEGs: measured, and the gain left is very small, not worth the file-size and buffer risk (`docs/JPEG_QUALITY.md`).
-- Live ND: the code exists only on E-M1-class bodies, not in the E-P7 or E-M5 III; it would mean new ISP code.
+- Live ND Seq L can stall at 2 frames (the v0.30 Live ND in the Multiple Exposure menu works). On the E-M5 III, nsud-dev
+  runs the OM-5's own Live ND merge ([issue #45](https://github.com/cakelesscoder/caduceus-ep7/issues/45)).
 - Panasonic/Leica aperture ring (issue #14): needs a redesign, starting with a read-only probe, and a ring lens to test with; the old patch is not safe to flash (`docs/APERTURE_RING.md`).
 - Colour looks on Monochrome slots or extra profile slots; a list-style menu instead of the wheel; 4:3 "open gate" video.
 
