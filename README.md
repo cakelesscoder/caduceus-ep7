@@ -15,6 +15,12 @@ stills, and longer video recording.
 **Latest release: [v0.36.1](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.36.1)** ·
 **[Install guide](docs/INSTALL.md)** · **[Changelog](CHANGELOG.md)** · **[Caduceus Control Panel](https://cakelesscoder.github.io/caduceus-ep7/)** (make and share looks in your browser) · The camera's Setup › Firmware screen shows the Caduceus version.
 
+> [!NOTE]
+> **Coming in v0.36.2: a big settings update.** Four stock camera settings the E-P7 never showed are now in its menus:
+> **Spot Metering at the AF target**, **EV Step and ISO Step**, the full **Peaking page** and **Lens Info Settings**
+> for manual lenses. All four were contributed by [piratenpanda](https://github.com/piratenpanda) and camera-tested on an E-P7. They're in the
+> next release; v0.36.1 doesn't have them yet. See [Features](#features).
+
 > [!WARNING]
 > **Beta, use at your own risk.** Caduceus is unofficial, experimental firmware modification.
 > Bugs will turn up, and flashing modified firmware can crash, freeze or brick your camera, corrupt photos or
@@ -42,6 +48,10 @@ halation aren't drawn.*
 
 | Feature | What you get | Status |
 |---|---|---|
+| **Spot Metering at the AF target** | Shooting Menu 1 › **Spot Metering**: Center or **AF Target**. On AF Target, Spot, Spot Highlight and Spot Shadow metering follow your AF point instead of the centre ([#77](https://github.com/cakelesscoder/caduceus-ep7/pull/77), by piratenpanda; `docs/SPOT_AF.md`). | **New in v0.36.2** (next release), camera-tested |
+| **EV Step and ISO Step** | Custom Menu D gains the stock **EV Step** (1/3, 1/2, 1 EV) and **ISO Step** (1/3, 1 EV) rows ([#78](https://github.com/cakelesscoder/caduceus-ep7/pull/78), by piratenpanda; `docs/EV_ISO_STEP.md`). | **New in v0.36.2** (next release), camera-tested |
+| **Peaking page** | Custom Menu C › Peaking Color now opens the full stock peaking page: Peaking Color, **Highlight Intensity** and **Image Brightness Adj.** ([#80](https://github.com/cakelesscoder/caduceus-ep7/pull/80), by piratenpanda; `docs/PEAKING_PAGE.md`). | **New in v0.36.2** (next release), camera-tested |
+| **Lens Info Settings** | Custom Menu A › **Lens Info Settings**: save names, focal lengths and apertures for manual lenses, written to the photo's EXIF when a lens with no contacts is fitted ([#82](https://github.com/cakelesscoder/caduceus-ep7/pull/82), by piratenpanda; answers [#50](https://github.com/cakelesscoder/caduceus-ep7/issues/50)). | **New in v0.36.2** (next release), camera-tested |
 | **Colour mix (colour matrix)** | Each look can carry a 3×3 colour matrix that the camera's own image hardware applies, in photos and live view, at no speed cost: channel cross-talk and colour separation per film stock (Kodachrome's deep reds, Portra's warm skin, CineStill's teal and orange). Greys stay neutral. On the camera: Extras › Colour & Light › **Mix** (Off, Warm film, Cool separation, Muted, Punchy, or the look's own) and **Strength** 0–100 %. In the Control Panel: a full editor with per-colour sliders. | **New in v0.34** |
 | **Base curve** | A look can pick the camera's own base tone curve: Standard, Auto (lifted shadows), Pale, Light, Pop, Flat or Log. Extras › Colour & Light › **Curve**. | **New in v0.34** |
 | **Standard 1.2 looks** | Every colour look retuned as a whole with the new colour mix and curve, against each film stock's documented character (`docs/PACKS.md`). The camera library (`LOOKS.BIN` v4) carries them; picking a look on the Film page applies its mix and curve. | **New in v0.34** |
@@ -402,6 +412,8 @@ file appears after a crash and a half-press, mention that too.
   earlier Olympus firmware research.
 - **[Gx]Ace** (Casey Cavanaugh, [gxace.com](https://gxace.com)): his videos inspired the **Atrophy** look and the
   **XPan** aspect ratio.
+- [piratenpanda](https://github.com/piratenpanda): the v0.36.2 settings update (Spot Metering at the AF target, EV/ISO Step, Peaking page, Lens Info
+  Settings), the High Res work and many atlas findings.
 - Community film recipes: GarethB (Kodachrome 25, mu-43.com), om-recipes.com contributors; see
   `docs/LIBRARY_V1.md`. Film-look references: `docs/FILM_SIMS.md` and `docs/FILM_LOOK.md`.
 

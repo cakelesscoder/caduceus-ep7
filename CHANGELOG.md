@@ -3,6 +3,17 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
+## v0.36.2 — unreleased (camera-tested, in the next release)
+
+A big settings update: four stock settings the E-P7 never listed, now in its menus. All four are by [piratenpanda](https://github.com/piratenpanda),
+camera-tested on an E-P7, and data-only or near it (no new code paths).
+
+- **Spot Metering at the AF target (#77):** Shooting Menu 1 › Spot Metering, Center or AF Target. On AF Target, Spot, Spot Highlight and Spot Shadow meter at the AF point (`patches/spot_af`).
+- **EV Step and ISO Step (#78):** Custom Menu D gains EV Step (1/3, 1/2, 1 EV) and ISO Step (1/3, 1 EV); Lowest S/S stays (`patches/ev_iso_step`).
+- **Peaking page (#80):** Custom Menu C › Peaking Color opens the stock peaking page, with Highlight Intensity and Image Brightness Adj. (`patches/peaking_page`).
+- **Lens Info Settings (#82, #50):** Custom Menu A › Lens Info Settings; the chosen manual lens's name, focal length and aperture go into the EXIF (`patches/lens_info`).
+- Firmware screen shows `Caduceus: 0.36.2`. Card files unchanged from v0.36.1.
+
 ## v0.36.1 — 2026-11-29 (beta)
 
 - **Yellow halo on plain Glow− looks:** the Halo dial gave Red only on a look whose glow is a plain Glow− (a neutral bloom): yellow was stored in the glow's own colour byte, so the dial refused it. Yellow now has its own bit in the halo setting (slot +52 bit 4), so the halo turns yellow and the glow keeps its colour (`patches/halo_amber`). Every other halo renders bit for bit as v0.36. A card saved with a yellow halo on such a look needs v0.36.1 or later to load.
