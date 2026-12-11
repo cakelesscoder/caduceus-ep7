@@ -1,0 +1,19 @@
+# New atlas entries from the layer lens_info (patches/lens_info). E-P7 1.1. Stock code and data only.
+# Same structure as atlas_data.py: E(addr, name, kind, subsystem, conf, sig, notes, source). Merged by gen.py.
+# Not repeated: custom_menu_row_lists 0x61150bb4, menu_value_column 0x60e8af1c, gui_db_get 0x60cfec91, prop_get
+# 0x6005e971, prop_handle 0x6005e947.
+ui, je = 'ui', 'jpeg_exif'
+SRC = 'patches/lens_info/build.py'
+
+# ---- picture data: the registered lens ----
+E(0x602a99be, 'exif_lens_info', 'site', je, 'C', '`mov 0xf951,d0; call prop_get; .. cmp 255,d2; beq ..; asl 5,d2; mov 0xf9b1,d0; call prop_handle`', 'The picture data\'s lens fields from Lens Info Settings: key 0xf951 is the selected lens (255 none). Unless bit 0x1000 of the word at +23996 of the data is set (returns before), the lens\'s 32-B name of key 0xf9b1 goes to +1972 (EXIF LensModel), key 0x9132 x 10 / 100 to +1880 (focal length) and key 0xf9d2 (d1 = the lens) / 100 to +1888 (aperture). Camera: a file taken with a stock and with an added lens selected carries its name, focal length and aperture; with a lens with contacts mounted the file carries that lens\'s own', SRC)
+E(0x604db0b4, 'exif_tag_lens_model', 'data', je, 'V', '12 B {u16 tag 0xa434, u16 type 2, u32 count 32, u32 offset 0x7b4}', 'The EXIF tag table\'s LensModel entry: 32 characters at +0x7b4 (1972) of the picture data; LensSpecification (0xa432, 4 rationals at +0x794) is the entry before', SRC)
+
+# ---- UI: Lens Info Settings ----
+E(0x6114c504, 'lens_info_list_2cnl', 'data', ui, 'C', '2CNL record, kind 135, column mode 145', 'Lens Info Settings, screen (14, 92): the list of 10 lenses (row 5053 opens it). Nothing on the stock E-P7 lists the row; with it on a page the list shows two stock lenses (9 mm and 15 mm F8.0) and takes new ones (camera)', SRC)
+E(0x6114c4e0, 'lens_info_edit_2cnl', 'data', ui, 'C', '2CNL record, kind 134, column mode 147; rows 0x611502de', 'A lens of the list: rows Lens Name (5054), Focal Length (5055), Aperture Value (5056), Set (5057). Works on the E-P7 (camera)', SRC)
+E(0x60e8b064, 'menu_value_column_lens_info', 'site', ui, 'V', '`cmp 5054,d3 .. cmp 5057,d3`', 'menu_value_column\'s cases of rows 5054..5057: the lens\'s values from the GUI data block 172 (1556 B, gui_db_get), 84 B a lens: the name (u16 characters) at +716, the focal length at +784, the aperture at +788; a name over 8 characters is cut to 8 and `...`', SRC)
+E(0x6117e3d0, 'lens_info_row_record', 'data', ui, 'C', '36 B row record {5053, 11, 11, 0, label 2793, help 2794, lists}', 'Row 5053 (Lens Info Settings) in the first menu tree, on the page of id 0x13d4 (and at 0x6117e634 + 11 x 36 on page 0xd05); the second tree\'s is at 0x611608d4. The record works on another Custom Menu page (camera)', SRC)
+E(0x61161148, 'custom_menu_value_column_fns', 'table', ui, 'V', '9 x {u32 row id, u32 fn}', 'Rows whose value column the Custom Menu viewer draws with a function: 65, 167, 179, 263, 433, 657, 652, 5053 (0x60df6a86), 290; the table of value-column types (0x61161198) follows', SRC)
+E(0x61148094, 'custom_menu_a_transitions', 'table', ui, 'C', '14 x 24 B {u32 type, u32 row (| value << 16), u32, u32 group, u32 key, u32}; second table 0x611481e4, 11 entries', 'What OK does on a row of Custom Menu A (2CNL kind 69, 0x6114c1ec): a picker (group 8) or a screen (group 14). Both tables hold entries of rows the E-P7 does not list (570, 1303, 5083, 1101, 1413, 5082); row 5053\'s stock entry elsewhere is {1, 5053, 0, 14, 92, 0}', SRC)
+E(0x61fc1dcc, 'custom_menu_a_rows', 'data', ui, 'C', '16 x u16 (RAM .data; init image 0x6025a08c)', 'Page A\'s row list (65, 241, 5009, 81; record 0x61150b5c {u16 0, u16 count, u32 list}), then two lists of other bodies (4 and 8 ids) that no word of the image names. A longer list of page A fits in place (camera)', SRC)
