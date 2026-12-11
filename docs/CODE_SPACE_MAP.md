@@ -381,6 +381,13 @@ Data only: no code space, no hook. Build: the v0.33b chain command with `--extra
 <!-- looks_v4: end -->
 
 <!-- shortcut_cycle_v2: begin -->
+## focus_ring (patches/focus_ring, docs/FOCUS_RING.md; dev layer on v0.36.1; static checks, row seen on camera)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e4240–0x607e4280 (64 B claim)** | 5 | **focus_ring** `.fra`: Custom Menu A's row list, 10 B at 0x607e4250. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut). Inside the run 0x607e41ee–0x607e42d2, into which nothing outside the dead handlers and their table refers (build.py scans the claim). 16 B stock guards at both ends |
+| 0x61150b5c (8 B) | 6 data | Custom Menu A's row record -> the list in `.fra` (as found, with row 38) |
+
 ## shortcut_cycle_v2 (patches/shortcut_cycle_v2, docs/SHORTCUT_CYCLE.md; development layer after v033b; emulator-verified, not camera-tested)
 
 Build: the v0.33b chain command with `--extra shortcut_cycle=patches/shortcut_cycle_v2/build.py` last. Independent of look_hw and
