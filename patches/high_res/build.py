@@ -63,10 +63,21 @@ P_USED = (896, 960)                                # heap P: the layer's range
 PQ = 944                                           # heap P: the quality kept while the drive is High Res (+ 1; 0 none)
 PLG = 940                                          # heap P: the block's pointer
 BSIZE = 16384                                      # the block (class-2 malloc): HIGHRES.BIN at +FOFS
-FOFS = 1020                                        # file byte 0 (the mode) at +1020, a blob from file byte 4 at +1024
+HDR = 16                                           # file header: '{HMAGIC}', build ID, size, CRC-32 of bytes 16..size-1
+HMAGIC = b'EP7H'
+FOFS = 1004                                        # the header at +1004, file byte 16 (the mode) at +1020, the blob at +1024
 HK = BSIZE - 4                                     # the record hook word (cached code address), last word of the block
-FMAX = HK - FOFS
-BOFS = FOFS + 4
+FMAX = HK - FOFS                                   # a read that fills this is refused (the file is larger than the room)
+BOFS = FOFS + HDR + 4                              # 1024, as before the header
+MINSZ = HDR + 4 + 8                                # header, mode word, the blob's magic and at least one init word
+
+
+def build_id():
+    """The build ID in the header and in hr_chk: stock main's ID (as plugin_loader's FW_ID) and this layer's and the
+    blob's sources, so a HIGHRES.BIN is taken only by the firmware layer it was built with."""
+    import hashlib
+    h = hashlib.sha256(b'EP7 high_res\0' + PL.FW_ID + (HERE / 'hr.s.in').read_bytes() + (HERE / 'blob.s').read_bytes())
+    return struct.unpack('<I', h.digest()[:4])[0]
 BMAGIC = b'PSX1'                                   # a blob starts with this; its init follows (cached alias)
 MALLOC = 0x60022782                                # malloc: d0 size -> a0 (class 1 for 129..2048 B); [],4
 MALLOC_PIN = 'fac88000c505'                        # cmp 128,d0 (class 0 bound), as crash_log pins it
@@ -87,6 +98,9 @@ UISET = 0x60827440                                 # the setter the model's +0 c
 UISET_HEAD = bytes.fromhex('879282faca9c11c9')     # d1 the value; [d2,d3,a2],16
 UIBUSY = 0x60769db9                                # that function's flag (0x61fa71e8) := d0; [],0
 UIBUSY_HEAD = bytes.fromhex('fc81e871fa61de00')
+HPSITE, HPOLD = 0x601df735, bytes.fromhex('f8fe04cef0')   # ap_post's tail: add 4,sp; movm (sp),[d2,d3,a2,a3] (every half-press)
+HPBACK = HPSITE + 5
+FGET = 0x607f9062                                  # the settings facade's singleton getter: call ..,[],4 -> a0
 UISV = 0x607fa129                                  # the model's +0, the value write: movm [d2,d3,a2,a3],(sp); add -44,sp
 UISV_HEAD = bytes.fromhex('cff0f8fed4')
 UICNTW = UIVT + 24                                 # (a0 the model, d0 the setting, a1 the result), +24 the count of a setting's
@@ -167,7 +181,7 @@ PLD_FP = (0x601e3b54, 0x601e3b58, 0x6005d0c1, 0x603db3cf, 0x608ebdcf)   # dead E
 PLE_FP_PIN = (0x608ebdce, 'fab4081ea0')            # `mov (7688,sp),d0`: its d16 and the next byte read as 0xa01e08b4
 REGIONS_ALL = dict(REGIONS, **{'.plc': PLC, '.pld': PLD, '.ple': PLE, '.plh': PLH})
 HL_REGIONS = ('.pld', '.ple')               # inside halation's edits, h2 code no longer run
-STORES = ['mov a0,(8,sp)', 'mov a0,(12,sp)', 'mov a1,(16,sp)', 'mov a0,(940,a2)', 'mov d0,(944,a0)', 'mov d0,(944,a2)', 'mov d0,(136,a2)', 'mov d0,(16380,a0)', 'mov d0,(4,a0)', 'mov d0,(4,sp)', 'mov d0,(8,sp)',
+STORES = ['mov a0,(8,sp)', 'mov a0,(12,sp)', 'mov a1,(16,sp)', 'mov a0,(940,a2)', 'mov d0,(944,a0)', 'mov d0,(944,a2)', 'mov d0,(136,a2)', 'mov d0,(16380,a0)', 'mov d0,(940,a2)', 'mov d0,(4,sp)', 'mov d0,(8,sp)',
           'mov d0,(896,a2)', 'mov d1,(8,sp)', 'movbu d0,(5535,a0)', 'movhu d0,(18,a0)', 'movm [d2,d3,a2,a3],(sp)']
 
 
@@ -176,7 +190,8 @@ def u32(b, a):
 
 
 def sub_table():
-    return dict(pf=PF, sid=SID, plg=PLG, bsize=BSIZE, hk=HK, fofs=FOFS, fmax=FMAX, bofs=BOFS, bmagic=hex(struct.unpack('<I',
+    return dict(hpsite=hex(HPSITE), hpback=hex(HPBACK), hmagic=hex(struct.unpack('<I', HMAGIC)[0]), hmagic_s=HMAGIC.decode(), buildid=hex(build_id()), minsz=MINSZ,
+                pf=PF, sid=SID, plg=PLG, bsize=BSIZE, hk=HK, fofs=FOFS, fmax=FMAX, bofs=BOFS, bmagic=hex(struct.unpack('<I',
                 BMAGIC)[0]), bmagic_s=BMAGIC.decode(), binit=hex(BOFS + 4), hsite=hex(HSITE), hback=hex(HSITE + 7),
                 jsite=hex(JSITE), jback=hex(JSITE + 5), ksite=hex(KSITE), kback=hex(KSITE + 6), csite=hex(CSITE),
                 cmode=hex(CMODE), preq=hex(PREQ), heldq=hex(HELDQ), cback=hex(CSITE + 9), gasite=hex(GASITE), uicntw=hex(UICNTW), uiset=hex(UISET), uibusy=hex(UIBUSY), uisvw=hex(UIVT), uisv=hex(UISV), pq=PQ,
@@ -363,7 +378,7 @@ def check_pld(spec, stock, im):
 
 
 def build_code(apl, cnt):
-    syms = dict(PL.SYMS, ep7_ap_load=apl, ep7_sid_get=SID_GET, ep7_uiset=UISET, ep7_uibusy=UIBUSY, ep7_uisv=UISV, ep7_malloc=MALLOC, ep7_getter=GETTER, ep7_dly=DLY,
+    syms = dict(PL.SYMS, ep7_ap_load=apl, ep7_sid_get=SID_GET, ep7_fget=FGET, ep7_hpback=HPBACK, ep7_uiset=UISET, ep7_uibusy=UIBUSY, ep7_uisv=UISV, ep7_malloc=MALLOC, ep7_getter=GETTER, ep7_dly=DLY,
                 ep7_isrs=ISRS, ep7_tkback=TKSITE + 6, ep7_cmbrel=CMBREL, ep7_clskip=CLSKIP, ep7_clback=CLSITE + 11, ep7_hct=HCT, ep7_dlback=DLSITE + 7,
                 ep7_hback=HSITE + 7, ep7_jback=JSITE + 5, ep7_kback=KSITE + 6, ep7_cmode=CMODE, ep7_preq=PREQ,
                 ep7_cback=CSITE + 6, ep7_heldq=HELDQ, ep7_gaback=GASITE + 6, ep7_uicnt=cnt, ep7_gacall=GACALL, ep7_gbelse=GBELSE,
@@ -422,7 +437,7 @@ def build_code(apl, cnt):
     tails = [(a, args) for a, op, args in ins if op == 'jmp' and not inside(int(args, 16))]
     if sorted(int(t, 16) for _, t in tails) != sorted([SID_GET, DLSITE + 7, DLSITE + 7, TKSITE + 6, HSITE + 7, JSITE + 5, KSITE + 6, CSITE + 6, GASITE + 6, cnt, cnt, UISV, GACALL, GBELSE, GBSITE + 10,
                                                        LKSITE + 6, LKREG, LKREG, LKREG,
-                                                       E17SKIP, E17SITE + 10, E7, E7KEEP, FOSITE + 8, CLSKIP, CLSITE + 11, HCT, SRSITE + 6, FCSITE + 8, FCSITE + 8, FCSITE + 8, ISSITE + 6, ISNOW]):
+                                                       E17SKIP, E17SITE + 10, E7, E7KEEP, FOSITE + 8, CLSKIP, CLSITE + 11, HCT, SRSITE + 6, FCSITE + 8, FCSITE + 8, FCSITE + 8, ISSITE + 6, ISNOW, HPBACK]):
         raise SystemExit(f'tail jumps {tails}')
     far = sorted(int(args.split(',')[0], 16) for _, op, args in ins if op == 'call' and not inside(int(args.split(',')[0], 16))
                  and int(args.split(',')[0], 16) not in (apl, ST.AP_P))
@@ -660,6 +675,14 @@ def apply(spec, version='0.36.1-hr'):
         spec['edits'].append(dict(kind='0x100', addr=hex(lo), expect=stock[lo - BASE:lo - BASE + len(out[k])].hex(),
                                   new=out[k].hex(), source=SRC,
                                   why=f'high_res {version} {k} ({len(out[k])} B, section 1 dead EVF gamma table)'))
+    if apsite + 5 != HPSITE:
+        raise SystemExit(f'ap_post: the tail {HPSITE:#x} is not right after the ap_load call {apsite:#x}')
+    for a, op, args in SB3.disasm(im[0x601df03c - BASE:0x601dfc2c - BASE], 0x601df03c, 0x601dfc2c):
+        t = args.split(',')[0] if args else ''
+        if t.startswith('0x') and HPSITE < int(t, 16) < HPBACK:
+            raise SystemExit(f'{a:#x} branches into the half-press site ({op} {args})')
+    put(spec, stock, HPSITE, HPOLD, b'\xdc' + struct.pack('<i', sy['hr_hp'] - HPSITE),
+        f'ap_post tail {HPSITE:#x} (every half-press) -> jmp hr_hp (hr_sync: RAW alone in the armed High Res drive, the kept quality back outside it)')
     put(spec, stock, apsite, PL.call16_bytes(apsite, apl, PL.AP_FRAME), PL.call16_bytes(apsite, sy['hr_ap'], PL.AP_FRAME),
         f'ap_post call ap_load {apsite:#x} -> hr_ap (ap_load, then the HIGHRES.BIN check; once per power-on)')
     put(spec, stock, SID_SITE, PL.call_bytes(SID_SITE, SID_GET, 4)[:5] + b'\x00\x04',
@@ -729,7 +752,7 @@ def apply(spec, version='0.36.1-hr'):
     spec['edits'] += drive_icon_edits(spec, stock)
     spec['edits'] += charge_symbol_edits()
     spec['high_res'] = dict(
-        built_by=SRC, version=version, card='EP7MOD/HIGHRES.BIN (presence arms; the blob from file byte 4)', sid=SID,
+        built_by=SRC, version=version, card='EP7MOD/HIGHRES.BIN (hr_chk: magic, build ID, size, CRC-32; the blob from file byte 20)', build_id=hex(build_id()), sid=SID,
         regions={k: [hex(lo), hex(hi), len(out[k])] for k, (lo, hi) in REGIONS_ALL.items()},
         heap=dict(armed=PF, block=PLG, quality=PQ),
         sites=dict(ap=hex(apsite), sid=hex(SID_SITE), hctw=hex(HCTW),

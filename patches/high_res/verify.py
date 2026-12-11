@@ -64,6 +64,7 @@ def main():
     allowed += [(x, x + len(n)) for x, _, n, _ in HR.drive_edits(stock)]
     allowed += [(HR.DLSITE, HR.DLSITE + 7), (HR.TKSITE, HR.TKSITE + 6), (HR.CLSITE, HR.CLSITE + 11), (HR.HCTW, HR.HCTW + 4)]
     allowed += [(a, a + 3) for a, _, _ in HR.QUAL_SITES] + [(HR.UICNTW, HR.UICNTW + 4), (HR.UIVT, HR.UIVT + 4)]
+    allowed += [(HR.HPSITE, HR.HPBACK)]                    # the half-press hook (jmp hr_hp)
     diff = [i + BASE for i in range(len(im)) if im[i] != ib[i]] if len(im) == len(ib) else fail('D: image sizes differ')
     out = [a for a in diff if not any(lo <= a < hi for lo, hi in allowed)]
     if out:

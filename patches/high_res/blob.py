@@ -4,8 +4,9 @@
   python3 -I patches/high_res/blob.py OUT.BIN MODE [SOURCE.s]      (no SOURCE: the loader test blob)
   python3 -I patches/high_res/blob.py --plain OUT.BIN MODE          (init writes two markers and returns)
 
-File: byte 0 the card mode (e.g. '0'), bytes 1..3 zero, then the blob. The loader reads the file into its 16 KB block at
-+1020, so the blob sits at +1024 (uncached B + 1024; it runs from the cached alias B + 1024 - 0x40000000).
+File: a 16-B header (+0 'EP7H', +4 the build ID of build.py's build_id(), +8 the file's size, +12 the CRC-32 of bytes
+16..size-1; the loader's hr_chk refuses the file unless all match), byte 16 the card mode (e.g. '0'), bytes 17..19 zero,
+then the blob. The loader reads the file into its 16 KB block at +1004, so the blob sits at +1024 (uncached B + 1024; it runs from the cached alias B + 1024 - 0x40000000).
 
 Blob: +0 magic 'PSX1', +4 init. The loader enters init with `calls` through the block's uncached alias (d0 = B
 uncached). init applies the relocation table `rtab` (pairs of u32: offset in the blob, absolute target; ended by a zero
@@ -157,7 +158,7 @@ def build(body_src, syms):
     tab = b''.join(struct.pack('<II', o, t) for o, t in rel) + struct.pack('<II', 0, 0)
     tab += b''.join(struct.pack('<II', o, v) for o, v in absr) + struct.pack('<II', 0, 0)
     blob = code + tab
-    if 4 + len(blob) > HR.FMAX:
+    if HR.HDR + 4 + len(blob) >= HR.FMAX:
         raise SystemExit(f'blob {len(blob)} B too large')
     m = re.search(r'/\* blob end B\+(\d+) \*/', body_src)
     if m and HR.BOFS + len(blob) > int(m.group(1)):
@@ -181,12 +182,21 @@ init:                                 /* calls; d0 = B (uncached). No relocation
 """
 
 
+def card_file(mode, blob):
+    """HIGHRES.BIN: the 16-B header hr_chk checks ('EP7H', build ID, size, CRC-32 of bytes 16..size-1), the mode byte and
+    three zero bytes, the blob."""
+    import zlib
+    body = mode + b'\0\0\0' + blob
+    size = HR.HDR + len(body)
+    return HR.HMAGIC + struct.pack('<III', HR.build_id(), size, zlib.crc32(body) & 0xffffffff) + body
+
+
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == '--plain':
         out, mode = Path(sys.argv[2]), sys.argv[3].encode()
         o, sy, _ = ST.assemble(PLAIN, {}, {'.blob': (PH, PH + 0x100)})
-        out.write_bytes(mode + b'\0\0\0' + o['.blob'])
-        print(f'wrote {out}: {4 + len(o[".blob"])} B (plain test blob)')
+        out.write_bytes(card_file(mode, o['.blob']))
+        print(f'wrote {out}: {out.stat().st_size} B (plain test blob)')
         return
     if len(sys.argv) not in (3, 4) or len(sys.argv[2]) != 1:
         raise SystemExit(__doc__)
@@ -194,8 +204,8 @@ def main():
     body = Path(sys.argv[3]).read_text() if len(sys.argv) == 4 else TEST
     syms = dict(HR.PL.SYMS, **{k: int(v, 16) for k, v in re.findall(r'/\*\s*fw\s+(\w+)\s*=\s*(0x[0-9a-fA-F]+)\s*\*/', body)})
     blob, rel = build(body, syms)
-    out.write_bytes(mode + b'\0\0\0' + blob)
-    print(f'wrote {out}: {4 + len(blob)} B, {len(rel)} relocations: ' + ', '.join(f'+{o:#x}->{t:#x}' for o, t in rel))
+    out.write_bytes(card_file(mode, blob))
+    print(f'wrote {out}: {out.stat().st_size} B, {len(rel)} relocations: ' + ', '.join(f'+{o:#x}->{t:#x}' for o, t in rel))
 
 
 if __name__ == '__main__':

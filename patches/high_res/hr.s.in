@@ -1,13 +1,17 @@
 /* E-P7 1.1 High Res Shot, firmware layer (ep7-firmware, our own code). docs/HIGH_RES.md.
  *
- * Gate: EP7MOD/HIGHRES.BIN on the card (any content). Checked once per power-on in ap_post, on the first half-press;
+ * Gate: EP7MOD/HIGHRES.BIN on the card, with a header that passes hr_chk (magic, build ID, size, CRC-32). Checked once
+ * per power-on in ap_post, on the first half-press;
  * P+{pf} = '{mname}' marks the layer as armed. Without the file, or before the first half-press (no card table P), every
  * hook below runs stock code.
  *
  *   hr_ap   <- ap_post's `call ap_load,[d2,d3,a2,a3],24` (same frame; a2 = the real P). Runs ap_load first, as
  *              ap_post does, then fopen C:\EP7MOD\HIGHRES.BIN "r": a handle -> hr_apx mallocs the {bsize}-B block
- *              (pointer at P+{plg}), reads the file into it at +{fofs} (up to {fmax} B), and when the word at
- *              +{bofs} (file byte 4) is {bmagic_s} calls the blob's init at +{bofs} + 4 through the uncached alias (it
+ *              (pointer at P+{plg}), reads the file into it at +{fofs} (up to {fmax} B), fcloses it, and hr_chk
+ *              (as plugin_loader's pl_chk) checks the 16-B header: magic '{hmagic_s}', the build ID {buildid}, the size
+ *              read, the CRC-32 of bytes 16..size-1, then the word at +{bofs} (file byte 20) is {bmagic_s}. Any
+ *              check failing frees the block (P+{plg} = 0) and the layer is not armed: every hook runs stock code.
+ *              Passed: the blob's init at +{bofs} + 4 through the uncached alias (it
  *              relocates itself, then enters its body through the cached alias; `calls`, d0 = the block; init
  *              keeps d2, d3, a2, a3 and returns with `rets`); then fclose. P+{pf} = '{mname}' last. ap_post does
  *              not use ap_load's d0 (it restores d0..a1 from its stack and tail-jumps).
@@ -18,6 +22,19 @@
  *   hr_h    <- `jmp; nop; nop` over `mov d3,a0; clr d0; movbu d0,(5535,a0)` at {hsite} in the record layer (d3 = the
  *              IMGPRO parameters; where the E-M5 III sets ucPixShiftSR, +5533). hr_blob with d1 = the IMGPRO
  *              parameters, then the three instructions and jmp {hback}.
+ *   hr_hp   <- ap_post's tail (every half-press; after hr_ap): hr_sync, so in the armed High Res drive (High Res
+ *              Shot On, Bracketing Off) the quality is RAW alone before the shot whatever route set it, and the
+ *              kept quality comes back once that state is left (v0.36.2 test8). hr_sync's drive test counts the
+ *              High Res drive only in that state.
+ *   hr_raw     RAW alone (quality = its first value, through the settings facade). hr_sid sets ATT_PIXSHIFT, hr_lk2
+ *              gives the High Res override and hr_hd lets the blob see a save job only with Bracketing Off (and, for
+ *              hr_sid / hr_hd, RAW alone): in the High Res drive with RAW+JPEG or a bracket the burst is no High Res
+ *              sequence, so frame 0 takes the stock save path (v0.36.2 test7; test3-test6 broke frame 0's ORF).
+ *   hr_hd      the gate of hr_j and hr_r: High Res Shot On, the High Res drive row and Bracketing (605) not On.
+ *              Outside it the blob is not called at a job or record set-up and every save job is stock. With
+ *              Bracketing On the High Res drive takes the bracket's frames as plain shots (no merge, no H / N
+ *              file): before this gate the blob's grouping took a bracket burst's first save job for the merge's
+ *              and that ORF's header came out corrupt (v0.36.2 test3 / test4, PC113919, PC113970).
  *   hr_j    <- `jmp` over `clr d0; mov d0,(136,a2)` at {jsite} in the record layer's job set-up (a2 = ctx, a3 = cap,
  *              before the job's fields are derived). hr_blob with d1 = 0, then the two instructions and jmp {jback}.
  *   hr_r    <- `jmp; nop` over `mov (8,sp),a3; add 24053,a3` at {ksite} in the record set-up 0x603ebd24, after the
@@ -123,7 +140,9 @@ hr_ap:                            /* frame of `call ap_load,[d2,d3,a2,a3],24`: (
  call ep7_fopen,[],4
  cmp 0,a0
  beq a_out                        /* no HIGHRES.BIN: the layer stays off */
- call hr_apx,[d2,d3,a2,a3],20     /* the block, the file into it, the blob's init, fclose */
+ call hr_apx,[d2,d3,a2,a3],20     /* the block, the file into it, fclose, hr_chk: the checks and the blob's init */
+ cmp 0,d0
+ beq a_out                        /* checks failed: block freed, the layer stays off (stock) */
  clr d0
  mov d0,({pq},a2)                 /* no kept quality */
  mov {magic},d0
@@ -146,6 +165,13 @@ hr_sid:                           /* frame of `call sid_get,[],4`; d0 = {sid} */
  call ep7_sid_get,[],4
  cmp 12,d0
  bne s_miss
+ mov 605,d0                       /* Bracketing On: no High Res sequence */
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ beq s_miss
+ call hr_raw,[d2,d3,a2,a3],28     /* a quality other than RAW alone (RAW+JPEG): no High Res sequence */
+ cmp 0,d0
+ beq s_miss
  mov 1,d0                         /* JudgeSeqAtt sets ATT_PIXSHIFT */
  ret [],4
 s_miss:
@@ -162,11 +188,59 @@ pla_end:
 
  .section .plb,"ax"
 hr_r:                              /* `jmp; nop` over `mov (8,sp),a3; add 24053,a3` at {ksite} (record set-up: (8,sp) cap, (16,sp) ctx) */
+ call hr_hd,[],4                  /* only in the High Res drive: elsewhere the record set-up is stock */
+ cmp 0,d0
+ beq 1f
  mov 1,d1                         /* d1 = 1: the record set-up call */
  call hr_blob,[],4
+1:
  mov (8,sp),a3
  add 24053,a3
  jmp ep7_kback
+
+hr_chk:                           /* jmp from hr_apx, its frame [d2,d3,a2,a3],20; d2 = bytes read, a2 = P. The file header
+                                     (16 B at B+{fofs}): +0 '{hmagic_s}', +4 build ID, +8 the file's size, +12 CRC-32 of the
+                                     bytes 16..size-1. Any check failing: free the block, P+{plg} = 0, d0 = 0 (not armed) */
+ mov ({plg},a2),a3
+ add {fofs},a3                    /* a3 = the file in the block */
+ cmp {minsz},d2
+ bcs c_bad
+ cmp {fmax},d2
+ bcc c_bad                        /* filled the read: larger than the room, not read whole */
+ mov (a3),d0
+ cmp {hmagic},d0
+ bne c_bad
+ mov (4,a3),d0
+ cmp {buildid},d0
+ bne c_bad
+ mov (8,a3),d0
+ cmp d2,d0
+ bne c_bad
+ mov -1,d0                        /* CRC-32 of bytes 16..size-1 (fm_core's routine, as plugin_loader) */
+ mov a3,a0
+ add 16,a0
+ mov d2,d1
+ add -16,d1
+ call ep7_fm_crc,[d2,d3],8
+ not d0
+ mov (12,a3),d1
+ cmp d1,d0
+ bne c_bad
+ mov (20,a3),d0                   /* the blob at file byte 20 (B+{bofs}) starts {bmagic_s} */
+ cmp {bmagic},d0
+ bne c_bad
+ mov ({plg},a2),a0
+ mov a0,d0
+ add {binit},a0
+ calls (a0)                       /* the blob's init, uncached alias, d0 = block */
+ mov 1,d0
+ ret [d2,d3,a2,a3],20
+c_bad:
+ mov ({plg},a2),a0
+ call ep7_free,[],4
+ clr d0
+ mov d0,({plg},a2)
+ ret [d2,d3,a2,a3],20
 
 hr_end:
 
@@ -181,8 +255,12 @@ hr_h:                             /* `jmp` over `mov d3,a0; clr d0; movbu d0,(55
  jmp ep7_hback
 
 hr_j:                             /* `jmp` over `clr d0; mov d0,(136,a2)` at {jsite} (job set-up; a2 = ctx, a3 = cap) */
+ call hr_hd,[],4                  /* only in the High Res drive: elsewhere the job set-up is stock (the blob's */
+ cmp 0,d0                         /* grouping test must not see a later burst: its frame-table and state words */
+ beq 1f                           /* outlive a High Res / ND burst) */
  clr d1                           /* d1 = 0: the job set-up call */
  call hr_blob,[],4
+1:
  clr d0
  mov d0,(136,a2)
  jmp ep7_jback
@@ -202,6 +280,26 @@ hr_blob:                          /* call hr_blob,[],4; d1 as given. Calls the b
  inc4 a0                          /* a0 = the calling function's sp */
  calls (a1)
 1:
+ ret [],4
+hr_hd:                            /* call hr_hd,[],4: d0 = 1 while High Res Shot (775) is On, the drive is the High
+                                     Res row (sub-setting 87 = 12), Bracketing (605) is not On and the quality is RAW
+                                     alone (hr_raw), as hr_sid tests; else 0. Uses d0, d1, a0, a1 */
+ mov 775,d0
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ bne 1f
+ mov 87,d0
+ call ep7_sid_get,[],4
+ cmp 12,d0
+ bne 1f
+ mov 605,d0                       /* Bracketing (605) On: a bracket burst, not this layer's 8-frame sequence */
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ beq 1f
+ call hr_raw,[d2,d3,a2,a3],28     /* RAW alone: the only quality the blob merges */
+ ret [],4
+1:
+ clr d0
  ret [],4
 pc_end:
 
@@ -290,6 +388,19 @@ hr_sr:                            /* in the frame of the stabiliser's position g
  mov (12,sp),a0
  jmp ep7_srback
 
+hr_hp:                            /* jmp from ap_post's tail {hpsite} (over `add 4,sp; movm (sp),[d2,d3,a2,a3]`), every
+                                     half-press, after hr_ap on the first: hr_sync with the facade (forces RAW in
+                                     the armed High Res drive, restores the kept quality outside it), then the two
+                                     instructions and jmp {hpback}. Registers are free here (restored after) */
+ btst 2,(ep7_sect)                /* section 2 loaded (hr_sync, hr_raw's facade) */
+ beq 1f
+ call ep7_fget,[],4
+ call hr_sync,[d2,d3,a2,a3],28
+1:
+ add 4,sp
+ movm (sp),[d2,d3,a2,a3]
+ jmp ep7_hpback
+
 pd_end:
  .balign 2
 pd_rows:                          /* Shooting Menu 1's rows: the stock five and 775 (High Res Shot) */
@@ -299,31 +410,31 @@ pd_zero:                          /* a sensor position of the burst: X1, X2, Y *
  .short 0, 0, 0
 
  .section .ple,"ax"
-hr_apx:                           /* call hr_apx,[d2,d3,a2,a3],20; a0 handle, a2 = P */
+hr_apx:                           /* call hr_apx,[d2,d3,a2,a3],20; a0 handle, a2 = P. d0 = 1: checked, blob init run */
  mov a0,a3
  mov {bsize},d0                   /* the block: HIGHRES.BIN read in at +{fofs} */
  call ep7_malloc,[],4
  mov a0,({plg},a2)
+ clr d2                           /* no block: 0 bytes, hr_chk fails */
  cmp 0,a0
  beq 1f
  clr d0
  mov d0,({hk},a0)                 /* no hook until a blob sets one */
  add {fofs},a0
- mov d0,(4,a0)                    /* no blob unless the file has one */
  mov 1,d0
  mov {fmax},d1
  mov a3,a1
  call ep7_fread,[d2,d3,a2,a3],24
- mov ({plg},a2),a0
- mov ({bofs},a0),d0               /* a blob from file byte 4 on, starting {bmagic_s}: its init, uncached alias, d0 = block */
- cmp {bmagic},d0
- bne 1f
- mov a0,d0
- add {binit},a0
- calls (a0)
+ mov d0,d2                        /* bytes read */
 1:
  mov a3,a0
- call ep7_fclose,[d2,a2,a3],16
+ call ep7_fclose,[d2,a2,a3],16    /* keeps d2 */
+ mov ({plg},a2),d0
+ cmp 0,d0
+ beq 2f                           /* no block */
+ jmp hr_chk                       /* any byte count: hr_chk frees the block when it fails */
+2:
+ clr d0
  ret [d2,d3,a2,a3],20
 
 hr_ga:                            /* d0 = property 0xF0C1, d2 = the frame ID */
@@ -351,6 +462,10 @@ hr_lk2:                           /* from hr_lk, key 0xF0C1: the override only f
  call ep7_sid_get,[],4
  cmp 12,d0
  bne 1f
+ mov 605,d0                       /* Bracketing On: the registry's value (no High Res frames) */
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ beq 1f
  mov 61633,d0
  jmp hr_lko
 1:
@@ -541,7 +656,8 @@ hr_sv:                            /* the UI settings model's value write (vtable
  rets
 
 hr_sync:                          /* call hr_sync,[d2,d3,a2,a3],28; a0 = the model. Armed: in the High Res drive
-                                     (UI setting 3281 = 36) a quality (10) other than its first value (RAW) is
+                                     (UI setting 3281 = 36, with High Res Shot On and Bracketing Off; otherwise
+                                     taken as another drive) a quality (10) other than its first value (RAW) is
                                      kept at P+{pq} (+ 1) and the quality set to RAW; in another drive a kept
                                      quality is set again and P+{pq} cleared. d0 = the drive's value.
                                      (4,sp) a value read, (8,sp) P */
@@ -555,6 +671,19 @@ hr_sync:                          /* call hr_sync,[d2,d3,a2,a3],28; a0 = the mod
  mov (8,a3),a3                    /* the model's value read */
  calls (a3)
  mov (4,sp),d3                    /* d3 = the drive */
+ cmp 36,d3
+ bne 2f
+ mov 775,d0                       /* the High Res drive counts only with High Res Shot On and Bracketing Off: */
+ call ep7_sid_get,[],4            /* else its quality is the user's (restored, the list not restricted) */
+ cmp 1,d0
+ bne 1f
+ mov 605,d0
+ call ep7_sid_get,[],4
+ cmp 1,d0
+ bne 2f
+1:
+ clr d3
+2:
  call hr_p,[],4
  cmp 1,d0
  bne y_out
@@ -614,4 +743,32 @@ y_get:                            /* call y_get,[],4 from hr_sync (its frame 4 B
  calls (a3)
  mov (8,sp),d0
  ret [],4
+hr_raw:                           /* call hr_raw,[d2,d3,a2,a3],28: d0 = 1 when the quality (UI setting 10, through the
+                                     settings facade: its +8 value, its +28 value by index) is its first value, RAW
+                                     alone; else 0 (RAW+JPEG, JPEG). (4,sp) the value read */
+ call ep7_fget,[],4               /* a0 = the facade (singleton) */
+ mov a0,a2
+ clr d0
+ mov d0,(4,sp)
+ mov sp,a1
+ add 4,a1
+ mov 10,d0
+ mov (a2),a3
+ mov (8,a3),a3
+ calls (a3)
+ mov (4,sp),d2
+ mov 10,d0
+ clr d1
+ mov a2,a0
+ mov 0,a1
+ mov (a2),a3
+ mov (28,a3),a3
+ calls (a3)
+ cmp d2,d0
+ bne 1f
+ mov 1,d0
+ ret [d2,d3,a2,a3],28
+1:
+ clr d0
+ ret [d2,d3,a2,a3],28
 pg_end:

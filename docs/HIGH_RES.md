@@ -98,12 +98,41 @@ replaced stock instructions and nothing else: the menu item and drive row exist 
 The layer is gated twice: `P+896 = 'EP7X'` (the file was found on the first half-press after power-on) and, for the
 blob's calls, a non-zero hook word at the end of the block (written by the blob's own start-up).
 
+## Bracketing and the High Res drive
+
+A burst in the High Res drive is a High Res / ND sequence only with the blob loaded, Bracketing (605) Off and the
+quality RAW alone: `hr_sid` sets ATT_PIXSHIFT, `hr_lk2` gives the High Res override (Bracketing Off) and `hr_hd` lets
+the blob see a job or record set-up (`hr_j`, `hr_r`) only then. `hr_raw` reads the quality through the settings
+facade (the value against its first, RAW). Otherwise the drive's frames are plain shots and frame 0 takes the stock
+save path. The quality can reach RAW+JPEG in the drive (for example set before the first half-press, when the layer
+is not armed and the quality list is not restricted); before v0.36.2 test7 such a burst ran as an 8-frame High Res
+sequence with no merge and broke frame 0's ORF header. With Bracketing On, the High Res drive takes the bracket's frames
+as plain shots: no merge and no H or N file. Before this gate, a bracket burst in the High Res drive (Focus BKT on,
+then ND chosen) had its first save job grouped by the blob as if it were the merge's frame 0, and that ORF's header
+came out corrupt (v0.36.2 test3/test4: PC113919, PC113927, PC113970, PC113978).
+
+**Quality in the High Res drive.** On every half-press (`hr_hp`, at ap_post's tail, after HIGHRES.BIN is loaded on
+the first) `hr_sync` runs: in the armed High Res drive (High Res Shot On, Bracketing Off) a quality other than RAW
+alone is kept at P+944 and set to RAW; outside that state a kept quality is set back. So the drive is RAW alone for
+the shot whatever route set the quality (power-on in the drive, a change in the drive, the first half-press), and
+the previous quality returns when the drive, High Res Shot or Bracketing is changed (at the next half-press, or at
+once for a drive change made in the menus). The kept quality is in RAM: after a power-off in the High Res drive the
+quality stays RAW. A shutter release with no half-press first (remote) skips the sync; the shot-time gate then gives
+plain frames, as in test7.
+
 ## Loading and the blob contract
 
 - **When.** `hr_ap` replaces ap_post's call of ap_load (the first half-press after power-on, when the card table P
   exists). It opens `C:\EP7MOD\HIGHRES.BIN`; with a handle, `hr_apx` allocates the block B (16384 B, malloc class 2,
-  pointer at P+940) and reads the file to B+1020 (at most 15360 B).
-- **File format.** Byte 0: a mode character (unused by the layer, `0`). Bytes 4..: the blob, which starts with the
+  pointer at P+940), reads the file to B+1004 (a read that fills the 15376 B of room is refused) and closes it.
+- **Checks (`hr_chk`, as plugin_loader's `pl_chk`).** Before the jump: the header magic `EP7H`, the build ID, the
+  size field == the bytes read (at least 28), the CRC-32 of bytes 16..size-1 (fm_core's routine) == the header's,
+  and the blob's magic `PSX1` at file byte 20. Any check failing: the block is freed, P+940 = 0, the layer is not armed
+  and every hook runs stock code. The build ID is the first 4 bytes of SHA-256('EP7 high_res\0' + stock main's ID
+  (plugin_loader's FW_ID) + `hr.s.in` + `blob.s`): a HIGHRES.BIN is taken only by the firmware layer built from the same
+  sources. `build.py` writes it into `hr_chk` (`build_id` in the spec), `blob.py` into the header.
+- **File format.** Bytes 0..15: the header (+0 `EP7H`, +4 build ID, +8 the file's size, +12 CRC-32 of bytes
+  16..size-1). Byte 16: a mode character (unused by the layer, `0`). Bytes 20..: the blob, which starts with the
   magic `PSX1` and its `init` at +4. `blob.py` assembles a source, checks it and writes this file.
 - **Start-up.** The loader enters `init` with `calls` through B's uncached alias, d0 = B. `init` applies the blob's
   relocation table (firmware calls and absolute references to itself), then enters `body` through the cached alias
@@ -192,12 +221,12 @@ checks each region for references before using it.
 
 | Region | Range | Used / claim | Free | Condition |
 |---|---|---|---|---|
-| `.pla` | 0x601e1c68–0x601e1d3c | 144 / 212 B | 68 B | dead EVF gamma table; plugin_loader uses the same range, so never both |
-| `.plb` | 0x601e1a8c–0x601e1b3c | 20 / 176 B | 156 B | as `.pla` |
-| `.plc` | 0x601de960–0x601dea2a | 68 / 202 B | 134 B | halation h2's `.hlb` tail; needs halation h6 |
-| `.pld` | 0x601e08d0–0x601e0b30 | 210 / 608 B | 398 B | halation h2's `.text`; needs halation h6 |
-| `.ple` | 0x601e0850–0x601e08c2 | 100 / 114 B | 14 B | below crash_log's pin at 0x601e08c2 |
-| `.plh` | 0x604af33c–0x604af6fc | 597 / 960 B | 363 B | section 2: code here runs only once section 2 is loaded (bit 1 of the sections-loaded word) |
+| `.pla` | 0x601e1c68–0x601e1d3c | 173 / 212 B | 39 B | dead EVF gamma table; plugin_loader uses the same range, so never both |
+| `.plb` | 0x601e1a8c–0x601e1b3c | 145 / 176 B | 31 B | as `.pla`; hr_r and the loader's checks `hr_chk` (114 B) |
+| `.plc` | 0x601de960–0x601dea2a | 132 / 202 B | 70 B | halation h2's `.hlb` tail; needs halation h6 |
+| `.pld` | 0x601e08d0–0x601e0b30 | 278 / 608 B | 330 B | halation h2's `.text`; needs halation h6 |
+| `.ple` | 0x601e0850–0x601e08c2 | 89 / 114 B | 25 B | below crash_log's pin at 0x601e08c2 |
+| `.plh` | 0x604af33c–0x604af6fc | 786 / 960 B | 174 B | section 2: code here runs only once section 2 is loaded (bit 1 of the sections-loaded word) |
 | — | 0x601e3ae4–0x601e3b33 | 0 / 80 B | 80 B | halation h2's `.hlc`, unused since h6 |
 | — | 0x607c751f–0x607c7583 | — | **none** | looks free (no reference found) but the camera does not boot when it is overwritten [V] |
 
@@ -206,8 +235,8 @@ with a build that changes nothing else.
 
 **Heap (card table P).** P+896 `'EP7X'` (armed, written last), P+940 the block's pointer, P+944 the quality kept while the drive is
 High Res (+ 1; 0 none); P+896..959 is reserved
-for this layer. The block B: +1020 the file, +1024..13759 the blob (10.2 KB used, about 2.3 KB free), +13760..16379
-the blob's lists, packets and state, +16380 the hook word. B+0..1019 is not used.
+for this layer. The block B: +1004 the file's header, +1020 its mode byte, +1024..13759 the blob (10.2 KB used, about 2.3 KB free), +13760..16379
+the blob's lists, packets and state, +16380 the hook word. B+0..1003 is not used.
 
 **RAM during the merge.** Safe only inside the merge, from the cancel of the frames' jobs to the file's end:
 

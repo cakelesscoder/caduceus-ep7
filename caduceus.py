@@ -486,7 +486,15 @@ def load_release(name):
             if sha(b) != h:
                 raise Refuse(f'releases/{name}/{n} does not match SHA256SUMS')
             card[n[len('card/'):]] = b
-    return json.loads(spec_bytes), sums, card
+    spec = json.loads(spec_bytes)
+    hr = card.get('EP7MOD/HIGHRES.BIN')
+    if hr is not None or 'high_res' in spec:
+        want = spec.get('high_res', {}).get('build_id')
+        got = hex(struct.unpack_from('<I', hr, 4)[0]) if hr is not None and len(hr) >= 16 and hr[:4] == b'EP7H' else None
+        if want is None or got != want:
+            raise Refuse(f'releases/{name}: HIGHRES.BIN build ID {got} does not match the firmware\'s {want} '
+                         '(the camera would refuse the file).')
+    return spec, sums, card
 
 
 def cmd_build(a):
