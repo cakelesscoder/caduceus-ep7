@@ -6,7 +6,8 @@ the High Res blob's mode. docs/HIGH_RES.md.
 
 The row edits setting 1077, which is stored, saved and reset as any setting and which
 spot_af leaves without a reader. The high_res layer and its blob read it from its bank byte (0x6250f941).
-  - setting 1077's validator record gets the value list {0, 1, 2, 3, 5, 6, 7} (bit 2: a 14-bit ORF);
+  - setting 1077's validator record gets the value list {0, 8, 1, 2, 3, 5, 6, 7} (bit 2: a 14-bit ORF; 8: High Res
+    with its motion blend);
   - the Custom Menu C pages' records of row 310 (Mode Guide, a row the pages carry and this body does not list; both
     menu trees) become the row of 1077: label, help, value lists;
   - the inline entry of row 681 (likewise not listed) in the pages' list A and its entry in the Custom Menu
@@ -46,8 +47,8 @@ LIST_A, LIST_A_OLD = 0x6114ae30, 681               # 2CNL kinds 73 / 74, list A:
 COLTYPE = 0x61161234                               # the Custom Menu viewer's value-column types {u16 id, u16 type}: {681, 1}
 VAL_REC = 0x604cc98c + 20 * 1041                   # validator record of setting 1077: {u16 sid, u16 attr, u32 list, u32 alt, u16 bytes, ..}
 VAL_STOCK = bytes.fromhex('3504800010c34c60000000000200010000010000')
-HMA = (0x607e6810, 0x607e69b0)                     # data; the claim keeps 16 stock bytes at each end
-CLAIM = (0x607e6800, 0x607e69c0)
+HMA = (0x607e6810, 0x607e6a30)                     # data; the claim keeps 16 stock bytes at each end
+CLAIM = (0x607e6800, 0x607e6a40)
 PINS = ((0x607ec66e, 'fccc0ca3ac60'), (0x607ec688, 'fccc04a3ac60'))   # `mov imm32,d0` (0x60aca30c, 0x60aca304): their
                                                    # bytes from +1 read as a call d16 into the claim
 COND_REC = 0x60adf518 + 12 * 212                   # the menu's condition records {u16 id, u16 0, u32 condition bytes, u8 count, 3 x 0}: row 310's
@@ -56,8 +57,9 @@ PRED, PRED_N = 0x60ade144, 103                     # the conditions' routines (e
 PRED_OLD = 0x60829c7d
 SID_ON, SID_GET = 775, 0x602cbc0a                  # High Res Shot; a setting's value (d0 = the setting; `call ..,[],4`)
 LABEL = b'Computational Mode\0'
-HELP = b"ND2/4/8: 2, 4 or 8 of the\r\nburst's frames averaged\r\n(blur, less noise), 20 MP.\r\n14-bit: needs LibRaw 0.22.\0"
-VALUES = ((0, b'High Res\0'), (1, b'ND2\0'), (2, b'ND4\0'), (3, b'ND8\0'),
+HELP = (b"HR Motion: slower, moving\r\nparts from frame 1.\r\nND2/4/8: 2, 4 or 8 of the\r\nburst's frames averaged\r\n"
+        b"(blur, less noise), 20 MP.\r\n14-bit: needs LibRaw 0.22.\0")
+VALUES = ((0, b'High Res\0'), (8, b'HR Motion\0'), (1, b'ND2\0'), (2, b'ND4\0'), (3, b'ND8\0'),
           (5, b'ND2 14-bit\0'), (6, b'ND4 14-bit\0'), (7, b'ND8 14-bit\0'))   # (value, literal text)
 
 
