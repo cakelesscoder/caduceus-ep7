@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1004 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1010 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -607,6 +607,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60df798a` | af_frame_geom | func | C |  | Also 0x60df7b55; six 6-entry lists 0x61162468..; miss draws nothing | docs/ASPECT.md |
 | `0x60e0aad4` | menu_label_lookup | func | V |  | Also 0x60e0ab24; uses builder A | docs/LOOK_MENUS.md |
 | `0x60e0f9e3` | Menu_Viewer_ctor | func | V | viewer kind 57 | Vtable 0x6117efc8; stores main_menu_root 0x6117b410 | docs/RE_UI.md §3.3, §4.1 |
+| `0x60e1086c` | menu_viewer_open_value_column | func | C | movm [d2,d3,a2,a3]; add -56; ret [d2,d3,a2,a3],72 | Menu_Viewer: builds the value column of an inline row (Right on a list-A row). Looks the row id up in the page record's second value-list table (+24: 8-B entries {u16 id, u16 n, u32 list}; no entry: no column), then its type in menu_viewer_value_column_types (loop at 0x60e109ba) | docs/SPOT_AF.md |
 | `0x60e20a54` | editor_init | func | V |  | Record +4; copies record +12..+52 to parent +48..+88 | docs/LOOK_EDITOR.md |
 | `0x60e20cdc` | editor_router | func | C | event | Dispatches 0x9000-0x9fff/0xf8xx to parent words | docs/FIRMWARE_GUIDE.md §4 |
 | `0x60e20e0a` | editor_up | func | V |  | Record +12 (step helpers 0x60e20bd5/0x60e20bfd) | docs/LOOK_EDITOR.md |
@@ -662,6 +663,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6114d1a8` | cursor_2cnl_vtable | table | V | Cursor_2CNL_Actuator (0x88 B) | +0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561 | docs/RE_UI.md §4.2 |
 | `0x61150328` | cursor_move_mode_lists | table | V | 150 x 12 B {u32 mode, u32 u16-list, u16 n} | Default rows (0x60de21b0); bound 0x96 | docs/RE_UI.md §4.3 |
 | `0x61150568` | btnfn_rows | struct | C | {42, 0x611500f2, 2} = [47, 48] | Button Function rows (Cursor_Move mode 42) | docs/BUTTONS.md |
+| `0x61150ab4` | shooting_menu_1_rows | data | C | {u16 0, u16 count, u32 list of u16 row ids} | The rows Shooting Menu 1 shows (stock list 0x61150a30: 10003, 111, 34, 1, 1038). The page's labels, helps and value lists are found by row id in its Menu_Viewer page record 0x6117b1b4; its inline rows are list A of 2CNL kind 62 (0x6114acb0, 4 x {u32 0, u32 row id, u32 0}: 34, 685, 1, 1038). Label, help and value entries {u32 id, u16 kind, u16 string, u32 pointer} take kind 5 (literal text at the pointer; "\r\n" breaks a help text's lines) | docs/SPOT_AF.md |
 | `0x61150af4` | menu_tab_row_lists | table | V | 7 x {u16 mode 80..86, u16 n, ptr -> {u16 key, u16 n, u32 list}} | Key-0 record used (0x60de2628). Setup tab record 0x61150aec -> 0x61150aa6 (7) | docs/RE_UI.md §4.3, §8.1 |
 | `0x61150bb4` | custom_menu_row_lists | table | V | 15 x {u16 mode 87..116, u16 n, ptr} | Lists in RAM .data (0x61fc1dcc..); init 0x60de276f | docs/RE_UI.md §4.3 |
 | `0x61150c2c` | column_init_table | table | V | {u16 mode, fn} | Custom Menu columns: modes 87..116 -> 0x60de276f -> lists 0x61150bb4 | docs/MIN_SHUTTER.md |
@@ -679,6 +681,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6117af14` | menu_desc_aspect | struct | C | {270, 6, 0x6117a834} | Image Aspect option list (12-B {u32 value, u16 type, u16 string, u32 cond}) | docs/ASPECT.md |
 | `0x6117b1ec` | menu_page_video | struct | V |  | Video page: 13 items, desc 652 -> 0x6117aa98 | docs/LOOK_MENUS.md |
 | `0x6117b410` | main_menu_root | table | V | 7 tabs | Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list} | docs/LOOK_MENUS.md |
+| `0x6117ed0e` | menu_viewer_value_column_types | table | C | 19 x {u16 row id, u16 type} | Type of an inline row's value column: 1 = the plain value list (34, 3281, 180, 605, 478, 89, 685, 162, 102, 1, 650, 1038, 291, 651), 0 (19, 1165, 1166), 4 (652), 7 (17). A row without an entry opens an empty column. Row 685 (Keystone Comp.) has an entry and full page records in Shooting Menu 1 although this body does not list the row | docs/SPOT_AF.md |
 | `0x61185bdc` | editor_rec_color1 | struct | C | 56 B: +0 key, +4 init, +8 child_get, +12 Up, +16 Down, +20 Left, +24 Right, +28/+32 dial, +36 catch-all, +40, +44 INFO, +48/+52 0 | COLOR1 (0x13b3). COLOR2 0x61185c14, COLOR3 0x61185c4c, COLOR4 0x61185c84, CC 0x13a9 at 0x61185ba4. Docs quoting 0x61185be8.. give the +12 word | docs/LOOK_EDITOR.md §1 (base corrected here) |
 | `0x61186ba4` | editor_desc_table | table | V | 47 x {u16 key, u16 n, u32 child list} | COLOR1-4 keys 0x13b3/0x13b4/0x13b5/0x140c | docs/FIRMWARE_GUIDE.md §4 |
 | `0x61187534` | editor_parent_vtable | table | V |  | Ctor 0x60e20691/0x60e206a9. Parent: +100 key, +120 child count, +122 cursor, +124 child[] | docs/LOOK_EDITOR.md |
@@ -1142,6 +1145,8 @@ Detail: [MOVIE_COLOUR.md](MOVIE_COLOUR.md), [VIDEO_LOG.md](VIDEO_LOG.md), [VIDEO
 | `0x6042777c` | ae_record_build | func | V | 84-B record (from 0x60427689) | Min shutter builder 0x604279c9 reads key 0x536a | docs/MIN_SHUTTER.md |
 | `0x60427ae7` | ae_aperture_snapshot | func | V | call 0x60429548 (InfoGet 0x80ca) | Every LV AE frame | docs/APERTURE_RING.md |
 | `0x6042805e` | ae_result_publish | func | V | a0 result 76 B, a1 A, d0 B | Writes AE results to properties (prop_set; keys 0xd0ca, 0xa07a, 0xa02a, 0xa04a, 0xc55a ...) | docs/RE_AE.md §1 |
+| `0x60428b28` | ae_spot_on_af_target_get | func | V | -> d0 = ae_spot_on_af_target != 0; retf [],0 | Behind the shooting interface's getAfPointSpotMetering (vtable 0x60acb270 +712 -> 0x607ff461 -> 0x60795520 -> 0x602efdce -> 0x602af3f1) | docs/SPOT_AF.md |
+| `0x60428b38` | ae_spot_position | func | C | a0 = exposure context, d0 / d1 = bytes +14 / +10 of the take-exposure input 0x622a084c, a1 | Decides where the spot of Spot / Spot Highlight / Spot Shadow sits (called at 0x60428056 in 0x60427f2e). With property 0x6761[0] (setting 1598) == 0, a spot metering mode set (byte 0x622a0790 -> context +138) and d0 == 1 it reads one setting per mode: Spot key 0x9681 (setting 1075, read at 0x60428be5), Spot Highlight 0xf931 (1076, 0x60428c05), Spot Shadow 0xf941 (1077, 0x60428c22 and 0x60428c45). Value 1 puts the spot on the AF target, live while framing, no half-press needed; 0 leaves it in the center. The three settings are stored, saved and reset as any setting (default 0) and no menu of this body lists them | docs/SPOT_AF.md |
 | `0x604290a4` | ae_shift_meta | func | I |  | Picks exposure shift by EXIF-style metering code (5 ESP 0x30ea, 2 CW 0x30fa, 3 spot 0x310a), stores x100/256 at a2+2564 with /100 | docs/RE_AE.md §4 |
 | `0x60429519` | ae_iso_get | func | V | -> d0 Sv (0 = Auto) | key 0x810a (sid 6); Auto with 0x622a076a == 1 -> 1536 (0x603f3968). -> B+2, DP+46 | docs/RE_AE.md §2 |
 | `0x60429629` | ae_gradation_get | func | V | `call ..,[],24` -> d0 s8 | key 0x8eb9 (sid 105) via prop_get at 0x6042965b (hook G1); 0x603042a9 branch dead (stub returns 0). Callers 0x6042681a (DP+18), 0x60427876 (A+14) | docs/RE_AE.md §2, §5 |
@@ -1154,6 +1159,7 @@ Detail: [MOVIE_COLOUR.md](MOVIE_COLOUR.md), [VIDEO_LOG.md](VIDEO_LOG.md), [VIDEO
 | `0x6096b73c` | sendTakePictureContinue | func | C |  | ME parts; entryTAKE_PICTURE_CONT 0x6096a1c7; frame array malloc(20) 0x6091b038 (5-frame hard limit) | docs/LIVE_ND.md |
 | `0x60c7a697` | EFFECT | func | V | task 59 | Role unknown (playback/art?) [I] | this atlas (descriptor) |
 | `0x61facd8c` | shutter_key_state | data | V | 4 = full press | Kind handlers 0x6095ab89.. | docs/LIVE_ND.md |
+| `0x622a0954` | ae_spot_on_af_target | data | V | u8 | Set by ae_spot_position when the spot follows the AF target; the spot position (640 x 480 units) is in the u16 pair 0x622a095c / 0x622a095e | docs/SPOT_AF.md |
 | `0x622a0b40` | ae_h_iso_auto_upper | data | V | ptr (handle for key 0x949a, sid 112) | Siblings: 0x622a0b44 0x9a9a, 0x622a0a60/5c/64 0x30ea/0x30fa/0x310a, 0x622a0bd8 0x8eb9, 0x622a0b00 0x80ba | docs/RE_AE.md §0 |
 
 ## 13. Updater and container
