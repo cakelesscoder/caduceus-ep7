@@ -59,6 +59,8 @@ in the port's own repo.
 
 1. **Profile.** Add your id to `Cam` and an entry to `CAMERAS` in `src/cameras.ts`. If your body needs a control the
    flags can't express, add a flag (with the E-P7 and OM-3 values) rather than a `CAM === '<id>'` check.
+   Give it a `port` entry (name, author, repo, export target id, one line of help): that lists your camera in the
+   panel's camera chooser and About dialog, and gives it an export dialog and an install dialog that link to your repo.
 2. **Vendored encoder (optional).** If your repo already has a TypeScript encoder for your card file, copy it to
    `src/<cam>.ts` **unchanged**, with a first line naming the source repo, file and version. Resyncing then means
    copying the file again.
