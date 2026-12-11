@@ -3,7 +3,9 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
-## v0.37 — 2026-12-11 (beta)
+## v0.37 — 2026-12-11 (beta), re-released 2026-12-12
+
+**Re-release:** Focus BKT now moves the focus with every lens, Olympus lenses included (#84). The first v0.37 left Olympus lenses at the AF point on every frame. Focus BKT now drives the lens itself between frames: from the second frame, one step towards infinity per frame, stopping at infinity, each step at least the differential × 1/64 of the lens's focus range. The firmware screen still reads 0.37, so if you flashed v0.37 before 2026-12-12, build and flash it again. Your `HIGHRES.BIN` stays valid.
 
 The biggest settings update yet: stock camera features the E-P7 never offered, now in its menus, plus High Res Shot
 and ND. Almost all of it is by [piratenpanda](https://github.com/piratenpanda) (PRs #75–#83), camera-tested on an E-P7.
