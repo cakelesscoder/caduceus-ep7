@@ -1,0 +1,121 @@
+/* focus_bkt: Focus BKT for lenses that are not Olympus.
+ * .fbc and .fbn (section 1): fb_get, fb_cal, fb_k, fb_n. .fbu (section 5, the menus): fb_dif, fb_dn.
+ *
+ *   fb_get  <- the `call prop_get,[d2,d3],12` at reads of key 0x96e2 (setting 1542, the focus planner's frame
+ *              count; d0 the key, d1 and a0 as there): the stock value, or, when it is 0, fb_n.
+ *   fb_cal  <- the same call in the focus planner (0x6065ff72), entered once a frame: as fb_get, and while the
+ *              menu's shots (key 0x8db2, setting 862) are above 15, from the planner's 15th frame on (its count of
+ *              planned frames {done} at 14 or more) bit 0 of the take sequencer's abort word ({abortw}), which the
+ *              release let go sets, so the burst ends with the planned frames.
+ *   fb_n       call fb_n,[d2,d3],12: d0 = while Bracketing (key 0x93f1, setting 605) and Focus BKT (0x8d91, 860)
+ *              are 1 and the mounted lens is not an Olympus one (ep7_is_oly 0): the menu's shots clamped to
+ *              3..15; else 0.
+ *   fb_dif     a transition's pre routine (`calls`, a0 the page's actuator) on the row of setting 865 (the focus
+ *              differential): the setting one up, 10 -> 1. d0 = 1.
+ *   fb_dn      the same, one down, 1 -> 10.
+ *   fb_k       call fb_k,[d2,d3],12: prop_get of the key d0 (d1 0, a0 0).
+ * Stores: the sequencer's abort word; setting 865 through the menus' setter.
+ */
+ .am33_2
+ .section .fbc,"ax"
+fb_get:
+ call ep7_prop_get,[d2,d3],12
+ cmp 0,d0
+ bne 9f
+ call fb_n,[d2,d3],12
+9:
+ ret [d2,d3],12
+
+fb_cal:
+ call ep7_prop_get,[d2,d3],12
+ cmp 0,d0
+ bne 9f
+ call fb_n,[d2,d3],12
+ cmp 0,d0
+ beq 9f
+ mov d0,d3
+ movhu ({done}),d0
+ cmp 14,d0
+ bcs 8f
+ mov 36274,d0                     /* 0x8db2: Focus BKT, the shots */
+ call fb_k,[d2,d3],12
+ exthu d0
+ cmp 15,d0
+ bls 8f
+ movhu ({abortw}),d0
+ or 1,d0
+ movhu d0,({abortw})
+8:
+ mov d3,d0
+9:
+ ret [d2,d3],12
+
+ .section .fbn,"ax"
+fb_k:
+ mov 0,a0
+ clr d1
+ jmp ep7_prop_get
+
+fb_n:
+ mov 37873,d0                     /* 0x93f1: Bracketing */
+ call fb_k,[d2,d3],12
+ extbu d0
+ cmp 1,d0
+ bne 1f
+ mov 36241,d0                     /* 0x8d91: Focus BKT */
+ call fb_k,[d2,d3],12
+ extbu d0
+ cmp 1,d0
+ bne 1f
+ call ep7_is_oly,[],4
+ cmp 0,d0
+ bne 1f
+ mov 36274,d0                     /* 0x8db2: the shots */
+ call fb_k,[d2,d3],12
+ exthu d0
+ cmp 15,d0
+ bls 2f
+ mov 15,d0
+2:
+ cmp 3,d0
+ bcc 3f
+ mov 3,d0
+3:
+ ret [d2,d3],12
+1:
+ clr d0
+ ret [d2,d3],12
+
+ .section .fbu,"ax"
+fb_dif:
+ movm [d2],(sp)
+ add -4,sp
+ mov 865,d0
+ call ep7_sid_get,[],4
+ exthu d0
+ inc d0
+ cmp 11,d0
+ bcs 2f
+ mov 1,d0
+ bra 2f
+fb_dn:
+ movm [d2],(sp)
+ add -4,sp
+ mov 865,d0
+ call ep7_sid_get,[],4
+ exthu d0
+ add -1,d0
+ cmp 0,d0
+ bne 1f
+ mov 10,d0
+1:
+ cmp 11,d0
+ bcs 2f
+ mov 10,d0
+2:
+ mov d0,d1
+ mov 865,d0
+ call ep7_sid_set,[d2,a2],20
+ mov 1,d0
+ ret [d2],8
+fb_end:

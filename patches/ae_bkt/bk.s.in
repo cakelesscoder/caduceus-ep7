@@ -1,0 +1,131 @@
+/* ae_bkt: AE bracketing from the Bracketing menu in P / A / S / M.
+ *
+ *   bk_get  <- the `call prop_get,[d2,d3],12` at the exposure code's reads of the bracket type (key 0x85f1, setting
+ *              1494), frames (0x8281, setting 5) and step (0x80ea, setting 1472): d0 the key, d1 and a0 as there.
+ *              The stock value, or, while Bracketing (key 0x93f1, setting 605) is 1 and the menu's AE BKT frames
+ *              (0xddf1, setting 476) are not 0: type 1, those frames, and the menu's AE BKT step (0xde0a, setting
+ *              477, 1/256 EV). Uses prop_get alone. In .bka.
+ *   bk_set  <- the `call prop_set,[d2,d3,a2,a3],40` where the exposure code, after a shot of a bracket, stores the
+ *              next frame's index (key 0x8291; a1 the index). The store; then, when the index is 0 (the bracket's
+ *              last frame was taken), the menu's bracket is on as for bk_get and the take sequencer's continue
+ *              mode ({cmode}) is not 0 (a sequential drive): bit 0 of the sequencer's abort word ({abortw}), which
+ *              the release let go sets, so the burst ends after the bracket. In .bka.
+ *   bk_evs  <- the `call prop_get,[d2,d3],12` at the exposure code's two reads of the EV step (key 0x8bea, its first
+ *              value; the exposure is snapped to it) and the take parameters' one. The stock value, or, while the menu's bracket is on, a step the
+ *              bracket's step fits: 85 (1/3 EV) for a bracket step of 85 or 170, 128 (1/2 EV) for 128. In .bka.
+ *   bk_on      call bk_on,[d2,d3],12: d0 = the menu's AE BKT frames while Bracketing is 1, else 0.
+ *   bk_gg, bk_gs, bk_ge   the sites' calls land here (.bkg, section 1): with all sections loaded (bit 8 of
+ *              the sections-loaded word, bit 0 of {sect9}: section 9 loads last) jmp bk_get / bk_set / bk_evs,
+ *              else jmp to the call's stock target. The exposure code runs while the sections still load (a
+ *              lens without contacts), and then works as stock.
+ * Stores: the sequencer's abort word.
+ */
+ .am33_2
+ .section .bka,"ax"
+bk_get:
+ mov d0,d2
+ call ep7_prop_get,[d2,d3],12
+ mov d0,d3
+ call bk_on,[d2,d3],12
+ cmp 0,d0
+ beq 9f
+ cmp 33409,d2                     /* 0x8281: the frames */
+ beq 8f
+ mov 1,d0
+ cmp 34289,d2                     /* 0x85f1: the type */
+ beq 8f
+ cmp 33002,d2                     /* 0x80ea: the step */
+ bne 9f
+ mov 56842,d0                     /* 0xde0a: AE BKT, the step */
+ mov 0,a0
+ clr d1
+ call ep7_prop_get,[d2,d3],12
+8:
+ ret [d2,d3],12
+9:
+ mov d3,d0
+ ret [d2,d3],12
+
+bk_set:
+ mov a1,a2
+ call ep7_prop_set,[d2,d3,a2,a3],40
+ mov d0,d3
+ cmp 0,a2
+ bne 9f
+ call bk_on,[d2,d3],12
+ cmp 0,d0
+ beq 9f
+ movbu (ep7_cmode),d0
+ cmp 0,d0
+ beq 9f
+ movhu (ep7_abortw),d0
+ or 1,d0
+ movhu d0,(ep7_abortw)
+9:
+ mov d3,d0
+ ret [d2,d3,a2,a3],40
+
+bk_evs:
+ call ep7_prop_get,[d2,d3],12
+ mov d0,d3
+ call bk_on,[d2,d3],12
+ cmp 0,d0
+ beq 9f
+ mov 56842,d0                     /* 0xde0a: AE BKT, the step */
+ mov 0,a0
+ clr d1
+ call ep7_prop_get,[d2,d3],12
+ exthu d0
+ cmp 128,d0
+ beq 8f
+ cmp 85,d0
+ beq 7f
+ cmp 170,d0
+ bne 9f
+7:
+ mov 85,d0
+8:
+ ret [d2,d3],12
+9:
+ mov d3,d0
+ ret [d2,d3],12
+
+bk_on:
+ mov 37873,d0                     /* 0x93f1: Bracketing */
+ mov 0,a0
+ clr d1
+ call ep7_prop_get,[d2,d3],12
+ extbu d0
+ cmp 1,d0
+ bne 1f
+ mov 56817,d0                     /* 0xddf1: AE BKT, the frames */
+ mov 0,a0
+ clr d1
+ call ep7_prop_get,[d2,d3],12
+ extbu d0
+ ret [d2,d3],12
+1:
+ clr d0
+ ret [d2,d3],12
+bk_end:
+
+ .section .bkg,"ax"
+bk_gg:
+ btst 1,({sect9})
+ bne 1f
+ jmp ep7_prop_get
+1:
+ jmp bk_get
+bk_gs:
+ btst 1,({sect9})
+ bne 1f
+ jmp ep7_prop_set
+1:
+ jmp bk_set
+bk_ge:
+ btst 1,({sect9})
+ bne 1f
+ jmp ep7_prop_get
+1:
+ jmp bk_evs
+bk_gend:

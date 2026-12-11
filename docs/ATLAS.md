@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1019 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1031 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -499,6 +499,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60cc872f` | btn_dispatch | func | C |  | key -> sid -> value -> action, no per-key check | docs/BUTTONS.md |
 | `0x60cc87ac` | action_class | func | V | d0 action -> class | Table 0x60f384f8 (92 x {action, class, name}). Class 0 includes 75 LV_CTRL and 76 LV_CTRL_PROFILE | docs/PLUGINS.md §7 |
 | `0x60cc9a05` | ca_event_map | func | V | call entry [d2],4; reads the caller's (4,sp) = event -> d0 | Pure: reads only the stack and image tables; ends retf (MDR). Result goes to btn_dispatch | docs/PLUGINS.md §9 |
+| `0x60ccf98c` | ui_setting_set | func | V | d0 setting, d1 value; `call ..,[d2,a2],20` | The menus' setter, as the MF-clutch bracket code uses it for setting 859 | patches/focus_bkt/build.py |
 | `0x60ccf9f3` | ca_get_setting | func | V | d0 sid -> value (3200 on failure) | getSetting through interface 0x607f9062 (vtbl +8, a1 = &out). btn_dispatch reads sid 47 here | docs/PLUGINS.md §7 |
 | `0x60cd4830` | start_profile_select | func | V | call entry, frame [d2,d3,a2,a3],92; d0 out, a0/a1 handler context | SubAppMdlShootingCmn::startProfileSelect: CANEXEC(76) 0x60cce3dc, then CA state 0x5704 / request 183. Only caller 0x60cd2fff (startMoveToShootingReady, START_PROFILE_NEXT_PROC). The only 76 immediate in CA code 0x60cc0000-0x60d00000 | docs/PLUGINS.md §7 |
 | `0x60ce0108` | ca_key_generic | func | V | calls entry; call entry 0x60ce010d | Generic key handler (Fn press/release in most shooting states): btn_dispatch, then action class 0x60cc87ac: 2 -> 0x60ce026a, 1 -> 0x60ceb5b6, 0 -> nothing | docs/PLUGINS.md §7 |
@@ -664,6 +665,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6114b2e0` | cursor_2cnl_kind_table | table | V | 156 x 36 B {kind, column kind, column mode, listA, nA, listB, nB, listC, nC} | Bound 0x9c hard-coded (0x60dda6a0, 0x60dda760). listA 12 B inline column; listB (Right) / listC (OK) 24 B transitions | docs/RE_UI.md §4.2 |
 | `0x6114c4e0` | lens_info_edit_2cnl | data | C | 2CNL record, kind 134, column mode 147; rows 0x611502de | A lens of the list: rows Lens Name (5054), Focal Length (5055), Aperture Value (5056), Set (5057). Works on the E-P7 (camera) | patches/lens_info/build.py |
 | `0x6114c504` | lens_info_list_2cnl | data | C | 2CNL record, kind 135, column mode 145 | Lens Info Settings, screen (14, 92): the list of 10 lenses (row 5053 opens it). Nothing on the stock E-P7 lists the row; with it on a page the list shows two stock lenses (9 mm and 15 mm F8.0) and takes new ones (camera) | patches/lens_info/build.py |
+| `0x6114c6d8` | focus_bkt_page_2cnl | data | V | 2CNL {124, 3, mode 139, A 0x6114b154 (4), B 0x61146d8c (3), C 0, 0} | The Focus BKT page: rows 1332, 862, 865, 1086. ▶ on 862 / 1086 opens the pickers (8, 366) / (8, 424); 865 (focus differential) has only its inline list A entry, whose list holds the current value alone (camera, Panasonic lens) | patches/focus_bkt/build.py |
 | `0x6114d1a8` | cursor_2cnl_vtable | table | V | Cursor_2CNL_Actuator (0x88 B) | +0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561 | docs/RE_UI.md §4.2 |
 | `0x61150328` | cursor_move_mode_lists | table | V | 150 x 12 B {u32 mode, u32 u16-list, u16 n} | Default rows (0x60de21b0); bound 0x96 | docs/RE_UI.md §4.3 |
 | `0x61150568` | btnfn_rows | struct | C | {42, 0x611500f2, 2} = [47, 48] | Button Function rows (Cursor_Move mode 42) | docs/BUTTONS.md |
