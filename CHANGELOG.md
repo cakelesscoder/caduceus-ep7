@@ -3,16 +3,22 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
-## v0.36.2 — unreleased (camera-tested, in the next release)
+## v0.37 — 2026-12-11 (beta)
 
-A big settings update: four stock settings the E-P7 never listed, now in its menus. All four are by [piratenpanda](https://github.com/piratenpanda),
-camera-tested on an E-P7, and data-only or near it (no new code paths).
+The biggest settings update yet: stock camera features the E-P7 never offered, now in its menus, plus High Res Shot
+and ND. Almost all of it is by [piratenpanda](https://github.com/piratenpanda) (PRs #75–#83), camera-tested on an E-P7.
 
+- **Bracketing in P/A/S/M (#83):** Custom Menu C2 › Bracketing opens AE BKT and Focus BKT. AE BKT: single drive takes one frame per press; sequential drive takes the set while you hold the shutter (as stock). A set released part-way continues on the next press. Focus BKT also drives non-Olympus lenses (up to 15 frames), with a settable focus differential. With both on, Focus BKT wins (`patches/ae_bkt`, `patches/focus_bkt`).
+- **High Res Shot and ND (#75, experimental):** Shooting Menu 1 › High Res Shot, then the High Res drive; Custom Menu C2 › Computational Mode picks High Res (80 MP RAW) or ND2/ND4/ND8 (the burst averaged into one 20 MP RAW, also 14-bit). The merged file sits next to the first frame (`H…ORF`, `N…ORF`). The merge runs from `EP7MOD/HIGHRES.BIN`, which the camera checks (size, CRC, build ID) before use; without a valid file every hook is stock (`patches/high_res`, `docs/HIGH_RES.md`).
+  - **RAW only.** In the High Res drive (High Res Shot on, Bracketing off) a half-press sets quality to RAW and the old quality returns when you leave. If the quality isn't RAW (e.g. a remote release with no half-press) or Bracketing is on, the drive takes plain frames. Switching off in the High Res drive leaves quality on RAW.
+  - Fixed before release: in RAW+JPEG the first RAW of the burst was saved with a broken header (#75 review).
+  - Tripod and still subjects only; merged files don't show in camera playback; 14-bit ND needs LibRaw 0.22+.
 - **Spot Metering at the AF target (#77):** Shooting Menu 1 › Spot Metering, Center or AF Target. On AF Target, Spot, Spot Highlight and Spot Shadow meter at the AF point (`patches/spot_af`).
 - **EV Step and ISO Step (#78):** Custom Menu D gains EV Step (1/3, 1/2, 1 EV) and ISO Step (1/3, 1 EV); Lowest S/S stays (`patches/ev_iso_step`).
 - **Peaking page (#80):** Custom Menu C › Peaking Color opens the stock peaking page, with Highlight Intensity and Image Brightness Adj. (`patches/peaking_page`).
-- **Lens Info Settings (#82, #50):** Custom Menu A › Lens Info Settings; the chosen manual lens's name, focal length and aperture go into the EXIF (`patches/lens_info`).
-- Firmware screen shows `Caduceus: 0.36.2`. Card files unchanged from v0.36.1.
+- **Lens Info Settings (#82, #50):** Custom Menu A › Lens Info Settings; a lens without contacts records the chosen name, focal length and aperture in the EXIF (`patches/lens_info`).
+- **Focus Ring (#79):** Custom Menu A › Focus Ring sets the MF ring direction (`patches/focus_ring`).
+- Firmware screen shows `Caduceus: 0.37`. Card files: new `EP7MOD/HIGHRES.BIN`; LOOKS, BUNDLES, MOVIE and AP.BIN unchanged from v0.36.1. Known issue #66 (XPan + Profile lever freeze) is still open.
 
 ## v0.36.1 — 2026-11-29 (beta)
 

@@ -12,14 +12,15 @@ stills, and longer video recording.
 
 *Named after the caduceus, the staff of Hermes: messenger between gods and mortals and guide of travellers.*
 
-**Latest release: [v0.36.1](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.36.1)** ·
+**Latest release: [v0.37](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.37)** ·
 **[Install guide](docs/INSTALL.md)** · **[Changelog](CHANGELOG.md)** · **[Caduceus Control Panel](https://cakelesscoder.github.io/caduceus-ep7/)** (make and share looks in your browser) · The camera's Setup › Firmware screen shows the Caduceus version.
 
 > [!NOTE]
-> **Coming in v0.36.2: a big settings update.** Four stock camera settings the E-P7 never showed are now in its menus:
-> **Spot Metering at the AF target**, **EV Step and ISO Step**, the full **Peaking page** and **Lens Info Settings**
-> for manual lenses. All four were contributed by [piratenpanda](https://github.com/piratenpanda) and camera-tested on an E-P7. They're in the
-> next release; v0.36.1 doesn't have them yet. See [Features](#features).
+> **New in v0.37: the biggest settings update yet**, almost all of it by [piratenpanda](https://github.com/piratenpanda).
+> **Bracketing** (AE and Focus BKT) in P/A/S/M, **High Res Shot** (80 MP) and **ND** (averaged bursts), **Spot
+> Metering at the AF target**, **EV Step and ISO Step**, the full **Peaking page**, **Lens Info Settings** for manual
+> lenses and **Focus Ring** direction. Camera-tested on an E-P7. High Res and ND are **experimental and RAW only**.
+> See [Features](#features).
 
 > [!WARNING]
 > **Beta, use at your own risk.** Caduceus is unofficial, experimental firmware modification.
@@ -48,10 +49,13 @@ halation aren't drawn.*
 
 | Feature | What you get | Status |
 |---|---|---|
-| **Spot Metering at the AF target** | Shooting Menu 1 › **Spot Metering**: Center or **AF Target**. On AF Target, Spot, Spot Highlight and Spot Shadow metering follow your AF point instead of the centre ([#77](https://github.com/cakelesscoder/caduceus-ep7/pull/77), by piratenpanda; `docs/SPOT_AF.md`). | **New in v0.36.2** (next release), camera-tested |
-| **EV Step and ISO Step** | Custom Menu D gains the stock **EV Step** (1/3, 1/2, 1 EV) and **ISO Step** (1/3, 1 EV) rows ([#78](https://github.com/cakelesscoder/caduceus-ep7/pull/78), by piratenpanda; `docs/EV_ISO_STEP.md`). | **New in v0.36.2** (next release), camera-tested |
-| **Peaking page** | Custom Menu C › Peaking Color now opens the full stock peaking page: Peaking Color, **Highlight Intensity** and **Image Brightness Adj.** ([#80](https://github.com/cakelesscoder/caduceus-ep7/pull/80), by piratenpanda; `docs/PEAKING_PAGE.md`). | **New in v0.36.2** (next release), camera-tested |
-| **Lens Info Settings** | Custom Menu A › **Lens Info Settings**: save names, focal lengths and apertures for manual lenses, written to the photo's EXIF when a lens with no contacts is fitted ([#82](https://github.com/cakelesscoder/caduceus-ep7/pull/82), by piratenpanda; answers [#50](https://github.com/cakelesscoder/caduceus-ep7/issues/50)). | **New in v0.36.2** (next release), camera-tested |
+| **Bracketing in P/A/S/M** | Custom Menu C2 › **Bracketing** On opens AE BKT and Focus BKT. AE BKT: single drive takes one frame per press, sequential drive takes the set while you hold the shutter. Focus BKT also drives non-Olympus lenses (up to 15 frames), with a settable focus differential. If both are on, Focus BKT wins ([#83](https://github.com/cakelesscoder/caduceus-ep7/pull/83), by piratenpanda). | **New in v0.37**, camera-tested |
+| **High Res Shot and ND** | Shooting Menu 1 › **High Res Shot** On, then the High Res drive. Custom Menu C2 › **Computational Mode**: **High Res** (80 MP, 10400×7792 RAW, tripod) or **ND2/ND4/ND8** (the burst averaged into one 20 MP RAW: motion blur like an ND filter and less noise, also in 14-bit). The merged file is saved next to the first frame with `H` or `N` as its first letter. Needs `EP7MOD/HIGHRES.BIN` from the same release. **RAW only**: a half-press switches quality to RAW in the High Res drive and puts it back when you leave. With Bracketing on, it takes plain frames. Merged files don't show in camera playback ([#75](https://github.com/cakelesscoder/caduceus-ep7/pull/75), by piratenpanda; `docs/HIGH_RES.md`). | **New in v0.37**, **experimental**, camera-tested |
+| **Focus Ring direction** | Custom Menu A › **Focus Ring**: the MF ring direction for electronic-MF lenses ([#79](https://github.com/cakelesscoder/caduceus-ep7/pull/79), by piratenpanda). | **New in v0.37**, camera-tested with an Olympus lens |
+| **Spot Metering at the AF target** | Shooting Menu 1 › **Spot Metering**: Center or **AF Target**. On AF Target, Spot, Spot Highlight and Spot Shadow metering follow your AF point instead of the centre ([#77](https://github.com/cakelesscoder/caduceus-ep7/pull/77), by piratenpanda; `docs/SPOT_AF.md`). | **New in v0.37**, camera-tested |
+| **EV Step and ISO Step** | Custom Menu D gains the stock **EV Step** (1/3, 1/2, 1 EV) and **ISO Step** (1/3, 1 EV) rows ([#78](https://github.com/cakelesscoder/caduceus-ep7/pull/78), by piratenpanda; `docs/EV_ISO_STEP.md`). | **New in v0.37**, camera-tested |
+| **Peaking page** | Custom Menu C › Peaking Color now opens the full stock peaking page: Peaking Color, **Highlight Intensity** and **Image Brightness Adj.** ([#80](https://github.com/cakelesscoder/caduceus-ep7/pull/80), by piratenpanda; `docs/PEAKING_PAGE.md`). | **New in v0.37**, camera-tested |
+| **Lens Info Settings** | Custom Menu A › **Lens Info Settings**: save names, focal lengths and apertures for manual lenses, written to the photo's EXIF when a lens with no contacts is fitted ([#82](https://github.com/cakelesscoder/caduceus-ep7/pull/82), by piratenpanda; answers [#50](https://github.com/cakelesscoder/caduceus-ep7/issues/50)). | **New in v0.37**, camera-tested |
 | **Colour mix (colour matrix)** | Each look can carry a 3×3 colour matrix that the camera's own image hardware applies, in photos and live view, at no speed cost: channel cross-talk and colour separation per film stock (Kodachrome's deep reds, Portra's warm skin, CineStill's teal and orange). Greys stay neutral. On the camera: Extras › Colour & Light › **Mix** (Off, Warm film, Cool separation, Muted, Punchy, or the look's own) and **Strength** 0–100 %. In the Control Panel: a full editor with per-colour sliders. | **New in v0.34** |
 | **Base curve** | A look can pick the camera's own base tone curve: Standard, Auto (lifted shadows), Pale, Light, Pop, Flat or Log. Extras › Colour & Light › **Curve**. | **New in v0.34** |
 | **Standard 1.2 looks** | Every colour look retuned as a whole with the new colour mix and curve, against each film stock's documented character (`docs/PACKS.md`). The camera library (`LOOKS.BIN` v4) carries them; picking a look on the Film page applies its mix and curve. | **New in v0.34** |
@@ -105,8 +109,8 @@ The builder downloads OM's official 1.1 firmware from OM's server, checks it, an
   - Windows: `Build Caduceus (Windows).bat`
   - macOS: `Build Caduceus (Mac).command` (the first time: right-click › **Open**)
   - Linux: `build-caduceus-linux.sh`
-- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.36.1`
-  (Windows: `py caduceus.py build --release v0.36.1`).
+- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.37`
+  (Windows: `py caduceus.py build --release v0.37`).
 
 It creates a folder with:
 
@@ -412,8 +416,8 @@ file appears after a crash and a half-press, mention that too.
   earlier Olympus firmware research.
 - **[Gx]Ace** (Casey Cavanaugh, [gxace.com](https://gxace.com)): his videos inspired the **Atrophy** look and the
   **XPan** aspect ratio.
-- [piratenpanda](https://github.com/piratenpanda): the v0.36.2 settings update (Spot Metering at the AF target, EV/ISO Step, Peaking page, Lens Info
-  Settings), the High Res work and many atlas findings.
+- [piratenpanda](https://github.com/piratenpanda): the v0.37 settings update (Bracketing, High Res Shot and ND, Spot Metering at the AF target, EV/ISO Step,
+  Peaking page, Lens Info Settings, Focus Ring) and many atlas findings.
 - Community film recipes: GarethB (Kodachrome 25, mu-43.com), om-recipes.com contributors; see
   `docs/LIBRARY_V1.md`. Film-look references: `docs/FILM_SIMS.md` and `docs/FILM_LOOK.md`.
 
