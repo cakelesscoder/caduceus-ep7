@@ -5860,6 +5860,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x606d4880",
+   "name": "lens_focus_ring_refresh",
+   "kind": "site",
+   "subsystem": "lens_ae",
+   "confidence": "V",
+   "sig": "`mov 0x8481,d0; call prop_get; .. movbu d0,(10,a0)`",
+   "notes": "The lens module copies setting 38 (Focus Ring, key 0x8481) into its state (+10 of the block at 0xa2788cac) next to other lens parameters; 0x606bca98 compares the copy with the setting to see a change. No place was found where the body reverses the ring's pulses itself, so the direction looks like a parameter handed to the lens [I]. Camera: the setting had no effect with a Panasonic lens; an Olympus lens was not tried",
+   "source": "docs/FOCUS_RING.md"
+  },
+  {
    "addr": "0x606d76dd",
    "name": "task_SERV_MAIN",
    "kind": "func",
@@ -6768,6 +6778,16 @@
    "sig": "d0 mask -> d0 = seq_attributes & mask; retf [],0",
    "notes": "762 call sites",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x609351e9",
+   "name": "judgeseqatt_ae_bkt_special",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "`mov 1494,d0; call sid_get; cmp d2,d0 .. mov 24,d0; call sid_get; cmp 215,d0`",
+   "notes": "In JudgeSeqAtt: the AE bracket path (\"AE_BKT_SPECIAL\") tests settings 1494 and 140 and shooting mode 215. The exposure record takes its bracket from setting 5 and only while setting 1494 is 1 or 4 (docs/RE_AE.md). The menu's Bracketing switch (605) and AE BKT (476) have a complete stock page, screen (14, 31), which opens when listed (camera), but nothing in the image writes 5 or 1494 from them: with both menu settings on, 5 and 1494 stay 0 and no frame is bracketed in P/A/S/M. Writing 5 and 1494 by hand did not bracket either and crashed the camera with a sequential drive (camera)",
+   "source": "docs/RE_AE.md"
   },
   {
    "addr": "0x609352c9",
@@ -9270,6 +9290,16 @@
    "source": "patches/lens_info/build.py"
   },
   {
+   "addr": "0x6114c594",
+   "name": "peaking_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "2CNL record, kind 114, column mode 123; list B 0x61145d54",
+   "notes": "The peaking settings page, screen (14, 84): rows Peaking Color (566), Highlight Intensity (756), Image Brightness Adj. (757), each opening its picker (8, 189) / (8, 322) / (8, 323). Nothing on the E-P7 opens the screen: Custom Menu C's Peaking Color row has the transitions {1, 566, 0, 8, 189, 0} at 0x61148664 (list B) and 0x611487fc (list C) of 2CNL kinds 73 / 74. With their group and key set to (14, 84) the page opens and its settings work (camera)",
+   "source": "docs/PEAKING_PAGE.md"
+  },
+  {
    "addr": "0x6114c6d8",
    "name": "focus_bkt_page_2cnl",
    "kind": "data",
@@ -9420,6 +9450,16 @@
    "source": "docs/RE_UI.md §3.2, §6"
   },
   {
+   "addr": "0x61160efc",
+   "name": "custom_menu_pages_2",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "24 x 20 B, as custom_menu_pages",
+   "notes": "The second menu tree: the same pages with their own records (A 0x6115fd28, C 0x61160184, D 0x61160430) and string source 0x6115d8b8. A change to a row's record belongs in both trees",
+   "source": "docs/EV_ISO_STEP.md"
+  },
+  {
    "addr": "0x61161148",
    "name": "custom_menu_value_column_fns",
    "kind": "table",
@@ -9428,6 +9468,16 @@
    "sig": "9 x {u32 row id, u32 fn}",
    "notes": "Rows whose value column the Custom Menu viewer draws with a function: 65, 167, 179, 263, 433, 657, 652, 5053 (0x60df6a86), 290; the table of value-column types (0x61161198) follows",
    "source": "patches/lens_info/build.py"
+  },
+  {
+   "addr": "0x61161198",
+   "name": "custom_menu_value_column_types",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "97 x {u16 row id, u16 type}",
+   "notes": "Type of a Custom Menu row's inline value column: 1 = the drop-down list of the row's values (most rows), 2 (598), 3 (533), 4 (652), 5 (167), 6 (785), 0 (114, 174, 3254). A listed row without an entry gets a bare value box in place of the list (camera). The table holds entries for rows the E-P7 does not list, 64, 141, 38, 271, 310, 681 among them",
+   "source": "docs/EV_ISO_STEP.md"
   },
   {
    "addr": "0x6116ae1c",
@@ -9508,6 +9558,16 @@
    "sig": "36 B row record {5053, 11, 11, 0, label 2793, help 2794, lists}",
    "notes": "Row 5053 (Lens Info Settings) in the first menu tree, on the page of id 0x13d4 (and at 0x6117e634 + 11 x 36 on page 0xd05); the second tree's is at 0x611608d4. The record works on another Custom Menu page (camera)",
    "source": "patches/lens_info/build.py"
+  },
+  {
+   "addr": "0x6117e998",
+   "name": "custom_menu_pages",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "23 x 20 B {label {u16 kind, u16 string, u32 ptr}, u32 records, u32 guide labels, u16 page id, u16 count}",
+   "notes": "The Custom Menu letter pages of the first menu tree (A, A2, .. J1). A page's records are 36 B: {u16 row id, u16 values, u16 values of the second list, u16 0, label, help (8 B each: u16 kind, u16 string, u32 ptr), u32 value list, u32 0, u32 second value list}; value entries 12 B {u32 value, u16 kind, u16 string, u32 ptr}: kind 4 = string id (ptr = the tree's string source, 0x611799dc), 5 = literal text at ptr. The records are a superset shared with other bodies: page A (0x6117d824, 20 records), C (0x6117dc80, 19) and D (0x6117df2c, 7) hold rows the E-P7 does not list (AF Scanner, Focus Ring, AF Focus Adj., C-AF Lock, AF Limiter, Preset MF distance; Art LV Mode, Frame Rate, Histogram Settings, Mode Guide; EV Step, ISO Step). The rows shown are those of the page's row list (custom_menu_row_lists); a listed row with a record works (camera: EV Step, ISO Step, Focus Ring)",
+   "source": "docs/EV_ISO_STEP.md"
   },
   {
    "addr": "0x6117ed0e",
