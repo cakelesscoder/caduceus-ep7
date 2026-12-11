@@ -13,7 +13,10 @@
  *   bk_evs  <- the `call prop_get,[d2,d3],12` at the exposure code's two reads of the EV step (key 0x8bea, its first
  *              value; the exposure is snapped to it) and the take parameters' one. The stock value, or, while the menu's bracket is on, a step the
  *              bracket's step fits: 85 (1/3 EV) for a bracket step of 85 or 170, 128 (1/2 EV) for 128. In .bka.
- *   bk_on      call bk_on,[d2,d3],12: d0 = the menu's AE BKT frames while Bracketing is 1, else 0.
+ *   bk_on      call bk_on,[d2,d3],12: d0 = the menu's AE BKT frames while Bracketing is 1 and Focus BKT (0x8d91,
+ *              setting 860) is not 1, else 0. With both on the Bracketing page, Focus BKT wins and the exposure code
+ *              sees no AE bracket (stock bodies keep the BKT types exclusive).
+ *   bk_k       call bk_k,[d2,d3],12: prop_get of the key d0 with d1 = 0, a0 = 0.
  *   bk_gg, bk_gs, bk_ge   the sites' calls land here (.bkg, section 1): with all sections loaded (bit 8 of
  *              the sections-loaded word, bit 0 of {sect9}: section 9 loads last) jmp bk_get / bk_set / bk_evs,
  *              else jmp to the call's stock target. The exposure code runs while the sections still load (a
@@ -37,9 +40,7 @@ bk_get:
  cmp 33002,d2                     /* 0x80ea: the step */
  bne 9f
  mov 56842,d0                     /* 0xde0a: AE BKT, the step */
- mov 0,a0
- clr d1
- call ep7_prop_get,[d2,d3],12
+ call bk_k,[d2,d3],12
 8:
  ret [d2,d3],12
 9:
@@ -72,9 +73,7 @@ bk_evs:
  cmp 0,d0
  beq 9f
  mov 56842,d0                     /* 0xde0a: AE BKT, the step */
- mov 0,a0
- clr d1
- call ep7_prop_get,[d2,d3],12
+ call bk_k,[d2,d3],12
  exthu d0
  cmp 128,d0
  beq 8f
@@ -92,21 +91,27 @@ bk_evs:
 
 bk_on:
  mov 37873,d0                     /* 0x93f1: Bracketing */
- mov 0,a0
- clr d1
- call ep7_prop_get,[d2,d3],12
+ call bk_k,[d2,d3],12
  extbu d0
  cmp 1,d0
  bne 1f
+ mov 36241,d0                     /* 0x8d91: Focus BKT. On, it wins: the AE bracket stays off (the two are exclusive) */
+ call bk_k,[d2,d3],12
+ extbu d0
+ cmp 1,d0
+ beq 1f
  mov 56817,d0                     /* 0xddf1: AE BKT, the frames */
- mov 0,a0
- clr d1
- call ep7_prop_get,[d2,d3],12
+ call bk_k,[d2,d3],12
  extbu d0
  ret [d2,d3],12
 1:
  clr d0
  ret [d2,d3],12
+
+bk_k:                             /* call bk_k,[d2,d3],12: prop_get of the key d0 (d1 0, a0 0) */
+ mov 0,a0
+ clr d1
+ jmp ep7_prop_get
 bk_end:
 
  .section .bkg,"ax"

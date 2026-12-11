@@ -15,6 +15,10 @@ and not used outside AP.
     ends with the bracket;
   - the exposure code's two reads of the EV step and the take parameters' one call bk_evs: while the menu's bracket is on, the exposure is
     snapped to a step the bracket's step fits (1/3 EV for 0.3 and 0.7, 1/2 EV for 0.5) whatever EV Step is set to;
+  - AE BKT and Focus BKT are exclusive: while Focus BKT (860) is On, bk_on reports no AE bracket, so the exposure code,
+    the EV-step snap and the burst end all run as without AE BKT (Focus BKT wins when both are On on the page);
+  - use: in a sequential drive, hold the shutter button down until the bracket's last frame (stock behaviour: letting
+    it go ends the burst); in single drive, one press per frame;
   - Custom Menu C2 lists Bracketing (605; On opens the stock Bracketing page, screen (14, 31)): the C pages' records
     of row 271 (a row the pages carry and this body does not list; both menu trees) become the row of 605 with the
     literal label "Bracketing" (.bkl) in every language, the stock help and Off / On lists, the inline entry of row 271 in the pages' list A and in the viewer's

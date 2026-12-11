@@ -85,7 +85,10 @@ def main():
             t = sy['bk_get'] + m.start() + struct.unpack('<h', code[m.start() + 1:m.start() + 3])[0]
             tg[t] = tg.get(t, 0) + 1
     st = sy['bk_set'] - sy['bk_get'], sy['bk_evs'] - sy['bk_get']
-    if tg != {BK.PROP_GET: 6, BK.PROP_SET: 1, sy['bk_on']: 3} or code.count(b'\xfc\x83' + struct.pack('<I', BK.ABORTW)) != 1 \
+    kb = rd(sy['bk_k'], 8)                            # bk_k: mov 0,a0; clr d1; jmp prop_get
+    if kb[:4] != b'\x90\x00\x04\xdc' or sy['bk_k'] + 3 + struct.unpack('<i', kb[4:8])[0] != BK.PROP_GET:
+        fail(f'C: bk_k {kb.hex()}')
+    if tg != {BK.PROP_GET: 2, BK.PROP_SET: 1, sy['bk_on']: 3, sy['bk_k']: 5} or code.count(b'\xfc\x83' + struct.pack('<I', BK.ABORTW)) != 1 \
             or sum(code.count(x) for x in (b'\xfc\x81', b'\xfc\x82', b'\xfc\x83')) != 1 or not st[0] < code.find(b'\xfc\x83') < st[1]:
         fail(f'C: the code ({tg})')
     print(f'C ok ({len(BK.SITES)} + 1 + {len(BK.EVSITES)} sites, {len(code)} B of code)')
