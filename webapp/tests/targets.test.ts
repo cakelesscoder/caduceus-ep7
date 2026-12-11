@@ -14,7 +14,7 @@ describe('export target registry', () => {
   it('has unique ids, the E-P7 default, the recipe card and disabled placeholders with port docs', () => {
     expect(new Set(TARGETS.map((t) => t.id)).size).toBe(TARGETS.length);
     expect(DEFAULT_TARGET).toBe('ep7-caduceus');
-    expect(TARGETS.filter((t) => t.status === 'ready').map((t) => t.id)).toEqual(['ep7-caduceus', 'om3-caduceus', 'recipe-card']);
+    expect(TARGETS.filter((t) => t.status === 'ready').map((t) => t.id)).toEqual(['ep7-caduceus', 'om3-caduceus', 'em5ii-caduceus', 'recipe-card']);
     const soon = TARGETS.filter((t) => t.status === 'soon');
     expect(soon.map((t) => t.doc!.split('/').pop())).toEqual(['PORT_EM10IV.md', 'PORT_CANON_1100D.md']);
     for (const t of soon) {
@@ -37,6 +37,18 @@ describe('export target registry', () => {
     const bad = blankLook('colour', 'Bad'); bad.hue[0] = 9;
     expect(targetById('ep7-caduceus').supports(bad)).toMatch(/hue/);
     expect(targetById('ep7-caduceus').supports(LIB.looks[0])).toBe(true);
+  });
+
+  it('E-M5 Mark II target = E118MOD/LOOKS.BIN, byte-identical to E-P7 LOOKS.BIN', () => {
+    const [f, ...rest] = targetById('em5ii-caduceus').export(LIB);
+    const [ep7File] = targetById('ep7-caduceus').export(LIB);
+    expect(rest).toEqual([]);
+    expect(f.name).toBe('E118MOD/LOOKS.BIN');
+    expect(hex(f.data)).toBe(hex(ep7File.data));
+    expect(hex(f.data)).toBe(hex(encodeLooksBin(LIB)));
+    const bad = blankLook('colour', 'Bad'); bad.hue[0] = 9;
+    expect(targetById('em5ii-caduceus').supports(bad)).toMatch(/hue/);
+    expect(targetById('em5ii-caduceus').supports(LIB.looks[0])).toBe(true);
   });
 });
 

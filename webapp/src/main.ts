@@ -13,7 +13,7 @@ import { decodeLookCode, decodePackCode, encodeLookCode, encodePackCode, isPackC
 import { makeZip } from './zip';
 import { namesBin } from './om3names';
 import { COLORS, OM3, PER, SHARP, profilesBin, sharpLabel, validateBank, type Fw as Om3Fw } from './om3';
-import { CAMERAS, type Cam } from './cameras';
+import { CAMERAS, type Cam, type CameraProfile } from './cameras';
 import { OM3_FWS, OM3_REPO, decodeOm3Code, isOm3Code, looksBinImport, om3Fw, om3LinkBank, om3LinkLook, om3PreviewLook, packToBank, setOm3Fw } from './targets/om3';
 import { rrpreset } from './rapidraw';
 import { TARGETS, targetById } from './targets';
@@ -235,7 +235,7 @@ function shell() {
           h('button', { class: 'ghost', onclick: pasteDialog }, 'Paste code'),
           h('button', { class: 'ghost', onclick: sharePack }, 'Share pack')),
         h('span', { class: 'tb-group' },
-          h('button', { class: 'ghost', onclick: () => (CAM === 'om3' ? om3InstallDialog() : installDialog()) }, 'Install firmware'),
+          h('button', { class: 'ghost', onclick: () => (CAM === 'om3' ? om3InstallDialog() : cam().port ? portInstallDialog() : installDialog()) }, 'Install firmware'),
           h('button', { class: 'ghost', onclick: aboutDialog }, 'About'))),
       h('div', { class: 'top-end' },
         h('button', { id: 'fw-btn', class: 'cam-chip', title: 'Your camera and firmware', onclick: () => setupDialog() }, ...fwChip()),
@@ -270,7 +270,7 @@ function renderAll() {
 const SLOT_SHORT = (s: SlotName) => (s.startsWith('COLOR') ? 'C' : 'M') + s.slice(-1);
 /** Can look `l` go in starter slot `s`? COLOR slots take colour looks; MONO slots take any look without a tone. */
 const slotOk = (s: SlotName, l: Look) => (s.startsWith('COLOR') ? l.kind !== 'mono' : !hasTone(l));
-const slotsVisible = () => CAM !== 'om3';   // BUNDLES.BIN starter slots are an E-P7 file
+const slotsVisible = () => CAM === 'ep7';   // BUNDLES.BIN starter slots are an E-P7 file
 
 function renderList() {
   const el = $('#list');
@@ -1693,7 +1693,7 @@ let CAM: Cam = 'ep7';
 const cam = () => CAMERAS[CAM];
 /** The camera chip: "Camera: " is dropped on narrow screens. */
 const fwChip = () => { const [a, b] = fwLabel().split(': '); return [h('span', { class: 'cam-pre' }, `${a}: `), b]; };
-function fwLabel() { return CAM === 'om3' ? 'Camera: OM-3' : `Camera: E-P7, v0.${firmware()}${firmware() === FW_LATEST ? '+' : ''}`; }
+function fwLabel() { return CAM === 'om3' ? 'Camera: OM-3' : cam().port ? `Camera: ${cam().short}` : `Camera: E-P7, v0.${firmware()}${firmware() === FW_LATEST ? '+' : ''}`; }
 function saveSetup(cam: Cam, fw?: Fw) {
   CAM = cam;
   if (fw) setFirmware(fw);
@@ -1706,7 +1706,7 @@ function saveSetup(cam: Cam, fw?: Fw) {
   renderAll();
 }
 function setupDialog(first = false) {
-  const on = (cam: Cam, fw?: Fw) => (cam === CAM && (cam === 'om3' || fw === firmware()) ? 'primary' : '');
+  const on = (cam: Cam, fw?: Fw) => (cam === CAM && (cam !== 'ep7' || fw === firmware()) ? 'primary' : '');
   const row = (label: string, help: string, cam: Cam, fw?: Fw) => h('div', { class: 'ex-row' },
     h('div', {}, h('b', {}, label), h('p', { class: 'help' }, help)),
     h('button', { class: on(cam, fw), onclick: () => { saveSetup(cam, fw); dlg.close(); } }, 'Use this'));
@@ -1717,6 +1717,7 @@ function setupDialog(first = false) {
     ...FW_OPTIONS.map(([f, label, help]) => row(label, help, 'ep7', f)),
     h('h3', {}, 'OM SYSTEM OM-3'),
     row('Caduceus for OM-3 v0.19 or later', 'Exports OM3MOD/LOOKS.BIN and NAMES.BIN (choose your firmware version on export). The firmware is a separate project: never use E-P7 firmware on an OM-3.', 'om3'),
+    ...PORTS.flatMap(([id, p]) => [h('h3', {}, p.name), row(`${p.by}'s Caduceus port`, p.help, id)]),
     h('p', { class: 'help' }, 'Other bodies have their own community ports: ', h('a', { href: `${GH}/blob/main/docs/BODIES.md`, target: '_blank', rel: 'noopener' }, 'see where each one stands'), '.'));
   const dlg = modal(first ? 'Welcome to the Caduceus Control Panel' : 'Your camera', body);
 }
@@ -1726,8 +1727,8 @@ function loadSetup() {
   const q = new URLSearchParams(location.search).get('camera');
   const f = Number(v) as Fw;
   if (v !== null && FW_OPTIONS.some(([x]) => x === f)) setFirmware(f);
-  if (q === 'om3' || q === 'ep7') saveSetup(q);
-  else if (cam === 'om3' || cam === 'ep7') { CAM = cam; $('#fw-btn').replaceChildren(...fwChip()); }
+  if (isCam(q)) saveSetup(q);
+  else if (isCam(cam)) { CAM = cam; $('#fw-btn').replaceChildren(...fwChip()); }
   else setupDialog(true);                              // first visit, or set up before the camera choice existed
 }
 function aboutDialog() {
@@ -1740,6 +1741,7 @@ function aboutDialog() {
     h('h3', {}, 'Your camera'),
     row('Olympus PEN E-P7', 'cakelesscoder', GH),
     row('OM SYSTEM OM-3', 'androidfanman', OM3_REPO),
+    ...PORTS.map(([, p]) => row(p.name, p.by, p.repo)),
     h('p', { class: 'help' }, 'Other bodies have their own community ports, each with its own install guide and bug reports: ',
       link('https://github.com/Meghnus/om10mi-mods', 'E-M10 Mark I'), ' (Meghnus), ',
       link('https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more', 'E-M1 Mark II'), ' (emudojo, in progress), ',
@@ -1749,6 +1751,41 @@ function aboutDialog() {
       'Never flash one body\'s firmware on another. ', link(`${GH}/blob/main/docs/BODIES.md`, 'See where each one stands'), '.'),
     h('h3', {}, 'Credits'),
     h('p', {}, 'Inspired by ', link('https://www.reddit.com/user/fischgurke/', 'u/fischgurke'), '\'s PEN-F HSL firmware mod, and built on the PEN-F research in ', link('https://github.com/fishcu/oly_fw_analysis', 'fishcu/oly_fw_analysis'), '. ', link(`${GH}#credits`, 'Full credits'), '.')));
+}
+/** Community ports in the camera chooser (profiles with `port` in cameras.ts). */
+const PORTS = (Object.entries(CAMERAS) as [Cam, CameraProfile][]).flatMap(([id, c]) => (c.port ? [[id, c.port] as const] : []));
+const isCam = (c: string | null): c is Cam => c !== null && Object.prototype.hasOwnProperty.call(CAMERAS, c);
+function portInstallDialog() {
+  const p = cam().port!;
+  modal(`Install Caduceus for the ${cam().short}`, h('div', { class: 'export' },
+    h('p', { class: 'warn' }, h('b', {}, 'Unofficial, experimental firmware. '), `Flashing can brick your camera; you do this at your own risk. Never use E-P7 firmware on an ${cam().short}.`),
+    h('p', {}, `The ${cam().short} firmware is its own community project by ${p.by}, in the Caduceus family. Follow its guide to install it, then export your looks here with the camera set to ${cam().short}.`)),
+  [h('a', { class: 'btn primary', href: p.repo, target: '_blank', rel: 'noopener' }, 'Open its repo')]);
+}
+/** Export for a community port: the files its target writes, plus the pack file. */
+function portBody(): HTMLElement {
+  const p = cam().port!, t = targetById(p.target);
+  const probs = validatePack({ ...S.pack, slots: {} });
+  const fname = (S.pack.name || 'pack').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'pack';
+  const btn = h('button', {
+    class: 'primary',
+    disabled: probs.length > 0,
+    onclick: () => {
+      let files: { name: string; data: Uint8Array }[];
+      try { files = t.export(S.pack) as { name: string; data: Uint8Array }[]; } catch (e) { toast(e instanceof PackError ? 'Fix the problems listed first' : (e as Error).message, 'err'); return; }
+      files.push({ name: `${fname}.caduceus.json`, data: new TextEncoder().encode(JSON.stringify({ ...exportable(S.pack), schema: PACK_SCHEMA }, null, 1) + '\n') });
+      download(`${fname}-card.zip`, makeZip(files), 'application/zip');
+    },
+  }, 'Download .zip');
+  return h('div', { class: 'export' },
+    h('p', {}, t.note),
+    probs.length
+      ? h('div', { class: 'problems-box' }, h('b', {}, `${probs.length} problem(s) block the export:`),
+        h('ul', { class: 'problems' }, ...probs.slice(0, 12).map((q) => h('li', {}, fmtProblem(q)))))
+      : null,
+    h('p', { class: 'help' }, 'Copy the folder in the zip to the root of the card. The zip also holds the pack file, to open here later. Install guides and bug reports: ',
+      h('a', { href: p.repo, target: '_blank', rel: 'noopener' }, `${p.by}'s repo`), '.'),
+    btn);
 }
 function om3InstallDialog() {
   modal('Install Caduceus for OM-3', h('div', { class: 'export' },
@@ -1804,6 +1841,7 @@ const STORE_TARGET = 'caduceus.target';
 // The camera is chosen in setupDialog; this older per-export selector stays off.
 const SHOW_CAMERA_SELECTOR = false;
 function exportDialog() {
+  if (!SHOW_CAMERA_SELECTOR && cam().port) { modal(`Export for the ${cam().short}`, portBody()); return; }
   if (!SHOW_CAMERA_SELECTOR) { modal(CAM === 'om3' ? 'Export for the OM-3' : 'Export', CAM === 'om3' ? om3Body() : h('div', { class: 'export' }, ep7Body())); return; }
   let target = targetById((() => { try { return localStorage.getItem(STORE_TARGET); } catch { return null; } })());
   const sel = h('select', {

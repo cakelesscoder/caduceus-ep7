@@ -3,8 +3,10 @@
 import { OM3, OM3_ARTS } from './om3';
 import type { Look } from './pack';
 
-export type Cam = 'ep7' | 'om3';
+export type Cam = 'ep7' | 'om3' | 'em5ii';
 export interface CameraProfile {
+  /** Set for community ports (not E-P7/OM-3): listed in the camera chooser and exported through `target` (src/targets). */
+  port?: { name: string; by: string; repo: string; target: string; help: string };
   short: string;
   hl: number; sat: number; wb: number;     // hue and light; saturation; WB shift
   mono: boolean; tints: boolean; lensCorrection: boolean;
@@ -17,4 +19,7 @@ export interface CameraProfile {
 export const CAMERAS: Record<Cam, CameraProfile> = {
   ep7: { short: 'E-P7', hl: 7, sat: 5, wb: 7, mono: true, tints: true, lensCorrection: true, arts: ['off', 'star_light', 'pin_hole'], settings: false, lookNr: false, lookHw: true, halo: true },
   om3: { short: 'OM-3', hl: OM3.hl, sat: OM3.sat, wb: OM3.wb, mono: false, tints: false, lensCorrection: true, arts: OM3_ARTS, settings: true, lookNr: true, lookHw: false, halo: true },
+  em5ii: { short: 'E-M5 II', hl: 7, sat: 5, wb: 7, mono: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
+    port: { name: 'Olympus OM-D E-M5 Mark II', by: 'yogihybo', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', target: 'em5ii-caduceus',
+      help: 'For the E-M5 II fw 4.1 port. Exports E118MOD/LOOKS.BIN. The firmware is a separate project: never use E-P7 firmware on an E-M5 II.' } },
 };
