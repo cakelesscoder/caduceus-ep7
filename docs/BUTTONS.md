@@ -232,6 +232,30 @@ table. The picker labels by value from the shared list `0x611baf8c`, and keeps g
 - Right-row title (item records `0x611bf7c4`, `0x611ccf30`): kind 4 → kind 5 text "Right Fn" (`0x61242ff0`).
 - ISO-only (code 6) has no entry in the value label list, so it is not offered. ISO/WB is.
 
+## 4e. Keystone on a button: short press, long press, and what it locks
+
+Camera (E-P7, 2026-12-12, Keystone on the lens L-Fn button; the body buttons run the same code):
+
+- **Short press** shows the adjustment screen and, if Keystone was off, switches it on (setting 685 = 1). The next
+  short press only hides the screen: **Keystone stays on**.
+- **Long press** switches Keystone off. The lens sends press and release only; the hold of about a second arrives
+  as one press and one release, and the body makes the long press of it.
+- While Keystone is on the drive is locked (the down arrow does not open the drive list), and in Shooting Menu 2
+  Multiple Exposure, the interval timer and anti-shock are greyed. The state is stored: it survives a power cycle
+  and a firmware change, and ends with the long press or a reset.
+
+Code [V]:
+- Action 32 (function code 686) in the first key handler (`0x60ce126b`) calls the toggle `0x60cc8f0c`: in the
+  adjustment view it leaves the view (`0x60cc91c7`), else it enters (`0x60cc91fd`, which sets 685 and 686 to 1 through
+  `0x60cc8e76` / `0x60cc8e69` if 685 was 0).
+- Action 32 in the second key handler (`0x60ce12e2`) calls `0x60cc8edb`: with 685 = 1 it leaves the view if shown
+  and clears 685 and 686 (`0x60cc8e8f` / `0x60cc8e83`). [I] that handler is the long press's.
+- Menu grey-out predicate 27 (`0x60829680`, setting 685 == 1) is in the condition lists of rows 267, 478 and 5011.
+
+Other locks of the same rows, for telling them apart [V]:
+- Image Stabiliser (157): predicate 60 (`0x6082969b`), the drive (3281) is 36, High Res.
+- The drive (3281): settings rule `{44 == 0, 478 == 1}`, interval shooting on, maps every value to single.
+
 ## 5. Other bodies and community work
 
 - **[W]** Web search did not return the E-P7 manual's Button Function table. One review says only the ◉ and
