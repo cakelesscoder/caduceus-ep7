@@ -5630,6 +5630,16 @@
    "source": "docs/SD_V2_CRASH.md"
   },
   {
+   "addr": "0x60618907",
+   "name": "dcf_request",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "a0 parameters (u16 +0 = 0x2000 | sub-code); `call ..,[d2,d3,a2,a3],36`",
+   "notes": "Dispatches the sub-code (0..10) through dcf_request_table; FILECLBK's class-0 handler 0x6062fe7c maps codes 0x30..0x3a to sub-codes (0x32 -> 1, 0x33 -> 2, 0x34 -> 3, 0x35 -> 5, 0x36 -> 6, 0x37 -> 7, 0x38..0x3a -> 8..10)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x60618b53",
    "name": "card_mount_dcf_init",
    "kind": "func",
@@ -5650,6 +5660,16 @@
    "source": "docs/RE_SETTINGS.md §6"
   },
   {
+   "addr": "0x6061975f",
+   "name": "dcf_new_file",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "C",
+   "sig": "a0 the request's parameters, d0 1, a1 0",
+   "notes": "DCF request sub-code 1 (FILECLBK code 0x32 \"new file\"): the next folder / file number (dcf_next_file_number), a folder above 999 refused (2562), the new node to the parameters' +24 with the folder / number at its +36 / +38",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x6061a71e",
    "name": "fs_appevent_qid",
    "kind": "data",
@@ -5658,6 +5678,56 @@
    "sig": "",
    "notes": "FS library holds appevent queue id (+28); posts via 0x6061aace/0x6061aaeb -> 0x6061aa93 -> 0x600514b6(-1)",
    "source": "docs/REVIEW_SD_V2.md"
+  },
+  {
+   "addr": "0x6061a9de",
+   "name": "prm_dcfnum_folder_get",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "Property 0xA142 (PRM_DCFNUM_FOLDER) through 0x6061a9b0 (the largest of n indices of a key)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061a9ef",
+   "name": "prm_dcfnum_file_get",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "Property 0xA152 (PRM_DCFNUM_FILE). Console: 100 / 1 across shots while the files counted on (not the numbering source there)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061aa00",
+   "name": "prm_dcfnum_folder_set",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "d0 index, d1 value; `call ..,[d2],8`",
+   "notes": "prop_set of 0xA142",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061aa17",
+   "name": "prm_dcfnum_file_set",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "d0 index, d1 value; `call ..,[d2],8`",
+   "notes": "prop_set of 0xA152; 0x6061a852 resets both to 100 / 1",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061b540",
+   "name": "dcf_next_file_number",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "C",
+   "sig": "d0 card, d1, a0 / a1 outs (folder, file)",
+   "notes": "Called from dcf_new_file: the larger of the current folder's highest number + 1 (the card's file list, 0x6061ab89) and, in one mode, PRM_DCFNUM_FILE + 1; checks the folder's maximum 0x60618748",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0x6061d46c",
@@ -5697,6 +5767,26 @@
    "confidence": "C",
    "sig": "`mov (12,sp),d0; and -65536,d0`",
    "notes": "FILECLBK after a request is received: (12,sp) its code, (16,sp) its parameters. Class 0 codes 0x30..0x3a go through the table 0x6070a364; 0x32 is \"new file\" (the parameters' +24 is the new file's node by the next request), 0x33 ends a file's saving",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6063046d",
+   "name": "con_file",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "d0 argc, a0 argv",
+   "notes": "Console command `file`: mount, umount, format, pwd, cd, ls, rm, rmdir, mkdir, chmod, cat, ..., formatex, filetest, ...; unknown sub-commands go to fileif_test_main. Destructive sub-commands among them",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60633979",
+   "name": "con_file_filetest",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "",
+   "notes": "`file filetest`: creates C:\\TESTFILE.BIN (16384 B), reads it, sets its attribute, deletes it (camera)",
    "source": "docs/HIGH_RES.md"
   },
   {
@@ -5778,6 +5868,16 @@
    "sig": "a0, d0 off, d1 whence (2 SET, 0 CUR, 1 END); `[d2,d3,a2,a3],20`",
    "notes": "Impl 0x6064610d; size handle+268, pos +308",
    "source": "docs/SD_BUNDLES.md"
+  },
+  {
+   "addr": "0x606367b4",
+   "name": "fileif_test_main",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "d0 argc, a0 argv",
+   "notes": "`file if <sub>`: status, mount, umount, format, size, attr, read, write, path, del, mkdir, cp, ..., remain, dump, ... `file if remain 0` prints PRM_DCFNUM_FOLDER / PRM_DCFNUM_FILE (read-only, camera)",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0x60643765",
@@ -5898,6 +5998,16 @@
    "sig": "task 37 entry",
    "notes": "prio 55, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x607084cc",
+   "name": "dcf_request_table",
+   "kind": "table",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "11 x handler",
+   "notes": "dcf_request's sub-codes 0..10; 1 -> 0x606189d1 (dcf_new_file)",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0x6070a364",
@@ -10728,6 +10838,16 @@
    "sig": "u8 index, busy bytes +1.., keys 0xa27409ec+8n, records 0xa27409fc+300n",
    "notes": "CPU0 <-> CPU2 REC messages",
    "source": "docs/RE_CAPTURE.md §1"
+  },
+  {
+   "addr": "0xa2787078",
+   "name": "dcf_drive_states",
+   "kind": "data",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "1496 B a card",
+   "notes": "+4 u16 the current folder number (100 for 100OLYMP), +6 u16 the next file number the camera gives a file: a normal shot raises it by one (console: 0x333 -> 0x334 -> 0x335 over three shots); 1 for an empty folder (set at 0x60618777, 0x6061970f). The blob's merged High Res / ND file takes it and raises it by one",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0xa2a78000",
