@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1080 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1092 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -1130,7 +1130,14 @@ fileif API in section 4. From an ordinary CPU0 task each call is a synchronous R
 | `0x605b7780` | cb_zero | func | V | jmp from sd_load_block_site, a0 = block or 0; ends `jmp 0x605b74a9` (a block) or `jmp 0x605b74a6` (none) | Ours (clean_boot, sec 3, 33 B in place of halation h2's hl_pc, which h6 left unused): replays the three displaced instructions and clears the block's 1024 B with byte stores, so no mark or pointer of an earlier session (DRAM keeps its contents through a crash-restart) is ever read from P. No call, no stack; every register but a1 (loaded two instructions on) and the flags are as without it | docs/GRAIN_HANG.md |
 | `0x60613000` | fs_library | data | V | 0x60613000-0x60650000 | FS library (no calls into section 5) | docs/SD_BUNDLES.md |
 | `0x60615edf` | dcf_node_path | func | C | a0 node, a1 buffer | Writes the path of a DCF file node (in the drive states at 0xa2787078, its directory at +8) to the buffer | docs/HIGH_RES.md |
+| `0x60618907` | dcf_request | func | V | a0 parameters (u16 +0 = 0x2000 \| sub-code); `call ..,[d2,d3,a2,a3],36` | Dispatches the sub-code (0..10) through dcf_request_table; FILECLBK's class-0 handler 0x6062fe7c maps codes 0x30..0x3a to sub-codes (0x32 -> 1, 0x33 -> 2, 0x34 -> 3, 0x35 -> 5, 0x36 -> 6, 0x37 -> 7, 0x38..0x3a -> 8..10) | docs/HIGH_RES.md |
 | `0x60618b53` | card_mount_dcf_init | func | V |  | Card mount sequence (dcfnum.c); last step card_param_csv_load 0x6061907a | docs/RE_SETTINGS.md §6 |
+| `0x6061975f` | dcf_new_file | func | C | a0 the request's parameters, d0 1, a1 0 | DCF request sub-code 1 (FILECLBK code 0x32 "new file"): the next folder / file number (dcf_next_file_number), a folder above 999 refused (2562), the new node to the parameters' +24 with the folder / number at its +36 / +38 | docs/HIGH_RES.md |
+| `0x6061a9de` | prm_dcfnum_folder_get | func | V | `call ..,[],4` -> d0 | Property 0xA142 (PRM_DCFNUM_FOLDER) through 0x6061a9b0 (the largest of n indices of a key) | docs/HIGH_RES.md |
+| `0x6061a9ef` | prm_dcfnum_file_get | func | V | `call ..,[],4` -> d0 | Property 0xA152 (PRM_DCFNUM_FILE). Console: 100 / 1 across shots while the files counted on (not the numbering source there) | docs/HIGH_RES.md |
+| `0x6061aa00` | prm_dcfnum_folder_set | func | V | d0 index, d1 value; `call ..,[d2],8` | prop_set of 0xA142 | docs/HIGH_RES.md |
+| `0x6061aa17` | prm_dcfnum_file_set | func | V | d0 index, d1 value; `call ..,[d2],8` | prop_set of 0xA152; 0x6061a852 resets both to 100 / 1 | docs/HIGH_RES.md |
+| `0x6061b540` | dcf_next_file_number | func | C | d0 card, d1, a0 / a1 outs (folder, file) | Called from dcf_new_file: the larger of the current folder's highest number + 1 (the card's file list, 0x6061ab89) and, in one mode, PRM_DCFNUM_FILE + 1; checks the folder's maximum 0x60618748 | docs/HIGH_RES.md |
 | `0x6062fc44` | FILECLBK | func | V | task 16, prio 55, stack 0x1000 | Dispatch by class: 0x0000xxxx low-level (unmount 18, mount 97, sector read 83, table 0x6070a410), 0x0001xxxx fileif | docs/SD_BUNDLES.md |
 | `0x6062fc77` | fileclbk_request_site | site | C | `mov (12,sp),d0; and -65536,d0` | FILECLBK after a request is received: (12,sp) its code, (16,sp) its parameters. Class 0 codes 0x30..0x3a go through the table 0x6070a364; 0x32 is "new file" (the parameters' +24 is the new file's node by the next request), 0x33 ends a file's saving | docs/HIGH_RES.md |
 | `0x60634a81` | FILEFGND | func | V | task 17 | Driver completions; never block here | this atlas (descriptor), docs/SD_BUNDLES.md |
@@ -1142,6 +1149,7 @@ fileif API in section 4. From an ordinary CPU0 task each call is a synchronous R
 | `0x60635243` | fseek | func | C | a0, d0 off, d1 whence (2 SET, 0 CUR, 1 END); `[d2,d3,a2,a3],20` | Impl 0x6064610d; size handle+268, pos +308 | docs/SD_BUNDLES.md |
 | `0x60643765` | fileif_classify | func | V | -> 0 direct / 1 RPC / 2 other CPU | Direct in FILECLBK and task listed at 0xa2786068 | docs/SD_BUNDLES.md |
 | `0x60646851` | drive_letter | func | V |  | Drive 0 = C: (adds 67) | docs/SD_BUNDLES.md |
+| `0x607084cc` | dcf_request_table | table | V | 11 x handler | dcf_request's sub-codes 0..10; 1 -> 0x606189d1 (dcf_new_file) | docs/HIGH_RES.md |
 | `0x6070a364` | fileclbk_class30_table | table | V | 11 x handler (codes 0x30..0x3a) | Used by FILECLBK's class-0 handler 0x6062fe7c: most set a sub-code (0x2000 \| n) in the parameters and call the DCF request 0x60618907 | docs/HIGH_RES.md |
 | `0x60765cc8` | fopen_w_precedent | func | V |  | Section-5 app code opens with "w" | docs/LOOK_PICKER.md |
 | `0x6077d590` | media_status_set | func | V | d0 media type, d1 status (0xF000 MOUNT OK); ret [d2],20 | Called by 0x60863da7 (0x60863e90, dead for our use) | docs/SD_BUNDLES.md, docs/REVIEW_v04.md |
@@ -1153,6 +1161,7 @@ fileif API in section 4. From an ordinary CPU0 task each call is a synchronous R
 | `0x6143a5a6` | fm_check | func | V | a3 = L (file), d3 = size -> d0 0 valid; [d2,d3,a2,a3],20 | Ours (fm_core): header template, CRC (bytes 0..15, 20..end), per-record range table 0..44, class/mask, tint, name rule (NUL tail to +63). Unchanged in v0.32: ls_sc hands it a file whose +61/+62 are already 0 | patches/looks_split |
 | `0x6143a688` | fm_crc | func | V | d0 running CRC, a0 data, d1 length > 0 -> d0; [d2,d3],8; keeps a1 | Ours (fm_core): bitwise CRC-32 (0xedb88320), no table. Also called by ls_sc and plugin_loader | patches/looks_split |
 | `0x61fa8fb8` | media_status_words | data | V | +0/+8/+10/+18 | Mount status per medium | docs/SD_BUNDLES_V2.md |
+| `0xa2787078` | dcf_drive_states | data | V | 1496 B a card | +4 u16 the current folder number (100 for 100OLYMP), +6 u16 the next file number the camera gives a file: a normal shot raises it by one (console: 0x333 -> 0x334 -> 0x335 over three shots); 1 for an empty folder (set at 0x60618777, 0x6061970f). The blob's merged High Res / ND file takes it and raises it by one | docs/HIGH_RES.md |
 
 ## 11. Movie
 
