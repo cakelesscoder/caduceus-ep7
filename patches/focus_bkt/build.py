@@ -10,12 +10,23 @@ with the focus unchanged.
   - the three reads of key 0x96e2 call fb_get (fb.s.in) in place of prop_get, the planner's own one fb_cal: with
     Bracketing and Focus BKT on they get the menu's shots clamped to 3..15, for every lens (v0.37.1: an Olympus lens
     does not bracket by itself either; v0.37 left it out and its frames did not move);
-    with more than 15 shots fb_cal ends the burst after the 15th frame through the take sequencer's abort bit;
+    on a bracket's first frame fb_cal sets the capture sequence's frame count (_bracketMaxShootCount, which the
+    sequence leaves at 8: camera, 10, 20 and 30 shots ended after 8) to the menu's shots, 3..255, and it gives the
+    planner the count 16;
+  - the planner's path for a count outside 3..15 (0x60660098: log, 15, build) goes to its output tail: no tables
+    for fb_cal's 16. The stock bracket drive (0x6065fbd6) runs before every frame in silent sequential H, also in
+    P / A / S / M, and not in sequential L (camera). With the
+    tables it goes to the frame's target, and the planner lays its targets out so that they end at the lens's
+    infinity limit if they would pass it (camera: 15 planned frames from 4061 went to 4450 and then down in 85s to
+    infinity 3432). Without them (label 0 = 0) it steps down from the lens position by the planner's step, as far
+    as the lens's end stop, which is past infinity (camera: 4171 down in 85s to 3321, then 3260);
+  - fb_st works out the frames from the focus point down to infinity, the last one at infinity, and fb_lim keeps the
+    frame count at or below them and makes the step before that last frame the rest;
+  - where the stock drive has not run by a bracket's second frame (its first pulse 0x622beb32 still the reset's
+    0x8000), fb_cal posts the frame's step itself (fb_dx: an FCS drive request as the stock drive posts it, one step
+    towards infinity, not past it, skipped while the channel is busy);
   - the planner's step (0x622beb2e, pulses: a lens-derived base x the differential) is at least differential x the
     lens's |near - infinity| range / 64 (fb_st at the store 0x60660083): with an OM 14-42 EZ the base is about 1 pulse;
-  - from a bracket's second frame on, fb_cal posts one drive step towards infinity (fb_dx: an FCS drive request as
-    the stock bracket drive posts it, not past infinity, skipped while the channel is busy). In P / A / S / M the
-    stock per-frame drive (TAKE_FOCUS 0x603) is never sent, so without this the lens stayed put (camera, v0.37.1 tests);
   - the planner's table of frames before and after the focus point (per frame count) becomes 0 before, all after:
     the first frame at the focus point, the rest towards infinity, as Focus BKT;
   - the Focus BKT page (2CNL kind 124) has a transition on the row of the focus differential (865), whose stock
@@ -62,6 +73,10 @@ FBU = (0x607d6e08, 0x607d6ef8)                     # .fbu and the page's list B;
 CLAIM = (0x607d6e00, 0x607d6f00)
 STSITE, STOLD = 0x60660083, bytes.fromhex('fc8b2eeb2b62')   # the planner: movhu d2,(STEPW) (its step, frame 0)
 STEPW = 0x622beb2e
+MAXW = 0x61facce8                                  # u16 _bracketMaxShootCount: the capture sequence ends a bracket at this many frames
+FBASE = 0x622beb32                                 # u16: the stock bracket drive's first pulse, 0x8000 from the planner's reset
+NFR, REST = 0x622beb10, 0x622beb12                 # the planner's first two table targets (u16), 0 from its reset
+BSITE, BOLD, TAIL = 0x60660098, bytes.fromhex('850346042d'), 0x6066029f   # the planner: a count outside 3..15; its output tail
 PLANNER = (0x6065ff16, 0x60660428)                   # fcs_calc_focus_bracket_info
 FBX = (0x601e09e8, 0x601e0b30)                     # .fbx: halation h2's dead `.text` tail, after high_res's .pld (to 0x601e09e6)
 SVC = dict(ep7_lrec=0x601f0120, ep7_fbusy=0x601ffcb8, ep7_fdrv=0x601ffd57)   # lens record; FCS channel busy; FCS drive request                   # dead `sdk api` handlers, after ae_bkt's claim
@@ -70,7 +85,7 @@ PIN = (0x601e1176, 'fcccb1f60000')                # lv_art's `mov 0xf6b1,d0`: it
 
 
 def build_code():
-    src = (HERE / 'fb.s.in').read_text().replace('{done}', hex(DONE)).replace('{abortw}', hex(BK.ABORTW)) \
+    src = (HERE / 'fb.s.in').read_text().replace('{done}', hex(DONE)).replace('{maxw}', hex(MAXW)).replace('{bsite}', hex(BSITE)).replace('{base}', hex(FBASE)).replace('{nfr}', hex(NFR)).replace('{rest}', hex(REST)) \
         .replace('{stepw}', hex(STEPW)).replace('{stsite}', hex(STSITE))
     out, sy, _ = ST.assemble(src, dict(ep7_prop_get=PROP_GET, ep7_is_oly=IS_OLY, ep7_sid_get=SID_GET, ep7_sid_set=SID_SET,
                                        ep7_stback=STSITE + 6, **SVC),
@@ -174,7 +189,15 @@ def apply(spec):
         t = args.split(',')[0] if args else ''
         if t.startswith('0x') and ' ' not in t and STSITE < int(t, 16) < STSITE + 6:
             raise SystemExit(f'{a:#x} branches into the planner\'s step store ({op} {args})')
-    put(FBX[0], out['.fbx'], f'.fbx ({len(out[".fbx"])} B, section 1, halation h2\'s dead .text tail): fb_st, fb_dx')
+    put(FBX[0], out['.fbx'], f'.fbx ({len(out[".fbx"])} B, section 1, halation h2\'s dead .text tail): fb_st, fb_lim, fb_dx')
+    if im[BSITE - BASE:BSITE - BASE + 5] != BOLD:
+        raise SystemExit(f'{BSITE:#x}: the planner\'s path for a count outside 3..15 is not as studied')
+    for a, op, args in BK.PL.SB3.disasm(im[PLANNER[0] - BASE:PLANNER[1] - BASE], *PLANNER):
+        tg = args.split(',')[0] if args else ''
+        if tg.startswith('0x') and ' ' not in tg and BSITE < int(tg, 16) < 0x606600e3 and not BSITE <= a < 0x606600e3:
+            raise SystemExit(f'{a:#x} branches into the planner\'s path for a count outside 3..15 ({op} {args})')
+    put(BSITE, b'\xdc' + struct.pack('<i', TAIL - BSITE),
+        'the focus planner, a count outside 3..15 (log, 15, build) -> jmp to its output tail: no tables for fb_cal\'s 16')
     put(STSITE, b'\xdc' + struct.pack('<i', sy['fb_st'] - STSITE) + b'\xcb',
         'the focus planner\'s step store (frame 0) -> jmp fb_st + nop: the step at least differential x |near - infinity| / 64')
     split = b''.join(struct.pack('BB', 0, n - 1) for n in range(3, 16))
@@ -190,7 +213,7 @@ def apply(spec):
     spec['grain_g2']['unused_r2'] = free
     spec['focus_bkt'] = dict(built_by=SRC, regions={'.fbc': [hex(FBC[0]), len(out['.fbc'])], '.fbn': [hex(FBN[0]), len(out['.fbn'])], '.fbx': [hex(FBX[0]), len(out['.fbx'])], '.fbu': [hex(FBU[0]), len(fbu)]},
                              claim=[hex(CLAIM[0]), hex(CLAIM[1])], list_b=hex(lb),
-                             sites=[hex(a) for a in SITES + (CALSITE, STSITE)], symbols={k: hex(v) for k, v in sy.items() if k.startswith('fb_')})
+                             sites=[hex(a) for a in SITES + (CALSITE, STSITE, BSITE)], symbols={k: hex(v) for k, v in sy.items() if k.startswith('fb_')})
     return spec
 
 

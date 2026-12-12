@@ -6,8 +6,9 @@
 BASE = the spec the layer went on, NEW = the built spec.
   R  reproducible: NEW == focus_bkt.apply(BASE).
   D  delta: every byte that differs between the BASE and NEW images lies in .fbc, .fbn, .fbu, the rel32 of one of
-     the three calls, the planner's split table or the Focus BKT page's list fields.
+     the three calls, the planner's split table, its jump for a count outside 3..15 or the Focus BKT page's list fields.
   C  the calls: the two reads of key 0x96e2 call fb_get, the planner's calls fb_cal, each `call ..,[d2,d3],12`;
+     the planner's path for a count outside 3..15 is `jmp` to its output tail;
      fb_k ends in `jmp prop_get`; .fbc and .fbn lie in r2 pieces BASE lists as unused and NEW no longer lists.
   M  the page: list B = the 3 stock transitions and {1, 865, fb_dif, 0, 0, 0}; list C = {1, 865, fb_dn, 0, 0, 0}; the
      split table gives 0 frames before and n - 1 after for n = 3..15.
@@ -42,7 +43,7 @@ def main():
     info = new['focus_bkt']
     sy = {k: int(v, 16) for k, v in info['symbols'].items()}
     reg = {k: (int(a, 16), n) for k, (a, n) in info['regions'].items()}
-    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16), (FB.STSITE, 6)]
+    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16), (FB.STSITE, 6), (FB.BSITE, 5)]
     diff = [i + BASE for i in range(len(im)) if im[i] != ib[i]]
     bad = [a for a in diff if not any(s <= a < s + n for s, n in sites)]
     if bad:
@@ -56,6 +57,8 @@ def main():
         fail('C: the planner\'s step store')
     if rd(FB.CALSITE, 7) != FB.call(FB.CALSITE, sy['fb_cal']):
         fail('C: the planner site')
+    if rd(FB.BSITE, 5) != b'\xdc' + struct.pack('<i', FB.TAIL - FB.BSITE):
+        fail('C: the planner\'s path for a count outside 3..15')
     k = sy['fb_k']
     if rd(k, 3) != bytes.fromhex('900004') or rd(k + 3, 5) != b'\xdc' + struct.pack('<i', FB.PROP_GET - (k + 3)):
         fail('C: fb_k')

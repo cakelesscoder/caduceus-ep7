@@ -2366,7 +2366,7 @@
    "subsystem": "lens",
    "confidence": "V",
    "sig": "`call ..,[d2,a2],28`, a0 a 24-B request {u8 channel, u16 code (+2), u16 pulse (+4), u8 1 (+8), u16 speed (+10), u8 20 (+12)}",
-   "notes": "Posts a focus drive request: interrupts masked, the channel's busy byte 0x621d083c + channel set, the request copied to the channel's slot, 0x621d043e = 1; an error log and no copy while the channel is busy (0x601ffcb8). The stock bracket drive 0x6065fbd6 (from TAKE_FOCUS 0x603) and focus_bkt's fb_dx post with channel 0, code 10 and an absolute pulse (camera: the lens steps)",
+   "notes": "Posts a focus drive request: interrupts masked, the channel's busy byte 0x621d083c + channel set, the request copied to the channel's slot, 0x621d043e = 1; an error log and no copy while the channel is busy (0x601ffcb8). The stock bracket drive 0x6065fbd6 posts with channel 0, code 10 and an absolute pulse (camera: the lens steps)",
    "source": "patches/focus_bkt"
   },
   {
@@ -5810,6 +5810,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6065fbd6",
+   "name": "fcs_bracket_drive",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "`ret [d2,a2,a3],120`",
+   "notes": "One bracket step, before the frame's planner call. Nothing while the done flag 0x622beb30 is set; keeps the first pulse in 0x622beb32. Label 0 (0x622beb00) not 0: goes to the table target of the frames planned (0x622beb10 + 2 x 0x622beafe). Label 0 = 0: the lens pulse (rec+40) minus the step 0x622beb2e, not below the lens's end stop (rec+22), where it sets 0x622beafd. Posts through fcs_drive_request. Camera: with the tables, frame 2 of a 15-frame plan from 4061 went to the plan's moved start; without them 4171 went down in 85s to 3321 and then 3260, 172 pulses past FocusStepInfinity 3432, and the burst ended there. It ran before every frame in silent sequential H; in sequential L the lens stayed at the focus point",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x6065fefa",
    "name": "fcs_focus_bracket_reset",
    "kind": "func",
@@ -5827,6 +5837,36 @@
    "confidence": "C",
    "sig": "a0, a1 two outs; called from 0x606a495f",
    "notes": "Plans a bracket's focus positions: runs when key 0x9331 (setting 1333, focus stacking) is 1 or key 0x96e2 (setting 1542) is non-zero; frames before / after the focus point from 0x6071688b; the step from the lens's focus table (lens record +9433, rows of 64 B, indexed by bytes +8 / +9), its value at +1764, the aperture block 0xa271c5d0 and the focus differential (key 0x9731, setting 865); positions to 0x622beb10, order to 0x622beb00, step to 0x622beb2e. Camera: with 1542 at 8 and a Panasonic lens, step 475 at differential 5, 8 positions one step apart, the lens moved",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x60660098",
+   "name": "fcs_bracket_count_invalid",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "count below 3 or above 15",
+   "notes": "Logs (line 457), takes 15 and builds. The count is the low byte of key 0x96e2's value (0x6066008f)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x606600e3",
+   "name": "fcs_bracket_build_targets",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "in fcs_calc_focus_bracket_info, frame 0, count 3..15",
+   "notes": "Writes the labels and targets: target 0 = the lens pulse (rec+36), then the frames before the focus point from the far-near side down, then the frames after it one step apart. If the last target would pass the limit rec+18 (or the first the limit rec+32) the whole series moves so that it ends at the limit (0x6066012a, 0x6066013c, layout 0x606601d3). Camera: 15 frames of 85 from 4061 with infinity 3432: second frame near 4537, the last at infinity",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x6066029f",
+   "name": "fcs_bracket_out",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "the planner's output tail",
+   "notes": "Every frame: the step to the first out, label[frames planned] to the second (read without a bound), frames planned + 1; then a debug dump of the 15 slots. Frames after the first come here straight from 0x6065ff9f",
    "source": "patches/focus_bkt/build.py"
   },
   {
@@ -5876,7 +5916,7 @@
    "subsystem": "lens",
    "confidence": "V",
    "sig": "TAKE_FOCUS 0x603 worker",
-   "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. In P/A/S/M Focus BKT bursts never reach it (v0.37.1 test5 log: no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6)",
+   "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. v0.37.1 test5 log (P/A/S/M Focus BKT): no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6. In silent sequential H the drive 0x6065fbd6 does run before every frame of a P/A/S/M Focus BKT burst (camera, 2026-12-13, 8-25mm PRO: with no other drive request the lens went down by the planner's step each frame, to the end stop)",
    "source": "patches/focus_bkt"
   },
   {
@@ -6838,6 +6878,26 @@
    "sig": "a0 = the sequence object",
    "notes": "The application's \"recording done\" handler (name from its trace string). Attributes with 0x4200: combined_shot_release through the object's +716 (0x60942579), then its own ending; else from 0x609425e4 the ending of a normal sequence, which reads sid 19 (Rec View) and hands the UI back with or without a review",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x609447e5",
+   "name": "capture_bracket_count_step",
+   "kind": "func",
+   "subsystem": "seq",
+   "confidence": "V",
+   "sig": "a0 the capture object",
+   "notes": "After a frame, with flag 0x8000: the object's counter (+498) + 1, and at or above bracket_max_shoot_count the sequence's end 0x6094f064. With flag 8 the counter goes up again and the count's low byte is shown (0x60944855)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x6095057d",
+   "name": "capture_bracket_count_set",
+   "kind": "func",
+   "subsystem": "seq",
+   "confidence": "V",
+   "sig": "a0 the capture object; `ret [d2,d3,a2],24`",
+   "notes": "Sets bracket_max_shoot_count: flag 128 of 0x61facd64: 8 - setting 15000 (log \"R_NIGHT_SHOT\"); else setting 5 > 0: its value - setting 15000 (\"AE or HDR BKT\"); else setting 140 > 0: its value - setting 15001 (\"FL-BKT\"); else 8, or 1 without flag 0x8000 (\"Not-BKT\"). 7 callers",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x6096b73c",
@@ -10028,6 +10088,16 @@
    "sig": "u32 (1 open)",
    "notes": "drawOsdStart/End batch flag",
    "source": "docs/RE_DRAW_PLUGIN.md §2.2"
+  },
+  {
+   "addr": "0x61facce8",
+   "name": "bracket_max_shoot_count",
+   "kind": "data",
+   "subsystem": "seq",
+   "confidence": "C",
+   "sig": "u16",
+   "notes": "_bracketMaxShootCount: the frames after which the capture sequence ends a bracket. Camera: 8 after a P/A/S/M Focus BKT burst of 6 shots (which took 7 frames); written as 20 on the first frame, the burst took 20 and ended through HsContWait -> HsContEnd",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x61facd64",
