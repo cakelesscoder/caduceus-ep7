@@ -8,8 +8,8 @@ BASE = the spec the layer went on, NEW = the built spec.
   D  delta: every byte that differs between the BASE and NEW images lies in .hmb or one of the sites.
   O  no two edits of NEW overlap.
   M  the menu in NEW: page C2's row list is BASE's with 1077 at its end and lies in .hmb; the row's record in both
-     menu trees names 1077 with seven values, literal label and help (a help line 26 characters at most) and a value
-     list of 0, 1, 2, 3, 5, 6, 7 (literal texts), all in .hmb; list A holds {0, 1077, 0} and the value-column types
+     menu trees names 1077 with eight values, literal label and help (a help line 26 characters at most) and a value
+     list of 0, 8, 1, 2, 3, 5, 6, 7 (literal texts), all in .hmb; list A holds {0, 1077, 0} and the value-column types
      {1077, 1}; the setting's validator record lists the same values.
   C  the row's condition: the menu's condition record of 1077 has one condition, 103; that entry of the routines'
      table points into .hmb, at `movm [d2],(sp); add -4,sp; clr d2; mov 775,d0; call <the settings' getter>,[],4;

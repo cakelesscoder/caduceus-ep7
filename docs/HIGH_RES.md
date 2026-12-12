@@ -56,15 +56,17 @@ ND · What does not work · Sites · Firmware facts.
    "MERGING IMAGES" with a progress bar. The 80 MP file is written beside the burst's 20 MP ORF, with `H` for the
    name's first character (`HC040088.ORF` beside `PC040088.ORF`).
 5. With the hr_mode layer (built after spot_af): Custom Menu C2 → Computational Mode chooses High Res, ND2 / ND4 /
-   ND8 or their 14-bit forms (see ND); the row is greyed while High Res Shot is Off. Without that layer the mode is
-   High Res.
+   ND8, their 14-bit forms (see ND) or HR Motion (High Res with the motion blend below; about twice the merge time
+   where much moves); the row is greyed while High Res Shot is Off. Without that layer the mode is High Res.
 
 Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
 
 ## Limits
 
 - **Tripod and a static subject.** The eight exposures are taken one after the other; anything that moves between
-  them shows as jagged edges.
+  them shows as jagged edges. In the mode HR Motion the merge blends such places (leaves, water) towards frame 1's
+  data (below): they have 20 MP detail, bilinear upscaled. Motion that changes no green sample of the compared
+  pair is not found and still shows as fine outlines.
 - **Constant light.** The merge puts the frames' samples side by side, so a difference in brightness between frames
   shows as fine lines or a grid. A light that changes as a whole (a lamp warming up) is evened out by a gain a
   frame. Light that changes by place or in colour between the exposures (screens, mixed or moving artificial light,
@@ -76,6 +78,7 @@ Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
   shows one picture a number. Copied to a free number under a `P` name it plays, with frame 1's embedded preview and
   the 20 MP dimensions in the info display. Rec View shows the 20 MP frame between the burst and the merge.
 - No hand-held mode, no JPEG, no motion handling.
+  HR Motion is the mode with motion handling.
 
 ## Times [V]
 
@@ -190,6 +193,15 @@ Another blob with the same contract can be loaded in place of this one; `blob.py
 - **Values.** A green output pixel is the one frame's green sample taken at that place. A red or blue pixel is the
   rounded mean of that colour's four nearest samples, or 4095 when one of them is clipped. Which frame serves which
   cell depends only on the row (Y & 3) and the cell's parity: 8 kinds of cell (`g_map` in the blob).
+- **Motion** (the mode HR Motion, setting 1077 = 8). Each cell of a set holds two green samples of the same place
+  from two frames; both are unpacked in this mode only. A cell pair's weight
+  rises from 0 where they differ by T = 48 + 1/32 of the larger to all of frame 1 at 3 T (the larger of the pair's
+  two); a weight below 16 / 256 counts as none. A row is blended one cell row late, with the largest weight of its
+  pair and the pairs beside it in its own row and the rows above and below, so a moving edge's neighbours, whose
+  own greens may agree, follow it. The pair's
+  values move towards frame 1's values of each colour at the cells' places (bilinear from the colour's four nearest
+  pixels, from frame 1's four rows, unpacked at the row's first such pair; `mot`, `blp`). In the model check
+  (`mot_check.py`) a static scene keeps every cell, also with noise of ±40.
 - **Hot pixels.** A pixel over twice its four neighbours of its colour in two frames is listed (at most 40 a CPU)
   and replaced in all 8 frames before the merge.
 - **Brightness.** Each frame's mean of unclipped samples is measured on a sparse grid. When the frames differ by
@@ -198,7 +210,7 @@ Another blob with the same contract can be loaded in place of this one; `blob.py
 - **Three CPUs.** The output's 7792 rows are merged in passes of 64 rows, each pass cut in 26 strips: 10 for CPU 1,
   10 for CPU 2, 6 for CPU 0, which also draws the progress bar. Work is handed over with the stock call request
   (0x60056716) and a 40-B packet a CPU; a CPU that does not answer gets no share (two-way split 15 / 11). Each CPU
-  has its own 8-KB strip buffer, read through the cached alias; shared buffers would thrash the 4-KB caches.
+  has its own 12-KB strip buffer, read through the cached alias; shared buffers would thrash the 4-KB caches.
 - **Output path.** A pass is assembled in a pool-3 buffer and sent with the DMA copy to bus 0xc8000000, which the
   CPUs cannot address; three pass buffers rotate because the copy is asynchronous. The raw compressor then reads
   7792 rows of 16640 B from there and writes the ORF stream to 0xb1efa000.
@@ -245,7 +257,7 @@ the blob's lists, packets and state, +16380 the hook word. B+0..1003 is not used
 | 0xb0000000 + k x 0x1efa000, k = 0..7 | 32.5 MB each | the 8 raw frames (read; hot pixels and gain written in place) | held by the 8-frame job until it ends |
 | bus 0xc8000000 | 129.7 MB | merge output (through the DMA copy only) | [V] over repeated bursts; no stock user seen during the job |
 | 0xb1efa000 onwards | compressed size, about 100 MB | ORF stream (frames 2..5's buffers) | the frames are no longer needed once the merge is done |
-| pool-3 buffer (palloc 0x603ecb42, given back with 0x603ecbe1) | 5292032 B | 3 pass buffers of 1064960 B, the header copy at +3194880, 3 strip buffers of 8 KB at the end | allocated from the stock pool |
+| pool-3 buffer (palloc 0x603ecb42, given back with 0x603ecbe1) | 5292032 B | 3 pass buffers of 1064960 B, the header copy at +3194880, 3 strip buffers of 12 KB at the end (so a header up to 2060288 B) | allocated from the stock pool |
 
 **Firmware variables written.** The PARAMDT override of key 0xF0C1 (flag 0xa26ffa84, entry 0xa270f2e8, record
 0x624b63f0); the take proxy's request frame limit (+18) and its queues (8 entries at 0x6223cf48, second queue 17
@@ -300,8 +312,9 @@ measured. The worker's two routines pass a model check (`nd_check.py`).
 
 The blob has a second mode that turns the 8-frame burst into one 20 MP raw file with the frames averaged: the
 motion of 8 exposures in one picture, as an ND8 filter of the same total time would give, and less noise than one
-frame. The mode is setting 1077 (bank byte 0x6250f941): 0 High Res; 1, 2, 3 ND with a
-burst of 2, 4 or 8 frames (ND2, ND4, ND8); 5, 6, 7 the same with a 14-bit ORF (bit 2). The hr_mode layer gives it a menu row;
+frame. The mode is setting 1077 (bank byte 0x6250f941): 0 High Res; 8 High Res with the motion blend (HR Motion);
+1, 2, 3 ND with a burst of 2, 4 or 8 frames (ND2, ND4, ND8); 5, 6, 7 the same with a 14-bit ORF (bit 2). ND is a
+mode whose low 2 bits are not 0. The hr_mode layer gives it a menu row;
 without that layer the setting stays 0. Menu item and drive are used as for High Res.
 
 - **Burst length.** The take sequencer ends a High Res burst when its frames taken (0x6223da98) are 8

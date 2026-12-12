@@ -4,7 +4,9 @@
  * puts its sample (y, x) at cell (2y - ey, 2x - ex + 1). Frames 1, 3, 5, 6 and frames 2, 4, 7, 8 each give all four
  * Bayer sites at one half of the cells, which are the output mosaic's green sites: a green pixel is the sample of
  * its own site there, a red or blue pixel the rounded mean of that colour's samples at the four cells next to it,
- * or 4095 when one of the four is clipped.
+ * or 4095 when one of the four is clipped. Where a cell's two green samples (two frames' samples of one place)
+ * differ, the scene moved, and the cell's values move towards frame 1's there (bilinear from its pixels of each
+ * colour), the more the larger the difference (`mot`).
  * Before that `hot` replaces the sensor's hot pixels in all 8 frames, and `flk` measures each frame's brightness
  * (the mean of its unclipped samples): when the frames differ by 0.1 % or more, each frame's samples' levels above
  * black are raised in proportion towards the brightest frame (a table a frame, 255 at most); else no sample is
@@ -369,10 +371,10 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
  cmp 0,d3
  beq o_out
  mov d3,(15744,a3)
- cmp 2072576,d3
+ cmp 2060288,d3
  bhi o_fail
  mov 5292032,d0                       /* from pool 3: 3 x 64 rows of 16640 B for `mrg`, then 2 MB for the header */
-                                      /* (its last 24 KB the CPUs' strip buffers) */
+                                      /* (its last 36 KB the CPUs' strip buffers) */
  mov 1,d1
  mov d1,(4,sp)
  mov 910,d1
@@ -1235,18 +1237,18 @@ gfr:                                  /* call gfr,[],4 (a3 = B): a0 = the two va
  ret [],4
 
 hsp:                                  /* call hsp,[d2,d3,a2,a3],20 (a3 = B): the CPUs' strip buffers (the pool-3
-                                         buffer's last 24 KB, 8 KB a CPU, through the cached alias); CPU 2 asked for the job that only loads: B+14920 = 0
+                                         buffer's last 36 KB, 12 KB a CPU, through the cached alias); CPU 2 asked for the job that only loads: B+14920 = 0
                                          when its mark comes within 200 ms, and it is used; then the hot-pixel
                                          pass with frame 0's rows shared out (CPU 1 2..1401, CPU 2 1402..2801,
                                          this CPU 2802..3901; without CPU 2 2..2101 and 2102..3901), each CPU
                                          with a list of its own (328 B apart from B+13760). d0 = the pixels
                                          replaced */
  mov (15756,a3),d0
- add -1068474368,d0
+ add -1068486656,d0
  mov d0,(14812,a3)
- add 8192,d0
+ add 12288,d0
  mov d0,(14852,a3)
- add 8192,d0
+ add 12288,d0
  mov d0,(14892,a3)
  mov 2,d0
  mov d0,(14856,a3)
@@ -1535,9 +1537,10 @@ m_chunk:
  ret [d2,d3,a2,a3],88
 
 ndm:                                  /* call ndm,[],4: d0 = 1 with the menu's mode ND (setting 1077's bank byte,
-                                         0x6250f941, not 0: its low 2 bits 1, 2 = 2, 4 frames, else 8; bit 2 a
-                                         14-bit output), else 0 */
+                                         0x6250f941, its low 2 bits 1, 2, 3 = 2, 4, 8 frames; bit 2 a 14-bit
+                                         output; 0 with bit 3: High Res with `mot`), else 0 */
  movbu (0x6250f941),d0
+ and 3,d0
  cmp 0,d0
  beq 1f
  mov 1,d0
@@ -1580,6 +1583,7 @@ fend:                                 /* call fend,[],4: d0 = the end of the bur
 
 hgt:                                  /* call hgt,[],4: d1 = the output's rows, 7792 or with ND a frame's 3904 */
  movbu (0x6250f941),d1
+ and 3,d1
  cmp 0,d1
  bne 1f
  mov 7792,d1
@@ -1591,7 +1595,7 @@ hgt:                                  /* call hgt,[],4: d1 = the output's rows, 
 wdt:                                  /* call wdt,[],4: d1 = the output's width: 10400, with ND a frame's 5200, with
                                          14-bit ND 5220 (580 groups of 9) */
  movbu (0x6250f941),d1
- cmp 0,d1
+ btst 3,d1
  bne 1f
  mov 10400,d1
  ret [],4
@@ -1607,7 +1611,7 @@ wdt:                                  /* call wdt,[],4: d1 = the output's width:
 rwb:                                  /* call rwb,[],4: d0 = the bytes of an output row: 16640, with ND 8320, with
                                          14-bit ND 9280 */
  movbu (0x6250f941),d0
- cmp 0,d0
+ btst 3,d0
  bne 1f
  mov 16640,d0
  ret [],4
@@ -1984,12 +1988,14 @@ mch:                                  /* call mch,[d2,d3,a2,a3],124: a0 = a pack
                                          (4,sp) the rows' first Y, (8) the strip, (12) Y, (16) / (20) / (24) the
                                          cell rows Y - 1, Y, Y + 1, (28) the output position, (32) the target,
                                          (44) the rows, (48) rows left in the strip, (52) the strip's offset in
-                                         a frame row plus the alias offset, (56) the strip buffers, (60) the
+                                         a frame row plus the alias offset, (56) the strip buffers (+8192 `mot`'s
+                                         buffer; + 1 for a strip's first cell row), (60) the
                                          alias offset, (64) the strip after the last, (68) the scaled loops'
                                          count, (72) their output position, (76) a group's first 3 words, (104)
                                          the scaling tables (`tbl`: behind the strip buffers, 512 B a Y & 3; the
                                          strip's first cell is of even parity) or 0: no scaling */
  movbu (0x6250f941),d0
+ and 3,d0
  cmp 0,d0
  beq m_hr
  jmp nch
@@ -2042,11 +2048,15 @@ m_strip:
  add -1,d0
  mov (52,sp),d1
  mov (16,sp),a0
- call qrow,[d2,d3,a2,a3],32
+ mov (56,sp),a1
+ add 8193,a1
+ call qrow,[d2,d3,a2,a3],36
  mov (4,sp),d0
  mov (52,sp),d1
  mov (20,sp),a0
- call qrow,[d2,d3,a2,a3],32
+ mov (56,sp),a1
+ add 8192,a1
+ call qrow,[d2,d3,a2,a3],36
  mov (4,sp),d0
  mov d0,(12,sp)
  mov (8,sp),d0                        /* 640 B a strip in an output row */
@@ -2064,7 +2074,9 @@ m_row:
  inc d0
  mov (52,sp),d1
  mov (24,sp),a0
- call qrow,[d2,d3,a2,a3],32
+ mov (56,sp),a1
+ add 8192,a1
+ call qrow,[d2,d3,a2,a3],36
  mov (16,sp),a0
  add 128,a0
  mov (20,sp),a1
@@ -3076,17 +3088,20 @@ spx:                                  /* call spx,[d2,d3],12: the pixel d0 (0..9
  movbu d0,(a0)
  ret [d2,d3],12
 
-qrow:                                 /* call qrow,[d2,d3,a2,a3],32: d0 = a cell row Y, d1 = the strip's offset in
+qrow:                                 /* call qrow,[d2,d3,a2,a3],36: d0 = a cell row Y, d1 = the strip's offset in
                                          a frame row, a0 = the cell row's buffer. The four frames of Y's parity
                                          (q_tab) each give one row y = floor(Y / 2) + the table's offset (below
                                          0: + 2 until it is not), 22 groups from the strip's offset, to the cells from the
                                          table's cell offset on, sites 2 (y & 1) and 2 (y & 1) + 1. Of a row
                                          whose parity differs from Y's only the pixels of the red or blue site
-                                         are unpacked (y odd: the odd ones, y even: the even ones); its green
-                                         site is not used. The first strip's 10 pixels before the frame row and
-                                         the last strip's 10 after it are not image: the nearest two of each
-                                         side are written as the row's first / last pixel of their colour (the
-                                         cells further out are not read). (4,sp) the strip's offset, (8) Y & 1, (12) y & 1 */
+                                         are unpacked (y odd: the odd ones, y even: the even ones), its green
+                                         site is not used; with bit 3 of the mode (`ndm`) all are, and `mot`
+                                         follows (a1 its buffer). The first strip's 10 pixels before the frame
+                                         row and the last strip's 10 after it are not image: the nearest two of
+                                         each side are written as the row's first / last pixel of their colour
+                                         (the cells further out are not read). (4,sp) the strip's offset, (8)
+                                         Y & 1, (12) y & 1, (16) `mot`'s buffer */
+ mov a1,(16,sp)
  mov d1,(4,sp)
  mov a0,a3
  mov d0,d3
@@ -3125,19 +3140,22 @@ qrow:                                 /* call qrow,[d2,d3,a2,a3],32: d0 = a cell
  mov (a2),d1
  add d1,d0
  mov d0,a0
+ movbu (0x6250f941),d0
+ btst 8,d0
+ bne 4f
  mov (12,sp),d0
  mov (8,sp),d1
  cmp d0,d1
- bne 4f
- call unp,[d2,d3],12
- bra 6f
-4:
+ beq 4f
  cmp 0,d0
  beq 5f
  call unp_o,[d2,d3],12
  bra 6f
 5:
  call unp_e,[d2,d3],12
+ bra 6f
+4:
+ call unp,[d2,d3],12
 6:
  mov (4,sp),d0
  cmp -1073741840,d0
@@ -3162,7 +3180,21 @@ qrow:                                 /* call qrow,[d2,d3,a2,a3],32: d0 = a cell
  add 8,a2
  add -1,d2
  bne 2b
- ret [d2,d3,a2,a3],32
+ mov d3,d0
+ add d0,d0
+ mov (8,sp),d1
+ add d1,d0
+ mov (4,sp),d1
+ mov a3,a0
+ add 112,a0
+ mov (16,sp),a1
+ movbu (0x6250f941),d1
+ btst 8,d1
+ beq 1f
+ mov (4,sp),d1
+ call mot,[d2,d3,a2,a3],64
+1:
+ ret [d2,d3,a2,a3],36
 
 unp:                                  /* call unp,[d2,d3],12: 22 groups (10 pixels of 12 bit in 4 words) from a0
                                          to u16 8 B apart from a1 on, the odd pixels 2 B further */
@@ -3216,6 +3248,510 @@ unp:                                  /* call unp,[d2,d3],12: 22 groups (10 pixe
  add -1,d2
  bne 1b
  ret [d2,d3],12
+
+.macro mvw o                          /* d0 = the weight of frame 1 (0 .. 256) for the cell \o / 8: 0 while its
+                                         green sites differ by up to T = 48 + 1/32 of the larger, rising to 256
+                                         at 3 T. Uses d1, a1 */
+ movhu (\o+2,a3),d0
+ movhu (\o+4,a3),d1
+ cmp d1,d0
+ bcc 1f
+ mov d0,a1
+ mov d1,d0
+ mov a1,d1
+1:
+ mov d0,a1
+ sub d1,d0
+ asl 5,d0
+ mov a1,d1
+ add 1536,d1
+ sub d1,d0
+ cmp 0,d0
+ bgt 2f
+ clr d0
+ bra 3f
+2:
+ mov d1,a1
+ add d1,d1
+ cmp d1,d0
+ bcs 2f
+ mov 256,d0
+ bra 3f
+2:
+ asl 7,d0
+ clr d1
+ mov d1,mdr
+ mov a1,d1
+ divu d1,d0
+3:
+.endm
+
+.macro mix o                          /* the site at \o of a3 moved towards a0 by the weight at (4,sp) / 256 */
+ mov a0,d0
+ movhu (\o,a3),d1
+ sub d1,d0
+ mov d1,a1
+ mov (4,sp),d1
+ mul d1,d0
+ asr 8,d0
+ add a1,d0
+ movhu d0,(\o,a3)
+.endm
+
+.macro bsi o dy dx f                  /* the site at \o of both cells of the pair a3 moved towards the first
+                                         frame's values of its colour there (`bl2`) by the weight at (4,sp);
+                                         \f = 1: the weight is 256, the values stored */
+.if \dy
+ mov (12,a2),d0
+.else
+ mov (8,a2),d0
+.endif
+ mov d2,d1
+.if \dx
+ add -2,d1
+.endif
+ mov (16,a2),a0
+.if \dy
+ add 4,a0
+.endif
+ mov \dx,a1
+ call bl2,[d2,d3],28
+.if \f
+ movhu d0,(\o,a3)
+ movhu d1,(\o+8,a3)
+.else
+ mov d1,(8,sp)
+ mov d0,a0
+ mix \o
+ mov (8,sp),a0
+ mix \o+8
+.endif
+.endm
+
+.macro pair f                         /* the sites of the pair a3 at column d2 that the merge reads: 0, 3 and the
+                                         green of Y's parity (1 even, 2 odd); \f as `bsi` */
+ bsi 0,0,0,\f
+ mov (4,a2),d0
+ btst 1,d0
+ bne 1f
+ bsi 2,0,1,\f
+1:
+ mov (4,a2),d0
+ btst 1,d0
+ beq 2f
+ bsi 4,1,0,\f
+2:
+ bsi 6,1,1,\f
+.endm
+
+.macro qt o                           /* to 4f unless the cell \o / 8's green sites differ by at most 48 */
+ movhu (\o+2,a3),d0
+ movhu (\o+4,a3),d1
+ sub d1,d0
+ add 48,d0
+ cmp 96,d0
+ bhi 4f
+.endm
+
+.macro mx1 o                          /* the byte at \o of a0 raised to d0 */
+ movbu (\o,a0),d1
+ cmp d1,d0
+ bcs 1f
+ movbu d0,(\o,a0)
+1:
+.endm
+
+.macro mx3                            /* d0 = the largest of the three slots' bytes at a0 */
+ movbu (a0),d0
+ movbu (104,a0),d1
+ cmp d1,d0
+ bcc 1f
+ mov d1,d0
+1:
+ movbu (208,a0),d1
+ cmp d1,d0
+ bcc 2f
+ mov d1,d0
+2:
+.endm
+
+mot:                                  /* call mot,[d2,d3,a2,a3],64: d0 = a cell row Y, d1 = the strip's offset in
+                                         a frame row, a0 = the row's cell 14, a1 = `mot`'s buffer (+ 1: the
+                                         strip's first cell row, S cleared): its first 3712 B rows of the first frame,
+                                         then the state S: +0 the last row's cell 14, +4 the slot of row Y, +8
+                                         three slots of 104 B, a weight / 2 for each of the 102 cell pairs
+                                         14 .. 217 (bytes 1 .. 102), +320 a byte a slot,
+                                         nonzero when the slot has a weight, +328 / +332 the first rows
+                                         (Bayer row 0 / 1) `frw` holds. A cell's two green
+                                         sites are two frames' samples of one place: row Y's pairs get the
+                                         larger weight of their two cells (`mvw`; below 16: none), as do the pairs beside
+                                         them (the largest), in the slot of the row before Y - 1. Then row
+                                         Y - 1, whose weights are final: each pair takes the largest of its
+                                         weights in rows Y - 2 .. Y and moves towards q_tab's first frame by
+                                         it (`blp`). In half pixels a cell lies at row Y and, from the strip's
+                                         offset, column 2 (j - 6) or 2 (j - 6) - 1 (Y odd) for cell j. (4,sp)
+                                         Y - 1, (8) / (12) the row weight of a colour of Bayer row 0 / 1 there,
+                                         (16) the first frame's rows, (20) the strip's offset, (24) 1 once those
+                                         are unpacked, (28) S, (32) the slots' pointer, (36) row Y's cell 14,
+                                         (40) 1 for the strip's first cell row (its weights only), (44) the
+                                         row's weights or'ed; a2 = sp */
+ mov d1,(20,sp)
+ add -1,d0
+ mov d0,(4,sp)
+ mov a0,(36,sp)
+ clr d1
+ mov d1,(40,sp)
+ mov sp,a2
+ mov a1,d1
+ and -2,d1
+ mov d1,(16,sp)
+ add 3712,d1
+ mov d1,(28,sp)
+ mov a1,d0
+ mov d1,a1
+ btst 1,d0
+ beq 1f
+ mov a0,(a1)                          /* the strip's first cell row: S cleared */
+ mov 81,d3
+ clr d1
+3:
+ add 4,a1
+ mov d1,(a1)
+ add -1,d3
+ bne 3b
+ mov -2147483648,d1                   /* no rows in `frw`'s buffer */
+ mov d1,(4,a1)
+ mov d1,(8,a1)
+ mov 1,d0
+ mov d0,(40,sp)
+ mov (28,sp),a1
+1:
+ mov (4,a1),d1                        /* row Y's slot: the next one */
+ add 104,d1
+ cmp 312,d1
+ bcs 2f
+ clr d1
+2:
+ mov d1,(4,a1)
+ add 8,d1
+ add a1,d1
+ mov d1,a0                            /* the slot cleared */
+ clr d0
+ mov 26,d3
+3:
+ mov d0,(a0)
+ add 4,a0
+ add -1,d3
+ bne 3b
+ mov d0,(44,sp)
+ inc d1
+ mov d1,d2
+ mov (36,sp),a3
+ mov 102,d3
+5:
+ qt 0
+ qt 8
+6:
+ inc d2
+ add 16,a3
+ add -1,d3
+ bne 5b
+ bra 7f
+4:
+ mvw 0
+ cmp 256,d0
+ beq 8f
+ mov d0,a0
+ mvw 8
+ cmp a0,d0
+ bcc 8f
+ mov a0,d0
+8:
+ lsr 1,d0
+ cmp 8,d0                             /* a weight below 16 / 256: none */
+ bcc 1f
+ jmp 6b
+1:
+ mov d2,a0
+ mov (44,sp),d1
+ or d0,d1
+ mov d1,(44,sp)
+ mx1 -1
+ mx1 0
+ mx1 1
+ bra 6b
+7:
+ mov (28,sp),a1                       /* the slot's byte at +320: slot offset x 5 / 512 */
+ mov (4,a1),d0
+ mov d0,d1
+ asl 2,d0
+ add d1,d0
+ lsr 9,d0
+ add a1,d0
+ mov d0,a0
+ mov (44,sp),d1
+ movbu d1,(320,a0)
+ mov (a1),a3                          /* row Y - 1: its cell 14, then Y's for the next row */
+ mov (36,sp),d0
+ mov d0,(a1)
+ mov (40,sp),d0
+ cmp 0,d0
+ bne 1f
+ mov (320,a1),d0
+ cmp 0,d0
+ bne 2f
+1:
+ ret [d2,d3,a2,a3],64
+2:
+ mov (4,sp),d0
+ mov d0,d1
+ and 3,d1
+ mov d1,(8,sp)
+ add 2,d0
+ and 3,d0
+ mov d0,(12,sp)
+ clr d1
+ mov d1,(24,sp)
+ mov (4,sp),d0
+ and 1,d0
+ mov 16,d2
+ sub d0,d2
+ mov (28,sp),a0
+ add 9,a0
+ mov 102,d3
+8:
+ movbu (a0),d0
+ movbu (104,a0),d1
+ or d1,d0
+ movbu (208,a0),d1
+ or d1,d0
+ cmp 0,d0
+ beq 9f
+ mov a0,(32,sp)
+ mx3
+ add d0,d0
+ call blp,[d2,d3,a2,a3],28
+ mov (32,sp),a0
+9:
+ inc a0
+ add 16,a3
+ add 4,d2
+ add -1,d3
+ beq 1f
+ jmp 8b
+1:
+ ret [d2,d3,a2,a3],64
+
+blp:                                  /* call blp,[d2,d3,a2,a3],28 from `mot` (a2 its locals, a3 the pair, d2 its
+                                         column), d0 = the weight: both cells move towards q_tab's first frame
+                                         by it; the first such pair of a row has that frame's rows unpacked
+                                         (`frw`). (4,sp) the weight, (8) the second cell's value */
+ mov d0,(4,sp)
+ mov (24,a2),d0
+ cmp 0,d0
+ bne 6f
+ inc d0
+ mov d0,(24,a2)
+ mov (4,a2),d0
+ mov (20,a2),d1
+ mov (16,a2),a0
+ call frw,[d2,d3,a2,a3],28
+6:
+ mov (4,sp),d0
+ cmp 256,d0
+ beq 7f
+ pair 0
+ ret [d2,d3,a2,a3],28
+7:
+ pair 1
+ ret [d2,d3,a2,a3],28
+
+.macro frow off oy dy                 /* the first frame's row 2 floor((Y - 2 \oy) / 4) + \oy + 2 \dy, kept in
+                                         the frame by steps of 2, unpacked to a2 + \off */
+ mov (8,sp),d0
+.if \oy
+ add -2,d0
+.endif
+ asr 2,d0
+ add d0,d0
+.if \oy
+ inc d0
+.endif
+.if \dy
+ add 2,d0
+.endif
+1:
+ cmp 0,d0
+ bge 2f
+ add 2,d0
+ bra 1b
+2:
+ cmp 3904,d0
+ blt 3f
+ add -2,d0
+ bra 2b
+3:
+ mov d0,d1                            /* 8320 B a frame row */
+ asl 13,d0
+ asl 7,d1
+ add d1,d0
+ mov (4,sp),d1
+ add d1,d0
+ mov (q_tab),d1
+ add d1,d0
+ mov d0,a0
+ mov a2,a1
+ add \off,a1
+ call unp,[d2,d3],12
+ mov a2,a0
+ add \off,a0
+ mov (4,sp),d0
+ cmp -1073741840,d0
+ bne 4f
+ movhu (80,a0),d1                     /* the first strip: pixels 10, 11 also as 8, 9 and 6, 7 */
+ movhu d1,(64,a0)
+ movhu d1,(48,a0)
+ movhu (90,a0),d1
+ movhu d1,(74,a0)
+ movhu d1,(58,a0)
+ bra 5f
+4:
+ cmp -1073733840,d0
+ bne 5f
+ movhu (1664,a0),d1                   /* the last strip: pixels 208, 209 also as 210, 211 and 212, 213 */
+ movhu d1,(1680,a0)
+ movhu d1,(1696,a0)
+ movhu (1674,a0),d1
+ movhu d1,(1690,a0)
+ movhu d1,(1706,a0)
+5:
+.endm
+
+frw:                                  /* call frw,[d2,d3,a2,a3],28: d0 = Y, d1 = the strip's offset in a frame
+                                         row, a0 = 3712 B: the first frame's four rows around Y (`unp`'s
+                                         layout): +0 / +1856 the rows of Bayer row 0, +4 / +1860 those of Bayer
+                                         row 1; a pair that the buffer holds already (`mot`'s S +328 / +332)
+                                         is kept. (4,sp) the offset, (8) Y */
+ mov d1,(4,sp)
+ mov d0,(8,sp)
+ mov a0,a2
+ asr 2,d0
+ add d0,d0
+ mov (3712+328,a2),d1
+ cmp d1,d0
+ beq 6f
+ mov d0,(3712+328,a2)
+ frow 0,0,0
+ frow 1856,0,1
+6:
+ mov (8,sp),d0
+ add -2,d0
+ asr 2,d0
+ add d0,d0
+ inc d0
+ mov (3712+332,a2),d1
+ cmp d1,d0
+ beq 7f
+ mov d0,(3712+332,a2)
+ frow 4,1,0
+ frow 1860,1,1
+7:
+ ret [d2,d3,a2,a3],28
+
+.macro vr0 o s                        /* (\s,sp) = 4 x the pixel at \o of a0 (row weight 0) */
+ movhu (\o,a0),d2
+ asl 2,d2
+ mov d2,(\s,sp)
+.endm
+
+.macro vrt o s                        /* (\s,sp) = 4 x the pixel at \o of a0 + the row weight d3 x (the pixel
+                                         below - it) */
+ movhu (\o,a0),d2
+ movhu (\o+1856,a0),d0
+ sub d2,d0
+ mul d3,d0
+ asl 2,d2
+ add d2,d0
+ mov d0,(\s,sp)
+.endm
+
+bl2:                                  /* call bl2,[d2,d3],28: d0 = the row weight (0 .. 3 quarters), d1 = the
+                                         column in half pixels from the strip's offset of a pair's first cell
+                                         less 2 a1, a0 = a colour's upper row in `frw`'s buffer, a1 = the
+                                         colour's Bayer column (0, 1): d0 / d1 = the colour's value at the first
+                                         / second cell (2 half pixels further), bilinear from its four nearest
+                                         pixels, in rows a0 and a0 + 1856 and of the colour's columns
+                                         c = 2 floor(d1 / 4) + a1, c + 2, c + 4: (4,sp) / (8) the first two
+                                         x 4 interpolated between the rows */
+ mov d0,d3
+ mov d1,d2
+ and 3,d1
+ asr 2,d2
+ add d2,d2
+ add a1,d2
+ mov d2,d0                            /* `unp`: pixel n at 8 n, the odd ones 2 B further */
+ asl 3,d0
+ btst 1,d2
+ beq 1f
+ add 2,d0
+1:
+ add d0,a0
+ cmp 0,d3
+ bne 4f
+ vr0 0,4
+ vr0 16,8
+ bra 5f
+4:
+ vrt 0,4
+ vrt 16,8
+5:
+ mov (8,sp),d0                        /* the first cell: c, c + 2 */
+ mov (4,sp),d2
+ sub d2,d0
+ mov d0,a1
+ mul d1,d0
+ asl 2,d2
+ add d2,d0
+ cmp 2,d1
+ bcc 2f
+ mov a1,d2                            /* the second, weight + 2 < 4: c, c + 2 */
+ add d2,d2
+ add d0,d2
+ bra 3f
+2:
+ mov d0,a1                            /* the second, weight - 2: c + 2 and, with a weight, c + 4 */
+ add -2,d1
+ bne 6f
+ mov (8,sp),d2
+ asl 2,d2
+ bra 8f
+6:
+ movhu (32,a0),d0
+ cmp 0,d3
+ beq 7f
+ movhu (1888,a0),d2
+ sub d0,d2
+ mul d3,d2
+ asl 2,d0
+ add d2,d0
+ bra 9f
+7:
+ asl 2,d0
+9:
+ mov (8,sp),d2
+ sub d2,d0
+ mul d1,d0
+ asl 2,d2
+ add d0,d2
+8:
+ mov a1,d0
+3:
+ add 8,d0
+ asr 4,d0
+ add 8,d2
+ asr 4,d2
+ mov d2,d1
+ ret [d2,d3],28
 
 unp_e:                                /* call unp_e,[d2,d3],12: as unp, the even pixels only */
  mov 22,d2

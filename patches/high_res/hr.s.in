@@ -116,7 +116,7 @@
  *              ({uibusy} with 1, then 0), without that function's state tests. hr_p (in .pla): ap_P.
  *   hr_sr   <- `jmp; nop` over `add {srtab},a1` at {srsite}, in the stabiliser's getter of a High Res frame's
  *              sensor position (d0 the frame 0..7, a0 the result: X1, X2, Y from the table's 6-B row). Armed, a file
- *              loaded and the mode ND (setting 1077's bank byte 0x6250f941 not 0): the row pd_zero, so the burst's frames are taken without a shift;
+ *              loaded and the mode ND (setting 1077's bank byte 0x6250f941, low 2 bits not 0): the row pd_zero, so the burst's frames are taken without a shift;
  *              else the table's row. jmp {srback}. In .pld.
  * Stores: P+{pf}, P+{plg}, P+{pq}, the block's hook word and its file area, the take proxy request's +18, the stack. No
  * absolute store. No mul/div/setlb.
@@ -377,7 +377,8 @@ hr_sr:                            /* in the frame of the stabiliser's position g
  cmp {magic},d0
  bne 1f
  movbu (0x6250f941),d0            /* the mode (setting 1077's bank byte) */
- cmp 0,d0                         /* ND (not 0): every frame at the first frame's position */
+ and 3,d0                         /* ND (low 2 bits not 0): every frame at the first frame's position */
+ cmp 0,d0
  beq 1f
  mov pd_zero,a1
  bra 2f
@@ -510,6 +511,7 @@ hr_fc:                            /* take sequencer, continue mode 4, a frame is
 
 hr_is:                            /* take sequencer, a frame's take is through */
  movbu (0x6250f941),d0
+ and 3,d0
  cmp 0,d0
  beq 1f
  movbu (ep7_cmode),d0
