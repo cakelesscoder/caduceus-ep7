@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1080 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1087 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -472,6 +472,8 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x601e37b4` | fm_post | func | V | a2 = P, d3 = k, a3 = parent | Ours (lv_art_refresh): after a Film pick, LV art refresh then ed_poke | patches/looks_split |
 | `0x601e39aa` | sl_pick | func | V | a2 = P, d3 = k, a3 = parent | Ours (v0.25 shade): Film-pick tail, library look sets slot +49 (Shading). Its tail jmp 0x601e3a16 -> ls_pick from v0.32 (was fm_post 0x601e37b4) | patches/looks_split |
 | `0x601e3a16` | sl_pick_tail_jmp | site | V | 5 B jmp rel32 (dc ..) | Ours: v0.32 -> ls_pick (slot +62/+63 from the LOOKS.BIN stash or the Own snapshot), which ends jmp fm_post 0x601e37b4 | patches/looks_split |
+| `0x604caf64` | lens_btn_codes_54 | table | V | u16 x 28 | Function codes of sid 54 (validator record 0x604cda94); 0x604caf9c holds the same 28 for sid 55 (record 0x604cdaa8) | docs/LENS_BUTTONS.md |
+| `0x604cafd4` | lens_btn_codes_56 | table | V | u16 x 29, 58 B | Function codes of sid 56, the L-Fn key (validator record 0x604cdabc; its fourth field's low u16 is the list size in bytes): 3209 AF Stop, then the 28 of sids 54 / 55, among them 1149 AF Limiter, 605 BKT, 3200 Off. The picker shows this list | docs/LENS_BUTTONS.md |
 | `0x604cda94` | lens_btn_lists | table | V |  | L-Fn validator lists 0x604cda94/a8/bc (28/28/29 codes) | docs/LENS_BUTTONS.md |
 | `0x60769db9` | facade_set_busy | func | V | d0 -> word 0x61fa71e8; retf [],0 | facade_SetValue sets it around settings_mgr_set (a0 the facade's +4 object, d0 setting, d1 value) once its state tests pass; a write made while a list is built is refused by those tests, the bracketed settings_mgr_set is not | docs/HIGH_RES.md |
 | `0x607b6430` | kh_ret0 | func | V | clr d0; rets | sdk sub-command stub (entered by calls (a1) at 0x607adda1) | docs/PLUGINS.md §9 |
@@ -658,6 +660,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60f3928c` | sendkey_event_table | table | V | +16: 8 UP, 0xb DOWN, 0xe LEFT, 0x11 RIGHT | Names 0x60f77cb4.. | docs/BUTTONS.md §4d |
 | `0x60f3928c` | ca_key_events | table | V | 142 x 20 B {u32 ca event, u32 keycode, u32 sub (0 press, 1 release, 2/3), u32 mask, u32 send-key id} | Read by 0x60cc9790 (event -> keycode). Fn (keycode 15): 0x0100002e press / 0x0100002f release, send-key 0x57 / 0x58 | docs/PLUGINS.md §7 |
 | `0x60f4d230` | select_action_state | table | V | 25 x {u32 action, u32 CA state} | Read by 0x60ceb5b6; 49 and 50 -> 0x5800 | docs/PLUGINS.md §12 |
+| `0x60f7791c` | send_key_name_table | table | V | 251 x {u32 name, u32 id}, to 0x60f780f4 | SEND_KEY names by id. SEND_KEY_LENS_FN2_ON 0x37, _OFF 0x39, _LONG_ON 0x38: the ids of events 0x01000058 / 59 / 5a in the event table 0x60f3928c, keycode 0x1e = sid 56. Keycodes 0x1c (ids 0x31-0x33) and 0x1d (0x34-0x36) are sids 54 and 55 | docs/LENS_BUTTONS.md |
 | `0x60f9477c` | ge_window_vtable | table | V | >= 712 B vtable | Base window class, stored by ctor 0x60cff51e (one caller, 0x60d43e80). +164 at 0x60f94820 | docs/PLUGINS.md §10 |
 | `0x60f94820` | win_vtbl_a_164 | data | V | u32 = 0x60cfe263 | Window class A vtable +164 (base 0x60f9477c). overlay_probe -> ov_post | docs/EXTRAS_OVERLAY.md |
 | `0x60f95f10` | gpi_layer_plane | table | V | u8[3] = {1, 2, 0} | GUI layer -> OSD API plane | docs/RE_DRAW_PLUGIN.md §2.3 |
@@ -725,6 +728,8 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x611a9d44` | ss_SsPlayMovieSlide | struct | V | HSM descriptor, 30 states | ss 7 | docs/RE_UI.md §2.2 |
 | `0x611abc5c` | ss_SsPlaySingle | struct | V | HSM descriptor, 43 states | ss 6 | docs/RE_UI.md §2.2 |
 | `0x611ada58` | ss_SsRec | struct | V | HSM descriptor, 5 states, 47 events | ss 2 | docs/RE_UI.md §2.2 |
+| `0x611baf8c` | btn_value_labels | table | V | 44 x {u32 code, u16 kind, u16 string, u32} | Function code -> label, shared by every button sid's item record (tree 1; tree 2 has its own copy) | docs/BUTTONS.md |
+| `0x611bf908` | lens_btn_item_56 | struct | V | {u32 56, u16 kind 4, u16 string 1418, u32 labels} | Item record of sid 56 in menu tree 1; tree 2: 0x611cd074. Sids 54 / 55: 0x611bf830 / 0x611bf854 (strings 1465 / 1466), tree 2 0x611ccf9c / 0x611ccfc0. Kind 4 = string id, kind 5 = text pointer in the last field's place [C, patches/btn_arrows] | docs/LENS_BUTTONS.md |
 | `0x611c2c78` | item_info_index | table | V | 129 x 24 B {key = viewer param, records, n, 0, ., .} | Read by the 2CNL viewer at 0x60e89a28 (bound 129). Record 36 B {id, title label, value list, n, 0, text, popup list, n}. Second tree 0x611cce58.. | docs/RE_UI.md §4.4 |
 | `0x611f0c5c` | lang_string_res_tab | table | V | 34 x {u32 lang, u16 res, u16 pad} | Language value (sid 3009) -> OSD string resource 1..34 | docs/I18N_ZH.md |
 | `0x611f0d7c` | lang_font_res_tab | table | V | 34 x {u32 lang, u16 1, u16 res} | Language value -> OSD font resource 35..68 | docs/I18N_ZH.md |
