@@ -1498,7 +1498,8 @@ async function onFile(e: Event) {
   }
   if (magic === 'EP7B') {   // a card LOOKS.BIN
     try {
-      const p = decodeLooksBin(bytes, f.name.replace(/\.bin$/i, '') || 'LOOKS.BIN');
+      const imp = cam().port ? targetById(cam().port!.target).import : undefined;   // a port whose card file differs
+      const p = (imp ?? decodeLooksBin)(bytes, f.name.replace(/\.bin$/i, '') || 'LOOKS.BIN');
       replacePack(p, `Opened ${f.name} (${p.looks.length} looks; LOOKS.BIN has no notes or Art Effects)`);
     } catch (err) { toast((err as Error).message, 'err'); }
     return;
