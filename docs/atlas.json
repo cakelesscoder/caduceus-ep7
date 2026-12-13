@@ -5810,6 +5810,36 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6065d021",
+   "name": "fcs_engine_reply_wait",
+   "kind": "site",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "`call 0x606a47aa,[d2],24`",
+   "notes": "Focus task: after a start command is handed to the AF engine, the reply is received from the queue 0x60040d1c; its result at (48,sp) [camera: for 0x1b01 the reply comes within about 50 ms, output status 0x2707]",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
+   "addr": "0x6065e139",
+   "name": "fcs_af_start_required",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "d0 mode 0x1100 / 0x1200 / 0x1b00; `call ..,[d2,d3,a2],36` -> d0 0 / 1",
+   "notes": "Whether the AF calculation is to run. Mode 0x1b00: 0 without the pre-drive's done flag (0x6065e194), or with state +298 = 1 and index 9 >= 1",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
+   "addr": "0x6065f9b0",
+   "name": "fcs_astro_infinite_focus_drive_exec",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "d0, d1; `call ..,[d2,d3,a2],20`",
+   "notes": "Drives the lens to infinity (lens request 0x60690c91); done flag 0x622beae8, busy flag 0x622beae9. Cancel 0x6065fa74. Print \"fcs_astro_infinite_focus_drive_exec =\" with debug flag 0x8000 of 0x622c5430 [camera: runs at power-on and before each astro start]",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
    "addr": "0x6065fefa",
    "name": "fcs_focus_bracket_reset",
    "kind": "func",
@@ -5828,6 +5858,16 @@
    "sig": "a0, a1 two outs; called from 0x606a495f",
    "notes": "Plans a bracket's focus positions: runs when key 0x9331 (setting 1333, focus stacking) is 1 or key 0x96e2 (setting 1542) is non-zero; frames before / after the focus point from 0x6071688b; the step from the lens's focus table (lens record +9433, rows of 64 B, indexed by bytes +8 / +9), its value at +1764, the aperture block 0xa271c5d0 and the focus differential (key 0x9731, setting 865); positions to 0x622beb10, order to 0x622beb00, step to 0x622beb2e. Camera: with 1542 at 8 and a Panasonic lens, step 475 at differential 5, 8 positions one step apart, the lens moved",
    "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x60684671",
+   "name": "fcs_engine_idle_check",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "-> d0",
+   "notes": "Called at the head of the start commands (table 0x607166d0: 0x1101, 0x1201, 0x1401, 0x1601, 0x1701, 0x1801, 0x1b01, 0x1b04 ..). Engine state 0x622c1650 not 0, 3 or 4 (0x60688ce0): warning `IF 0F802005`, line 495",
+   "source": "docs/STARRY_SKY_AF.md"
   },
   {
    "addr": "0x6069166d",
@@ -5870,6 +5910,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x606bd969",
+   "name": "fcs_start_astro_branch",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "state +5 = 1 and +295 = 1",
+   "notes": "AF start handler: from sequence state 1 (0x606bd987) or 4 (0x606bda96) the infinity pre-drive, the AF calculation with mode 0x1b00 (0x6065e139) and the astro state. With +295 = 1 the other branches skip (0x606bcc2b ..) [camera: AEL/AFL mode 3 in S-AF starts it, MF is refused, half-press does nothing]",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
    "addr": "0x606d2211",
    "name": "tfcs_take_continue_bracket_gate",
    "kind": "site",
@@ -5888,6 +5938,36 @@
    "sig": "`mov 0x8481,d0; call prop_get; .. movbu d0,(10,a0)`",
    "notes": "The lens module copies setting 38 (Focus Ring, key 0x8481) into its state (+10 of the block at 0xa2788cac) next to other lens parameters; 0x606bca98 compares the copy with the setting to see a change. No place was found where the body reverses the ring's pulses itself, so the direction looks like a parameter handed to the lens [I]. Camera: the setting had no effect with a Panasonic lens; an Olympus lens was not tried",
    "source": "docs/FOCUS_RING.md"
+  },
+  {
+   "addr": "0x606d491c",
+   "name": "fcs_param_load_star_af",
+   "kind": "site",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "`mov 5,d0; call fcs_param_get_indexed; movbu d0,(295,a0)`",
+   "notes": "Parameter load: focus state +295 = star_af (index 5), +296 = star_af_type (index 6, 0x606d494f), +298 = index 8 (0x606d4962). The state's address is the pointer at 0xa2788cac; getter of +295: 0x606d6a3b",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
+   "addr": "0x606d6982",
+   "name": "take_focus_set_astro_af_state",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "d0; `call ..,[],4`",
+   "notes": "Focus state +297 = d0, with the print \"[TakeFcs]take_focus_set_astro_af_state\". Callers: the start branch (the result of fcs_af_start_required), 0x6065d03c (0 after the engine's reply to 0x1b01 / 0x1b04), 0x606bc061 (0 at init)",
+   "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
+   "addr": "0x606d7132",
+   "name": "fcs_param_get_indexed",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "d0 index 0 .. 15, d1; `call ..,[d2],8` -> d0",
+   "notes": "Focus module parameters by index through jump table 0x60728abc; out of range 0x606d71e6. 5 star_af and 6 star_af_type return 0 (0x606d71b4, 0x606d71b6), 7 returns 1 (0x606d71b8); 8 and 9 read the properties 0xde11 and 0xde84",
+   "source": "docs/STARRY_SKY_AF.md"
   },
   {
    "addr": "0x606d76dd",
@@ -9878,6 +9958,16 @@
    "sig": "+0x10 ulJpegCodeSize, +0x14 usJpegSf, +0x16 usJpegType, +0x18 usCtrlThAB",
    "notes": "Debug print (also 0x613f121b)",
    "source": "docs/JPEG_QUALITY.md"
+  },
+  {
+   "addr": "0x613f233a",
+   "name": "fcs_command_name",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "d0 command -> a0 name",
+   "notes": "Debug: command names by the table 0x61430ea0 {id, target}: 0x1001 SINGLE_START, 0x1101 CONTINUOUS_START, 0x1301 REC_START, 0x1501 CONTINUE_START, 0x1601 THROUGH_START, 0x1701 PRE_REC_START, 0x1801 LENS_INTO_FOCUS_START, 0x1a01 / 0x1a02 / 0x1a05 ASTRO_START / END / STILL_END, 0x5001 TAKE_AFL_START, 0x5101 TAKE_STILL_START",
+   "source": "docs/STARRY_SKY_AF.md"
   },
   {
    "addr": "0x613f9322",
