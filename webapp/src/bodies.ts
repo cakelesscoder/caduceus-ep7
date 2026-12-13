@@ -14,7 +14,7 @@ export const BODIES: Body[] = [
   { body: 'OM-3', project: 'Caduceus for OM-3', repo: 'https://github.com/androidfanman/caduceus-om3', by: 'androidfanman', status: 'Released, camera-tested.', panel: true },
   { body: 'OM-3', project: 'Nostalgia-OM', repo: 'https://github.com/SengokuCola/Nostalgia-OM', by: 'SengokuCola', status: 'Pre-release, built on Caduceus for OM-3. Reads the OM-3 card file.', panel: true },
   { body: 'E-M5 Mark II', project: 'Olympus-EM5ii-Firmware', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', by: 'yogihybo', status: 'Flashed and tested by its owner.', panel: true },
-  { body: 'E-M10 Mark IV', project: 'Caduceus-OM10IV', repo: 'https://github.com/hessius/Caduceus-OM10IV', by: 'hessius', status: 'First release, camera-tested. Reads the E-P7 LOOKS.BIN in EM10MOD/.' },
+  { body: 'E-M10 Mark IV', project: 'Caduceus-EM10IV', repo: 'https://github.com/hessius/Caduceus-EM10IV', by: 'hessius', status: 'Released, camera-tested (v0.3). Reads the shared LOOKS.BIN in EM10MOD/.', panel: true },
   { body: 'E-M10 Mark I', project: 'om10mi-mods', repo: 'https://github.com/Meghnus/om10mi-mods', by: 'Meghnus', status: 'Released, tested by its owner. Looks are built into the firmware.' },
   { body: 'E-M1 Mark II', project: 'emudojo/caduceus', repo: 'https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more', by: 'emudojo', status: 'In progress, first camera runs.' },
   { body: 'OM-5 Mark II', project: 'caduceus-om5', repo: 'https://github.com/xulfr/caduceus-om5', by: 'xulfr', status: 'Alpha, working on its owner\'s camera.' },

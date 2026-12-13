@@ -206,7 +206,8 @@ export function lookRecord(l: Look): Uint8Array {
   return r;
 }
 
-function looksHeader(n: number, crc: number, extCrc?: number): Uint8Array {
+/** The LOOKS.BIN header (v3, or v4 when `extCrc` is given). Exported for port targets that write their own extension bytes. */
+export function looksHeader(n: number, crc: number, extCrc?: number): Uint8Array {
   const h = new Uint8Array(HDR_LEN);
   const v = new DataView(h.buffer);
   h.set(MAGIC, 0);
