@@ -94,7 +94,8 @@ export const em10iv: Target = {
     + 'the ART Filter slots hold the first 31 colour looks, in order. Applied: 12-sector hue / lightness / saturation, '
     + 'colour mix, base curve (not yet camera-checked), Blacks and Whites, split toning, Glow / Clarity and Halo (with its colour). '
     + 'Not applied: Highlights / Midtones / Shadows, WB shift, vignette, Art Effects and lens correction. '
-    + 'Grain is chosen on the camera (Grain row); monochrome looks are left out.',
+    + 'Grain is chosen on the camera (Grain row); monochrome looks are left out. '
+    + 'v0.4 also maps the first 30 looks to Color Creator Hue 0–29 (colour, tone, curve and split only).',
   supports(look) {
     if (look.kind === 'mono') return 'The E-M10 IV has no monochrome looks: left out of the export.';
     const p = validateLook(look);
