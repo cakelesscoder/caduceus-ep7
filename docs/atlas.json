@@ -2450,6 +2450,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x60289a3b",
+   "name": "take_command_search",
+   "kind": "code",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "state table +12, command at (80,sp)",
+   "notes": "Take task 0x60289852: a command from the API queue (0x60040d98) is searched in the current state's command table and its handler called (`calls`, a0 the message); no entry: dropped. 0x60289908: the same for the internal events (table +16, event at (48,sp))",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x6028a23b",
    "name": "task_TAKE_MAIN_CP",
    "kind": "func",
@@ -2608,6 +2618,16 @@
    "sig": "capture command builder",
    "notes": "Calls 0x6055545e, stores cap+0x1326 / +0x13b0 / +0x15f0 / +0x1650 / +0x384a / +0x13b8 / +0x5da0 pointers at cmd+0x1bc..0x1d8",
    "source": "docs/VIGNETTE_FIX.md"
+  },
+  {
+   "addr": "0x602a623d",
+   "name": "take_seq_fps_key",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "d0 H, d1 silent, a0 Pro Capture -> d0 value",
+   "notes": "The sequential frame rate's property: Pro Capture 0x5412 (H) / 0x5402 (L), silent 0xf152 / 0xf142, else 0x77d2 / 0x77c2. Pre-shutter frames are read at 0x60299028 (0x5472) and 0x6029906c (0x5462)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x602a79ef",
@@ -2798,6 +2818,16 @@
    "sig": "d0 sid -> a0 descriptor",
    "notes": "Hash sid & 63 at 0x62247d48 (built by 0x602b16f7 over the 439 records)",
    "source": "docs/RE_SETTINGS.md §1"
+  },
+  {
+   "addr": "0x602b2d60",
+   "name": "rule_map_lookup",
+   "kind": "code",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "value -> target",
+   "notes": "In the rule routine 0x602b2961: the matching rule's map {u16 value, s16 target} is searched for the value; a value without an entry maps to itself. 0x602b2d29: a value can be chosen while an entry has it as its target. 0x602b2da2: a map whose entries all have the target of the first locks the setting (256)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x602b2fad",
@@ -3198,6 +3228,16 @@
    "sig": "",
    "notes": "Movie: 1/10/3 from resolution if sid 44==1; else sid 270 clamped",
    "source": "docs/ASPECT.md"
+  },
+  {
+   "addr": "0x602f2aad",
+   "name": "take_api_zero_lag_trigger",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "-> d0",
+   "notes": "Take API \"Take_Start_Take_Picture_Zero_Time_Lag\" (wrapper 0x60876aee, called from executeTakePictureForZeroLag 0x60971a51): posts command 20 to the take task. Handlers 0x602a33cb / 0x602a33df (mode byte := 2) in event tables of the Stl and Cont states (the eight words at 0x6042bf80-0x6042cb78); the tables of HsContTake / Wait / Rdy / End (0x6042cd0c-) have none [camera: a Pro Capture H burst writes no file]",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x602fcb69",
@@ -5030,6 +5070,16 @@
    "source": "docs/RE_AE.md §2, §5"
   },
   {
+   "addr": "0x6042d570",
+   "name": "take_state_table",
+   "kind": "table",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "20 B {u32, char* name, entry, commands, events}",
+   "notes": "Take sequencer states, record = base + 20 x state: Idle 1 .. HsContTake 26 (name word 0x6042d768, entry word 0x6042d76c), HsContWait 27, HsContRdy 28, HsContEnd 29 .. SwgPanoramaEnd. Tables of 8 B {id, handler}, end 0xffff: +12 the commands of the take API's queue, +16 the internal events",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x6042d678",
    "name": "seq_state_table",
    "kind": "table",
@@ -5038,6 +5088,16 @@
    "sig": "records of 20 B: name, entry function, two tables, id",
    "notes": "The take sequencer's states. HsContTake's entry word is at 0x6042d76c; replacing a state's entry word is a data-only hook for \"this state begins\"",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60430426",
+   "name": "drive_column_sids",
+   "kind": "table",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "16 x u16",
+   "notes": "Sub-settings of the drive rows' columns: 1487 sequential, 1493 speed (0 L, 2 H), 1555, -, 87 self-timer seconds, 1503, 166 anti-shock, 758 High Res, 764 silent, 1158 Pro Capture, 3200 = none. Record of id 3281 (34 B records from 0x60430424, lookup 0x602b15f2)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x604317ac",
@@ -5138,6 +5198,16 @@
    "sig": "",
    "notes": "L-Fn validator lists 0x604cda94/a8/bc (28/28/29 codes)",
    "source": "docs/LENS_BUTTONS.md"
+  },
+  {
+   "addr": "0x604d1cc0",
+   "name": "pro_capture_validators",
+   "kind": "struct",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "{0x800487, list, 0, 0x20006, 0x500}",
+   "notes": "Validator record of sid 1159 (0x604d1ce8: 1161). Pro Capture settings: 1159 / 1160 max fps L / H (keys 0x5402 / 0x5412; this body's values 50 / 110), 1161 / 1163 frame limiter on, 1162 / 1164 its count (25), 1165 / 1166 pre-shutter frames (0x5462 / 0x5472; 6), 1408 lens condition as the UI stores it (0x53d1, set at 0x60cd43f1 from checkZeroLagLensCondition), 1592 (0x28a1) the drive rules' condition that maps 38 / 39 to 0",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x604d33db",
@@ -6740,6 +6810,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §3"
   },
   {
+   "addr": "0x60875a08",
+   "name": "take_picture_zero_lag_state",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "`mov 1158,d0; call sid_get; cmp 1,d0`",
+   "notes": "In the takePicture wrapper: with sid 1158 == 1 the take request's zero-lag field is 1 (buffering) or 2 (state 0, 0x6076b81f); log \"### takePicture getZeroLagState\"",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x60882ec4",
    "name": "getOutputSizeForFineZoom",
    "kind": "func",
@@ -6830,6 +6910,16 @@
    "source": "docs/HIGH_RES.md"
   },
   {
+   "addr": "0x609353c2",
+   "name": "judgeseqatt_zero_lag",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "`mov 1158,d0; call sid_get; cmp 1,d0 .. mov 764,d0 .. or 131072,d2`",
+   "notes": "In JudgeSeqAtt: sid 1158 == 1 and sid 764 (silent) == 1, reached with sid 1493 (speed) 0 or 2, sets the sequence attribute 0x20000 (\"Zero Lag\"). 764 == 1 with 1158 == 0 sets 0x10000 (\"Silent H/L\", 0x6093536a)",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x60942536",
    "name": "rcvRecordingDoneIn_active",
    "kind": "func",
@@ -6848,6 +6938,26 @@
    "sig": "",
    "notes": "ME parts; entryTAKE_PICTURE_CONT 0x6096a1c7; frame array malloc(20) 0x6091b038 (5-frame hard limit)",
    "source": "docs/LIVE_ND.md"
+  },
+  {
+   "addr": "0x60974737",
+   "name": "seq_start_zero_lag_buffering",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "a0 sequence part",
+   "notes": "CmpSqp_SequencePartsZeroLag startZeroLagBuffering: with attribute 0x20000 it reads the frame limit (0x6097498b) and starts a take through 0x608753e5; sets the zero-lag state 1 (0x6076b816). Runs on the half-press [camera: frames from 0.2 s after the half-press]",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
+   "addr": "0x6097498b",
+   "name": "seq_zero_lag_frame_limit",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "a0 part -> d0",
+   "notes": "getZeroLagBuffrLimit: speed L (1493 == 0) with sid 1161 == 1 -> sid 1162; speed H (1493 == 2) with sid 1163 == 1 -> sid 1164; capped by the buffer's own limit",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x60a9a918",
@@ -9420,6 +9530,16 @@
    "source": "docs/RE_UI.md §4.3"
   },
   {
+   "addr": "0x61153648",
+   "name": "drive_show_table",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "20 x {u32 value, u32 sid, u32 sid}",
+   "notes": "Drive list (0x60de509c): a value is left out when its second sid (167 anti-shock, 765 silent, 775 High Res) reads 0 or its third (1191-1209 = property 0x5531 index 0-18) reads 0; 0 = no test. 38 -> 1195, 39 -> 1199, stored 0. Copy in the .data image 0x60242ed8; a third list in row order at 0x6115af48",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x61155a7c",
    "name": "prop_child_vtable",
    "kind": "table",
@@ -10248,6 +10368,16 @@
    "sig": "u8",
    "notes": "1 sequential, 3 silent high-speed, 4 High Res",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6223e014",
+   "name": "take_zero_time_mode",
+   "kind": "data",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "u8",
+   "notes": "Take module: 0 off, 1 from the take request's flag 0x4000, 2 from flag 0x8000 or the trigger command (set at 0x602a47a1, 0x602a33d0). Read in the Stl and Cont states only. With it: limit buffer id 0x6223e018, hold flag 0x6223e020, buffering queue 0x6223ceec (state print 0x602a7885)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x62245800",

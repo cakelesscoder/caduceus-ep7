@@ -13,7 +13,7 @@ This extends FEATURE_GAPS "Issue #10 unlock leads" (2026-11-05); facts there are
 | **Flat, movies** | Yes (id 2000, gamma `0x604f4278`) | Hidden byte +925 | One more trigger on the shipped log hook (11 B) | **Feasible, easy** | 0.5 | Low |
 | Flat, stills | Gamma table only | Still mappers hard-wire b6 = 0 | Small hook on the RGB gamma selector + a look byte | **Feasible** | 1 | Low–medium |
 | **High Res Shot** | UI and sequencer flag only; iseq pixel-shift engine absent | Engine missing (no model flag) | New module, IS commands unknown | **Impossible** | – | High (IBIS hardware) |
-| **Pro Capture** | Sequence part present; buffering receivers and UI absent | Engine missing | New module | **Impossible** (practically) | – | Medium–high |
+| **Pro Capture** | Yes, whole feature (the receivers are named `exec...` here) | The drive rows of 38 / 39 are missing; H has no handler of the full press in the high-speed burst states | patches/pro_capture, [PRO_CAPTURE.md](PRO_CAPTURE.md) | **Works** (camera, H and L) | – | – |
 
 No lead is held back by a model flag, a validator list or the rule engine. Where the UI exists it is gated only by ordinary
 mode predicates. The missing pieces are the back ends.
@@ -94,6 +94,8 @@ mode predicates. The missing pieces are the back ends.
 - **Verdict: impossible.** The nearest thing that works is Live ND (multi-frame average, shipped in v0.30) for noise.
 
 ## 5. Pro Capture: buffering back end absent [V]
+
+**Superseded by [PRO_CAPTURE.md](PRO_CAPTURE.md):** the back end is present under other names and runs on the camera.
 
 - **Present:** `CmpSqp_SequencePartsZeroLag.cpp` with `startZeroLagBuffering`, `execZeroLagBuffering`, `getZeroLagBuffrLimit`
   (real code; callers `0x607c900b`, `0x6097482e`); drive values 20/21 "Pro Capture High/Low" (`0x611673f4`, `0x61167400`); the
