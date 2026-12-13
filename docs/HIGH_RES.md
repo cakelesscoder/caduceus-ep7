@@ -226,8 +226,8 @@ checks each region for references before using it.
 | `.plc` | 0x601de960–0x601dea2a | 132 / 202 B | 70 B | halation h2's `.hlb` tail; needs halation h6 |
 | `.pld` | 0x601e08d0–0x601e0b30 | 278 / 608 B | 330 B | halation h2's `.text`; needs halation h6 |
 | `.ple` | 0x601e0850–0x601e08c2 | 89 / 114 B | 25 B | below crash_log's pin at 0x601e08c2 |
-| `.plh` | 0x604af33c–0x604af6fc | 786 / 960 B | 174 B | section 2: code here runs only once section 2 is loaded (bit 1 of the sections-loaded word) |
-| — | 0x601e3ae4–0x601e3b33 | 0 / 80 B | 80 B | halation h2's `.hlc`, unused since h6 |
+| `.plh` | 0x604af3bc–0x604af6fc | 786 / 832 B | 46 B | section 2: code here runs only once section 2 is loaded (bit 1 of the sections-loaded word) |
+| — | 0x601e3ae4–0x601e3b33 | — | — | halation h2's `.hlc`, unused since h6: pro_capture's `.pcv` |
 | — | 0x607c751f–0x607c7583 | — | **none** | looks free (no reference found) but the camera does not boot when it is overwritten [V] |
 
 A region that scans clean is not proven free: the last row passed every static check. New space should be tried

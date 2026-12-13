@@ -531,8 +531,8 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x601de960–0x601de9e4 (132 B, claim to 0x601dea2a) | 1 | high_res `.plc`: hr_h, hr_j (through hr_hd), hr_blob, hr_hd (v0.37: High Res Shot On, High Res drive row, Bracketing Off, RAW alone). Halation h2's dead `.hlb` tail (unused since h6), inside halation's edit; build-checked |
 | 0x601e08d0–0x601e09e6 (278 B, claim to 0x601e0b30) | 1 | high_res `.pld`: hr_gb, hr_e17, hr_lk, hr_sr, hr_hp (v0.37), Shooting Menu 1's rows, a zero sensor position. Halation h2's `.text` (no longer run since h6), inside halation's edit |
 | 0x601e0850–0x601e08a9 (89 B, claim to 0x601e08c2) | 1 | high_res `.ple`: hr_apx (v0.37: the read at B+1004, then hr_chk), hr_ga. Halation h2's `.text` head, between grain r2 and crash_log's pin |
-| 0x604af33c–0x604af64e (786 B, claim to 0x604af6fc) | 2 | high_res `.plh`: hr_lk2 (v0.37: Bracketing Off), hr_raw (v0.37: quality RAW alone, through the settings facade 0x607f9062 +8 / +28), hr_fo, hr_c, hr_fc, hr_is, hr_dl, hr_tk, hr_hct, hr_cl, hr_qc, hr_sv, hr_sync. The drive setting's second row table, read by nothing once its descriptor points into the first |
-| 0x601e3ae4–0x601e3b33 | 1 | free (halation h2's `.hlc`, no longer run since h6) |
+| 0x604af3bc–0x604af6ce (786 B, claim to 0x604af6fc) | 2 | high_res `.plh`: hr_lk2 (v0.37: Bracketing Off), hr_raw (v0.37: quality RAW alone, through the settings facade 0x607f9062 +8 / +28), hr_fo, hr_c, hr_fc, hr_is, hr_dl, hr_tk, hr_hct, hr_cl, hr_qc, hr_sv, hr_sync. The drive setting's second row table, read by nothing once its descriptor points into the first |
+| 0x601e3ae4–0x601e3b33 | 1 | pro_capture `.pcv` (halation h2's `.hlc`, no longer run since h6) |
 | 0x607c751f–0x607c7583 | 5 | **Not free.** Inside halation h6's claim and `KH.scan`-clean, but overwriting it (even with `nop`) stops the camera from booting. The rest of the h6 claim's free part is unverified |
 | 0x601df730 (5, d16) | hook | ap_post's `call ap_load,[d2,d3,a2,a3],24` -> hr_ap (as plugin_loader's pl_ap) |
 | 0x601df735 (5, rel32) | hook | v0.37: ap_post's tail `add 4,sp; movm (sp),[d2,d3,a2,a3]` (every half-press, after hr_ap) -> `jmp hr_hp`: with section 2 loaded hr_sync through the facade (RAW alone in the armed High Res drive, the kept quality at P+944 back outside it), the two instructions, back to 0x601df73a. Nothing in ap_custom's code branches into its bytes 2..4 (build-checked). **A layer that edits ap_post's tail must chain here** |
@@ -549,7 +549,7 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x60de9c71, 0x60dea8a6, 0x60de2e94, 0x60e773a3, 0x60ce4e03 (3 each) | values | quality UI: `mov 867,dn` -> `mov 10,dn` / `mov 866,dn` (in the High Res drive the quality setting of the other drives) |
 | 0x60acb0f4 (4) | data | facade +24 (count of a setting's values): the routine it held (lu_cnt on v0.36.1) -> hr_qc, which goes on to that routine (quality in the High Res drive: 1, RAW alone) |
 | 0x60acb0dc (4) | data | facade +0 (value write, stock 0x607fa129) -> hr_sv, which calls it and after a write of the drive keeps / sets back the quality (hr_sync). **The layers that pin this word as stock are applied before high_res** |
-| Shooting Menu 1 rows and page, drive rows / descriptors / rule maps / lists, bitmaps 6374 and 6528, string 2441 | data | the High Res Shot menu item, the drive row and its icons, the Charge Time row's symbol |
+| Shooting Menu 1 rows and page, drive rows / descriptors / rule maps / lists, bitmaps 5527 and 5534, string 2441 | data | the High Res Shot menu item, the drive row and its icons, the Charge Time row's symbol |
 | heap P+896, P+940, P+944 | heap | +944 the quality kept while the drive is High Res; +896 'EP7X' armed (written last), +940 the 16-KB block (HIGHRES.BIN at its +1020, the blob's hook word at its end); P+896..959 reserved |
 
 ## hr_mode (patches/hr_mode, docs/HIGH_RES.md "ND"; dev layer after high_res and spot_af; camera-tested on one E-P7; the greying static checks only)
@@ -564,3 +564,14 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x60adff08 (12 B) | data | the menu's condition record of row 310 -> row 1077, one condition (103) |
 | 0x60ade2e0 (4) | data | the menu condition routines' entry 103 (stock 0x60829c7d, in no row's conditions) -> the routine in `.hmb`: 1 (greyed) while setting 775, High Res Shot, is 0 |
 <!-- high_res: end -->
+
+## pro_capture (patches/pro_capture, after high_res)
+
+| Range | Section | Owner |
+|---|---|---|
+| 0x604af2fc–0x604af3bc (192 B) | 2 data | drive rows 17-19: Pro Capture H (38), Pro Capture L (39), High Res (36). high_res `.plh` starts behind them |
+| 0x604ad268 (12 B) | 2 data | drive values 38, 39, 36 |
+| 20 x 4 B in 0x6043faf4–0x604400e4 | 2 data | drive rule maps: one entry each becomes `38 -> stock target` |
+| 0x6115371c, 0x61153728, 0x60242fac, 0x60242fb8 (4 B each) | 6 data, .data image | drive show table and its copy: entries of 38 and 39 without the third sid |
+| 0x601e3ae4–0x601e3b1b (55 B, claim to 0x601e3b33) | 1 | `.pcv` pc_ev. Halation h2's `.hlc`, no longer run since h6 |
+| 0x60289a4d (8 B) | hook | take task command search -> `jmp pc_ev`, 3 nop |
