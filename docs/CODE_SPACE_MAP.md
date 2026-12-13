@@ -409,6 +409,20 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## menu_a2 (patches/menu_a2, docs/MENU_A2.md; the page and its rows camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61147b70, 0x61147c90 (4 B each), 0x6114d170 (8 B), 0x611581ec (8 B), 0x61161120 (8 B), 0x6117b2e4 (8 B), 0x6117eb9e (4 B), 0x6117ebdc (6 B) | 6 data | the entries of page 5076 (H. EVF, not on the tab) become page 5072's (A2. AF/MF) |
+| 0x60fd9dc8, 0x60fda408, 0x60fdaa48, 0x6100ec8c, 0x6100e64c, 0x6100df44; 0x60fd9e90, 0x60fda4d0, 0x60fdab10, 0x6100ed54, 0x6100e714, 0x6100e00c (4 B each) | 6 data | the icon strip's first / second place, icon number 1 (open page, other pages, page under the cursor): bitmaps 7256 / 7234 / 7231 ("A") -> 4773 / 4793 / 4745 ("A1"); 4774 / 4775 / 4746 ("A2") |
+| 0x6117b27e, 0x6117e9d6, 0x61160f3a (2 B each) | 6 data | page A's title: string 0x210 -> 0xb6f ("A1. AF/MF") |
+| 0x610dc1f4 (4 B) | 6 data | the five-step value column's scale: bitmap 1712 (placeholder) -> 631 |
+| OSD component: bitmap 631's stream and encoded size | 0x101 | the five-step scale with arrows for its "Hi" / "Lo" badges, in place |
+| OSD component: the streams and encoded sizes of bitmaps 4793, 4775, 4745 and 4746 | 0x101 | "J2" / "A3" of the open pages' set -> "A1" / "A2" of the other set; two unlisted icons of the cursor's set -> its "A1" / "A2"; in place |
+| 0x6114c33c (24 B) | 6 data | 2CNL kind 85: page A's lists A, B and C |
+| 0x6025a7d4 (10 B), 0x61150ba6 (2 B) | .data image, 6 data | column mode 102's rows: 1101, 598, 1039, 169, 570 |
+| 0x61150a66 (20 B), 0x61150ad6 (2 B) | 6 data | the Custom Menu tab's page list: 5072 after 3324, 11 pages; the last id in the first slot of the unread key-11 list (0x61150a78) |
+
 ## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
 
 | Range | Sec | Use |
