@@ -1,0 +1,11 @@
+# New atlas entries: the Pro Capture settings pages and what they use. E-P7 1.1. Stock code and data only.
+# Same structure as atlas_data.py: E(addr, name, kind, subsystem, conf, sig, notes, source). Merged by gen.py.
+ui = 'ui'
+SRC = 'docs/PRO_CAPTURE_MENU.md'
+
+E(0x6114b370, 'pro_capture_l_page_2cnl', 'data', ui, 'V', '2CNL {39, 3, mode 112, A 0x6114b298 (3), B 0x61147a64 (2)}', 'Screen (14, 39): Max fps 1159, Pre-shutter Frames 1165, Frame Count Limiter 1161 (item records of key 26). Kind 40 at 0x6114b394 (mode 113, key 27): 1160, 1166, 1163. Kinds 35 .. 38: the frame rate pages of the sequential modes. No list of this body opens any of the six [camera: both pages work once a row opens them]', SRC)
+E(0x604cc98c, 'setting_validator_records', 'table', 'settings', 'C', '20 B: {u16 setting, u16 0x80, u32 list, u32 0, u16 bytes, u16 element size, ..}', 'The values a setting takes. Records 1065 / 1066: Max fps of Pro Capture L / H, lists 0x604cc3c2 (100, 150, 180) and 0x604cc3c8 (150, 200, 300, 600), in tenths of a frame per second [camera: a menu list entry whose value the list lacks is drawn empty]', SRC)
+E(0x6119a31c, 'screens_group8', 'table', ui, 'V', '429 x 24 B {u32 key, u32 actuator, u32 its parameter, u32 viewer kind, u32 its parameter, 0}', 'Group 8\'s screens (pickers and editors); the groups\' table has {u32 group, ptr, n} (group 8 at 0x6119fadc, group 14 after it: 0x6119cb54, 132). Keys 48 .. 51: the frame count limiters of the sequential modes (actuator 13, viewer 0x61); 444 / 445: Pro Capture L / H (actuator 13, viewers 0x56 / 0x57)', SRC)
+E(0x60e9cacf, 'limiter_viewer_pro_capture_new', 'func', ui, 'C', 'a0 parameters -> a0 viewer (5640 B)', 'Constructor of viewer kinds 0x56 / 0x57: parameter 3 / 7 by the table 0x611e3280 (2 x 12 B); shows layout 219 (0x60e9cbab); reads settings 1165 / 1162 and 1166 / 1164 [camera: draws the title and no number on this body]', SRC)
+E(0x60e9c1ca, 'limiter_viewer_new', 'func', ui, 'C', 'a0 parameters -> a0 viewer (1192 B)', 'Constructor of viewer kind 0x61: parameter 2, 4, 5 or 6 by the table 0x611e1788 (4 x 12 B); shows layout 89 [camera: draws and edits the number of the Pro Capture limiters too]', SRC)
+E(0x6115c724, 'viewer_constructors', 'table', ui, 'C', '126 x {u32 viewer kind, u32 constructor}', 'Searched by kind; 57 -> 0x60e0f9e3 (Menu_Viewer)', SRC)
