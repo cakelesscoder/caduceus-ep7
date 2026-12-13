@@ -409,6 +409,18 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## pc_menu (patches/pc_menu, docs/PRO_CAPTURE_MENU.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61148d24–0x61148d9c (120 of 144 B) | 6 data | two help texts; 2CNL kind 85's stock list B, which no record names once menu_a2 is in |
+| 0x6117da1c, 0x6117daac, 0x6115ff20, 0x6115ffb0 (row id, label string, help label) | 6 data | page A's records of rows 5083 / 1413 -> rows 5090 / 5091 "Pro Capture Low / High" |
+| 0x61148184, 0x611481b4, 0x6114828c, 0x611482bc (row id, group, key) | 6 data | their transitions in page A's lists B and C -> screens (14, 39) / (14, 40) |
+| 0x6025a7d4 (14 B), 0x61150ba6 | .data image, 6 data | menu_a2's row list of column mode 102, with the two rows at its end |
+| 0x611bd22c, 0x611bd250, 0x611ca998, 0x611ca9bc (36 B each); 0x611bd444, 0x611bd474, 0x611cabb0, 0x611cabe0 (48 B each) | 6 data | Max fps lists of rows 1159 / 1160: 1 / 5 / 10 and 1 / 5 / 10 / 15 fps |
+| 0x604cc3c2 (6 B), 0x604cc3c8 (8 B) | 1 data | the validator lists of settings 1159 / 1160: the same values |
+| 0x6119a4f0, 0x6119a508 (8 B each) | 6 data | screens (8, 444) / (8, 445): the viewer of screens (8, 48) / (8, 49) |
+
 ## menu_a2 (patches/menu_a2, docs/MENU_A2.md; the page and its rows camera-tested)
 
 | Range | Sec | Use |
