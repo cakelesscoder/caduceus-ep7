@@ -47,3 +47,17 @@ menu row is hidden. Reference code for implementation: the `patches/buttons` wid
 - Gate found: small patch + emulator test, ~1 h, low risk.
 - No row: add and relocate a row (like the aspect menu list), ~half a day, medium risk (Button Function area bootlooped in `BOOTLOOP_T3`).
 - Camera test needs an OM Pro lens with an L-Fn button.
+
+## Result with an 8-25 mm PRO (camera, 2026-12-12) and the lens_fn layer
+
+- **[C] The body gets the button.** With `app dbglvl ffffffff` each L-Fn press logs `02001516` and the application
+  key `02002202`, each release `02011516` / `02012202`. The lens code posts the first for the lens status word's bit
+  29 (`0x600f81d5`).
+- **[V] The key is sid 56.** SEND_KEY_LENS_FN2 ON / OFF / LONG_ON are ids 0x37 / 0x39 / 0x38, which the event table
+  `0x60f3928c` gives keycode 0x1e, and the key table sid 56.
+- **[C] No row**: the Button Function screen lists only the rows of its mode-42 list (BUTTONS.md §4c).
+- **lens_fn** (`patches/lens_fn`, data only, after btn_arrows): the row list gets sid 56 and the row the title
+  "Lens Fn", in the item records and in the picker's title list (0x611d78ac; with the stock label there the picker of
+  the row is headed by another body's key icon and "Function" [camera]). Sid 56's stock list (29 codes) includes functions for bodies with a viewfinder; the layer sets it to
+  AF Stop + the Fn / REC buttons' list (omc_buttons).
+- **[C] Row and functions work** with the stock 29-code list (camera, 2026-12-12).
