@@ -9290,6 +9290,16 @@
    "source": "docs/RE_UI.md §4.2"
   },
   {
+   "addr": "0x6114bf40",
+   "name": "grid_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {127, 3, mode 120, A 0x6114ab00 (2), B 0x61146cb4 (3)}",
+   "notes": "Screen (14, 56): Display Color 1118 (presets 0 / 1 -> editors (8, 432) / (8, 433), actuator 13, viewer 0x7f), Displayed Grid 155, Apply Settings to EVF 1120 -> (8, 104). Column mode 120 at 0x6115067c. No list of this body opens it [camera: the page opens, the colour changes the grid and holds over a restart; a basic reset leaves it]",
+   "source": "docs/GRID_PAGE.md"
+  },
+  {
    "addr": "0x6114c4e0",
    "name": "lens_info_edit_2cnl",
    "kind": "data",
@@ -9568,6 +9578,16 @@
    "sig": "7 tabs",
    "notes": "Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list}",
    "source": "docs/LOOK_MENUS.md"
+  },
+  {
+   "addr": "0x6117dc80",
+   "name": "custom_menu_c_row_records",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "19 x 36 B row records",
+   "notes": "Page C (C1 / C2; second tree 0x61160184): 3452, 3390, 3477, 5101, 5034 Multi Function Settings, 36, 386, 605, 5111, 5112, 460, 155, 566, 1076, 1077, 828, 1043, 3447, 82. Lists B / C of 2CNL kinds 73 / 74: 0x611484fc / 0x61148694 (17 each)",
+   "source": "docs/GRID_PAGE.md"
   },
   {
    "addr": "0x6117e3d0",
