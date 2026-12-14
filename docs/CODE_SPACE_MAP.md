@@ -409,6 +409,16 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## custom_modes (patches/custom_modes, docs/CUSTOM_MODES.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61147698, 0x61147728 (8 B each) | 6 data | Shooting Menu 1's Reset row (2CNL kind 62, lists B / C): screen (8, 133) -> (14, 2) |
+| 0x61145cb8, 0x61147638 (8 B each) | 6 data | the Reset row of screen (14, 2) (2CNL kind 128): (8, 7) / (8, 12) -> (8, 133) |
+| 0x611d7a4c, 0x611d7a58, 0x611d7a34; 0x611d7d1c, 0x611d7d28, 0x611d7d04 (8 B each) | 6 data | Button Function picker labels and helps of codes 453 / 770 / 285 -> codes 3470 / 3471 / 3472 "Custom Mode C1" - "C3" |
+| 0x611bb0dc, 0x611bb130, 0x611bb0e8; 0x611c8848, 0x611c889c, 0x611c8854 (12 B each) | 6 data | the same codes' value labels in both menu trees: label kind 5, the texts "C1" / "C2" / "C3" at 0x60716ddd / 0x60716de1 / 0x60716de5 (stock bytes) |
+| 0x604cae3c (52 of 72 B), 0x604cafd4 (56 of 58 B); the byte counts of records 0x604cda08 / 0x604cda1c / 0x604cda30 / 0x604cdabc | 1 data | the code lists of settings 47 / 48 / 49 and 56: the three codes before Off (inside the buttons and lens_fn edits) |
+
 ## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
 
 | Range | Sec | Use |
