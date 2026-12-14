@@ -409,6 +409,15 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## grid_page (patches/grid_page, docs/GRID_PAGE.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x6117dd10, 0x61160214 (row id, label string, help label) | 6 data | page C's records of row 5034 -> row 5092 "Grid Settings" |
+| 0x6114858c, 0x61148724 (row id, group, key) | 6 data | its transitions in page C's lists B and C -> screen (14, 56) |
+| 0x6025a162 (2 B) | .data image | C1's row list (column mode 91), the slot of row 155: row 5092 |
+| 0x61150684 (2 B) | 6 data | column mode 120 (the grid page): 2 rows |
+
 ## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
 
 | Range | Sec | Use |
