@@ -1,0 +1,9 @@
+# New atlas entries: the Custom Mode pages. E-P7 1.1. Stock data only.
+# Same structure as atlas_data.py: E(addr, name, kind, subsystem, conf, sig, notes, source). Merged by gen.py.
+ui = 'ui'
+SRC = 'docs/CUSTOM_MODES.md'
+
+E(0x6114c54c, 'custom_mode_page_2cnl', 'data', ui, 'V', '2CNL {128, 3, mode 121, B 0x61145cac (3), C 0x6114762c (3)}', 'Screen (14, 2): Reset 10003 -> (8, 7) / (8, 12), Assign to Custom Mode 5093 -> (14, 3), Recall from Custom Mode 5094 -> (14, 4). 2CNL kinds 2 / 3 (screens (14, 3) / (14, 4)) list Custom Mode C1 - C3, rows 3000 - 3002, with the confirm screens (8, 8) - (8, 10) and (8, 14) - (8, 16). No list of this body opens (14, 2) [camera: assign and recall work once a row opens it]', SRC)
+E(0x6114768c, 'shooting_menu1_reset_transition', 'data', ui, 'V', '{1, 10003, 0, 0, 8, 133}', 'Shooting Menu 1\'s Reset row in list B of 2CNL kind 62 (list C: 0x6114771c): the reset dialog (8, 133), actuator 4 with parameter 0x3b', SRC)
+E(0x60ce3739, 'myset_button_fn', 'func', ui, 'C', 'd0 action 3 .. 6', 'Handler of the button functions MYSET_1 .. MYSET_4 (codes 3470 .. 3473 in the function table 0x60f38af8): slot = action - 2; with no slot noted in 0x61fb0be8 (or another one) it starts the slot (0x60ce3772: asks its validity, changes to mode 16 + slot - 1), with the same slot noted it ends it (0x60ce3885) [camera: a press recalls the custom mode assigned from the menu]', SRC)
+E(0x611d78cc, 'button_function_picker_labels', 'table', ui, 'V', '43 x {u32 code, label}', 'The Button Function picker\'s label per function code; helps 0x611d7b9c (43), icons 0x611d7ad0. The rows\' value labels: 0x611baf8c and 0x611c86f8 (44 each, one a menu tree). None has the codes 3470 .. 3473 [camera: a code with a picker label and no value label can be assigned and leaves the row\'s value empty; a kind-5 text label is drawn there]', SRC)
