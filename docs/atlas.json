@@ -1930,6 +1930,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6018fabd",
+   "name": "saf_ae_timing_by_rls_priority",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "",
+   "notes": "Picks the S-AF AE timing (texts SAF_AE0 .. SAF_AE2): in AF mode 0 / 3 (S-AF, S-AF+MF) by key 0x8df1 (setting 79, Rls Priority S), in 1 / 4 (C-AF, C-AF+TR) by 0x8e01 (setting 80, Rls Priority C) [camera: 79 On releases without focus in S-AF; 80 Off holds the release in C-AF]",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x60190df7",
    "name": "USRSTART2",
    "kind": "func",
@@ -5890,6 +5900,16 @@
    "source": "patches/focus_bkt"
   },
   {
+   "addr": "0x606d35e1",
+   "name": "release_reads_rls_priority",
+   "kind": "func",
+   "subsystem": "shoot",
+   "confidence": "C",
+   "sig": "",
+   "notes": "The release sequence reads keys 0x8df1 and 0x8e01 into a pair of bytes; under a condition before it (0x606d35cf) both become 1",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x606d4880",
    "name": "lens_focus_ring_refresh",
    "kind": "site",
@@ -9440,6 +9460,16 @@
    "source": "docs/RE_UI.md §4.2"
   },
   {
+   "addr": "0x6114efd0",
+   "name": "menu_row_actuators",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "110 x {u32 cursor mode, u32 init}",
+   "notes": "Init of the cursor object by mode (read at 0x60dde6dc, default 0x60dde754). Modes are screens' column modes and the numbers of rows with a list. 79 -> 0x60ddef14 and 80 -> 0x60ddef3c (the Elec. Zoom Speed page and the Shooting Menu 1 tab); 169 -> 0x60de10f8 (31 Off / On rows) [camera: a Custom Menu row 79 or 80 opens no list]",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x61150302",
    "name": "drive_pages_row_lists",
    "kind": "data",
@@ -9540,6 +9570,16 @@
    "source": "docs/RE_UI.md §4.3"
   },
   {
+   "addr": "0x61151474",
+   "name": "menu_cursor_inits",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "314 x {u16 mode, u16, u32 init}",
+   "notes": "Cursor set-up by mode; default 0x60de3670 (count, value and entries through the settings facade). 1427 (AF Targeting Pad) -> 0x60dec00b: the default and a key method whose own case is row 1427",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x61155a7c",
    "name": "prop_child_vtable",
    "kind": "table",
@@ -9588,6 +9628,16 @@
    "sig": "39 x 14 B {u16 sid, 6 x u16}",
    "notes": "Copied by Func_Scp_Actuator::initActModeDetail 0x60df1429 to actuator +0x5c; per-mode swaps in 0x60df149c",
    "source": "docs/RE_UI.md §6"
+  },
+  {
+   "addr": "0x6115b7f0",
+   "name": "menu_row_ok_handlers",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "64 x {u32 row - 5, u32 handler}",
+   "notes": "OK on a row by its number (0x60df0ce1, rows 6 .. 5138); 80 -> 0x60df1ce8, 1427 and 8 others -> 0x60df0d1d; rows without an entry set the value through the facade (0x60df0d61)",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x6115ba70",

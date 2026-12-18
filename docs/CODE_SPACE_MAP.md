@@ -409,6 +409,17 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## rls_page (patches/rls_page, docs/RLS_PRIORITY.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d6f00–0x607d7000 (claim; .rpd 0x607d6f08, 152 B) | 5 dead sdk api handlers | item records of settings 79 / 80, list A, row list, the A2 row's texts |
+| 0x61150338 (6 B), 0x6114b310 (8 B), 0x6119cb94 | 6 data | column mode 109, 2CNL kind 36 list A, screen (14, 36): item key 22 |
+| 0x611c2c7c, 0x611d0448 (8 B each) | 6 data | item key 22 in both trees: the two records |
+| 0x6117da40, 0x6115ff44 (row id, label, help) | 6 data | page A's record of row 1303 -> row 5150 "Release Priority" |
+| 0x61148124, 0x61148274 (row id, group, key) | 6 data | its transitions in page A's lists B and C -> screen (14, 36) |
+| 0x6025a7d4, 0x61150ba6 | .data image, 6 data | menu_a2's row list of column mode 102, with the row at its end |
+
 ## drive_menu (patches/drive_menu, docs/DRIVE_MENU.md; camera-tested)
 
 | Range | Sec | Use |

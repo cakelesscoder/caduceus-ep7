@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1100 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1105 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -687,6 +687,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x6114c6d8` | focus_bkt_page_2cnl | data | V | 2CNL {124, 3, mode 139, A 0x6114b154 (4), B 0x61146d8c (3), C 0, 0} | The Focus BKT page: rows 1332, 862, 865, 1086. ▶ on 862 / 1086 opens the pickers (8, 366) / (8, 424); 865 (focus differential) has only its inline list A entry, whose list holds the current value alone (camera, Panasonic lens) | patches/focus_bkt/build.py |
 | `0x6114d128` | custom_menu_page_cases | table | V | 16 x {u32 page id - 3323, u32 target} | Hashed by the low 4 bits, linear probe, key 0 ends. Targets 0x60ddc41c .. 0x60ddc444 load column mode 87, 90, 91, 92, 93, 94, 97, 100, 101, 102, 104 | docs/MENU_A2.md |
 | `0x6114d1a8` | cursor_2cnl_vtable | table | V | Cursor_2CNL_Actuator (0x88 B) | +0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561 | docs/RE_UI.md §4.2 |
+| `0x6114efd0` | menu_row_actuators | table | C | 110 x {u32 cursor mode, u32 init} | Init of the cursor object by mode (read at 0x60dde6dc, default 0x60dde754). Modes are screens' column modes and the numbers of rows with a list. 79 -> 0x60ddef14 and 80 -> 0x60ddef3c (the Elec. Zoom Speed page and the Shooting Menu 1 tab); 169 -> 0x60de10f8 (31 Off / On rows) [camera: a Custom Menu row 79 or 80 opens no list] | docs/RLS_PRIORITY.md |
 | `0x61150302` | drive_pages_row_lists | data | V | 14 x u16 | The row lists of column modes 108 .. 113 one after another: 429, 1171 (Sequential L), 430, 1173 (Sequential H), 768, 1167 (silent L), 769, 1169 (silent H), 1159, 1165, 1161 (Pro Capture L), 1160, 1166, 1163 (Pro Capture H). Their list A entries (0x6114b238, 12 B each) and item records (0x611bd6bc and 0x611cae28, 36 B each) lie one after another too [camera: one page with all 14 rows draws and scrolls] | docs/DRIVE_MENU.md |
 | `0x61150328` | cursor_move_mode_lists | table | V | 150 x 12 B {u32 mode, u32 u16-list, u16 n} | Default rows (0x60de21b0); bound 0x96 | docs/RE_UI.md §4.3 |
 | `0x61150568` | btnfn_rows | struct | C | {42, 0x611500f2, 2} = [47, 48] | Button Function rows (Cursor_Move mode 42) | docs/BUTTONS.md |
@@ -697,11 +698,13 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x61150c2c` | column_init_table | table | V | {u16 mode, fn} | Custom Menu columns: modes 87..116 -> 0x60de276f -> lists 0x61150bb4 | docs/MIN_SHUTTER.md |
 | `0x61150d74` | menu_row_remap | table | V | {u16 id, fn} until 3200 | 10 -> 0x60de2e70, 111 -> 0x60de2e9b | docs/RE_UI.md §4.3 |
 | `0x61150e0c` | cursor_move_col_vtable | table | V | Cursor_Move column (0x5c B) | +0x40 mode, +0x48 n, +0x4a first enabled, +0x4c grey flags, +0x50 ids, +0x54/+0x56 first/last enabled; init 0x60de2134 | docs/RE_UI.md §4.3 |
+| `0x61151474` | menu_cursor_inits | table | C | 314 x {u16 mode, u16, u32 init} | Cursor set-up by mode; default 0x60de3670 (count, value and entries through the settings facade). 1427 (AF Targeting Pad) -> 0x60dec00b: the default and a key method whose own case is row 1427 | docs/RLS_PRIORITY.md |
 | `0x61155a7c` | prop_child_vtable | table | V | 144 B child: +84 sid, +88 count, +90 cur idx, +96 codes, +100 list |  | docs/FIRMWARE_GUIDE.md §4 |
 | `0x61155e14` | profile_view_vtable | table | V |  | Color Profile view; update 0x60dec790 rebuilds 96-B state | docs/LOOK_EDITOR.md |
 | `0x61155e14` | colprof_view_vtbl | data | V | Colour Profile editor view vtable; +0 update 0x60dec790, +4 0x60dec697 | overlay_probe re-points +0 (update) to ov_upd, which sets the overlay flag each time the editor paints | docs/EXTRAS_OVERLAY.md |
 | `0x61158180` | custom_menu_page_kinds | table | V | 15 x {u32 page id, u32 2CNL kind, fn} | Read at 0x60ded6ff (bound 15). 3324 -> 69, 3325 -> 72, 3326 / 5067 -> 73 / 74, 3327 / 5068 -> 75 / 76, 3328 -> 79, 3329 -> 82, 3330 -> 83, 5076 -> 85, 3332 -> 87, 3333 -> 88 | docs/MENU_A2.md |
 | `0x61159f08` | scp_cell_table | table | V | 39 x 14 B {u16 sid, 6 x u16} | Copied by Func_Scp_Actuator::initActModeDetail 0x60df1429 to actuator +0x5c; per-mode swaps in 0x60df149c | docs/RE_UI.md §6 |
+| `0x6115b7f0` | menu_row_ok_handlers | table | C | 64 x {u32 row - 5, u32 handler} | OK on a row by its number (0x60df0ce1, rows 6 .. 5138); 80 -> 0x60df1ce8, 1427 and 8 others -> 0x60df0d1d; rows without an entry set the value through the facade (0x60df0d61) | docs/RLS_PRIORITY.md |
 | `0x6115ba70` | func_scp_vtable | table | V | Func_Scp_Actuator (actuator kinds 8/9) |  | docs/RE_UI.md §3.2, §6 |
 | `0x6115c724` | viewer_constructors | table | C | 126 x {u32 viewer kind, u32 constructor} | Searched by kind; 57 -> 0x60e0f9e3 (Menu_Viewer) | docs/DRIVE_MENU.md |
 | `0x61160efc` | custom_menu_pages_2 | table | V | 24 x 20 B, as custom_menu_pages | The second menu tree: the same pages with their own records (A 0x6115fd28, C 0x61160184, D 0x61160430) and string source 0x6115d8b8. A change to a row's record belongs in both trees | docs/EV_ISO_STEP.md |
