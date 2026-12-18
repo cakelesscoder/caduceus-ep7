@@ -409,6 +409,49 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 <!-- shortcut_cycle_v2: end -->
 
 <!-- movie_quality: begin -->
+## rls_page (patches/rls_page, docs/RLS_PRIORITY.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d6f00–0x607d7000 (claim; .rpd 0x607d6f08, 152 B) | 5 dead sdk api handlers | item records of settings 79 / 80, list A, row list, the A2 row's texts |
+| 0x61150338 (6 B), 0x6114b310 (8 B), 0x6119cb94 | 6 data | column mode 109, 2CNL kind 36 list A, screen (14, 36): item key 22 |
+| 0x611c2c7c, 0x611d0448 (8 B each) | 6 data | item key 22 in both trees: the two records |
+| 0x6117da40, 0x6115ff44 (row id, label, help) | 6 data | page A's record of row 1303 -> row 5150 "Release Priority" |
+| 0x61148124, 0x61148274 (row id, group, key) | 6 data | its transitions in page A's lists B and C -> screen (14, 36) |
+| 0x6025a7d4, 0x61150ba6 | .data image, 6 data | menu_a2's row list of column mode 102, with the row at its end |
+
+## drive_menu (patches/drive_menu, docs/DRIVE_MENU.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61148d24–0x61148db4 (144 B) | 6 data | list B of 2CNL kind 35: the six limiters' transitions; 2CNL kind 85's stock list B, which no record names once menu_a2 is in |
+| 0x611457fc (96 B), 0x61147a64 (48 B) | 6 data | help text of row 5090; its label and the label texts "8.7" / "6.3"; the stock list Bs of 2CNL kinds 35 - 38 and 39 / 40 |
+| 0x61150330, 0x6114b2f0, 0x6114b2f4 (8 B); 0x6114b318, 0x6114b33c, 0x6114b360, 0x6114b384, 0x6114b3a8 (8 B each) | 6 data | column mode 108 and 2CNL kind 35: 14 rows, the new list B; kinds 36 - 40: no list B |
+| 0x6119cb7c; 0x611c2cdc, 0x611c2ce8, 0x611d04a8, 0x611d04b4 (8 B each); 0x611c3ebc, 0x611d1710 | 6 data | screen (14, 35): item key 26; key 26's entry in both trees: the 14 records and the title of key 22; row 1166's key |
+| 0x60e8a9a2 (12 B), 0x60e8ab32 (3 B) | 5 code | value drawer of item keys 26 / 27, in place: L's or H's numbers by the row; other rows draw their plain value |
+| 0x611bd6c2, 0x611bd70a, 0x611bd752, 0x611bd79a, 0x611bd7e2, 0x611bd84e; 0x611cae2e, 0x611cae76, 0x611caebe, 0x611caf06, 0x611caf4e, 0x611cafba (2 B each) | 6 data | the six Max fps records' labels: the drive modes' names |
+| 0x6117da1c, 0x6115ff20 (row id, label, help) | 6 data | page A's record of row 5083 -> row 5090 "Drive Mode Customization" |
+| 0x61148184, 0x6114828c (row id, group, key) | 6 data | its transitions in page A's lists B and C -> screen (14, 35) |
+| 0x6025a7d4 (12 B), 0x61150ba6 | .data image, 6 data | menu_a2's row list of column mode 102, with the row at its end |
+| 0x611bd22c, 0x611bd250, 0x611ca998, 0x611ca9bc (36 B each); 0x611bd444, 0x611bd474, 0x611cabb0, 0x611cabe0 (48 B each) | 6 data | Max fps lists of rows 1159 / 1160: 1 / 5 / 10 and 1 / 5 / 10 / 15 fps |
+| 0x604cc3c2 (6 B), 0x604cc3c8 (8 B) | 1 data | the validator lists of settings 1159 / 1160: the same values |
+| 0x611bcee4, 0x611bcf2c, 0x611ca650, 0x611ca698 (72 B each); 0x611bd0a4, 0x611bd134, 0x611ca810, 0x611ca8a0 (144 B each); 0x604cb608 (12 B), 0x604cb614 (24 B) | 6 data, 1 data | Max fps lists and validator lists of rows 430 / 768: 4 .. 8 / 8.7 and 1 .. 6 / 6.3 / 7 .. 10 / 15 fps |
+| 0x6119a4f0, 0x6119a508 (8 B each) | 6 data | screens (8, 444) / (8, 445): the viewer of screens (8, 48) / (8, 49) |
+
+## menu_a2 (patches/menu_a2, docs/MENU_A2.md; the page and its rows camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61147b70, 0x61147c90 (4 B each), 0x6114d170 (8 B), 0x611581ec (8 B), 0x61161120 (8 B), 0x6117b2e4 (8 B), 0x6117eb9e (4 B), 0x6117ebdc (6 B) | 6 data | the entries of page 5076 (H. EVF, not on the tab) become page 5072's (A2. AF/MF) |
+| 0x60fd9dc8, 0x60fda408, 0x60fdaa48, 0x6100ec8c, 0x6100e64c, 0x6100df44; 0x60fd9e90, 0x60fda4d0, 0x60fdab10, 0x6100ed54, 0x6100e714, 0x6100e00c (4 B each) | 6 data | the icon strip's first / second place, icon number 1 (open page, other pages, page under the cursor): bitmaps 7256 / 7234 / 7231 ("A") -> 4773 / 4793 / 4745 ("A1"); 4774 / 4775 / 4746 ("A2") |
+| 0x6117b27e, 0x6117e9d6, 0x61160f3a (2 B each) | 6 data | page A's title: string 0x210 -> 0xb6f ("A1. AF/MF") |
+| 0x610dc1f4 (4 B) | 6 data | the five-step value column's scale: bitmap 1712 (placeholder) -> 631 |
+| OSD component: bitmap 631's stream and encoded size | 0x101 | the five-step scale with arrows for its "Hi" / "Lo" badges, in place |
+| OSD component: the streams and encoded sizes of bitmaps 4793, 4775, 4745 and 4746 | 0x101 | "J2" / "A3" of the open pages' set -> "A1" / "A2" of the other set; two unlisted icons of the cursor's set -> its "A1" / "A2"; in place |
+| 0x6114c33c (24 B) | 6 data | 2CNL kind 85: page A's lists A, B and C |
+| 0x6025a7d4 (10 B), 0x61150ba6 (2 B) | .data image, 6 data | column mode 102's rows: 1101, 598, 1039, 169, 570 |
+| 0x61150a66 (20 B), 0x61150ad6 (2 B) | 6 data | the Custom Menu tab's page list: 5072 after 3324, 11 pages; the last id in the first slot of the unread key-11 list (0x61150a78) |
+
 ## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
 
 | Range | Sec | Use |

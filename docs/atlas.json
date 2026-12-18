@@ -1930,6 +1930,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6018fabd",
+   "name": "saf_ae_timing_by_rls_priority",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "",
+   "notes": "Picks the S-AF AE timing (texts SAF_AE0 .. SAF_AE2): in AF mode 0 / 3 (S-AF, S-AF+MF) by key 0x8df1 (setting 79, Rls Priority S), in 1 / 4 (C-AF, C-AF+TR) by 0x8e01 (setting 80, Rls Priority C) [camera: 79 On releases without focus in S-AF; 80 Off holds the release in C-AF]",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x60190df7",
    "name": "USRSTART2",
    "kind": "func",
@@ -5130,6 +5140,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §3"
   },
   {
+   "addr": "0x604cc98c",
+   "name": "setting_validator_records",
+   "kind": "table",
+   "subsystem": "settings",
+   "confidence": "C",
+   "sig": "20 B: {u16 setting, u16 0x80, u32 list, u32 0, u16 bytes, u16 element size, ..}",
+   "notes": "The values a setting takes. Records 1065 / 1066: Max fps of Pro Capture L / H, lists 0x604cc3c2 (100, 150, 180) and 0x604cc3c8 (150, 200, 300, 600), in tenths of a frame per second [camera: a menu list entry whose value the list lacks is drawn empty]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x604cda94",
    "name": "lens_btn_lists",
    "kind": "table",
@@ -5878,6 +5898,16 @@
    "sig": "TAKE_FOCUS 0x603 worker",
    "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. In P/A/S/M Focus BKT bursts never reach it (v0.37.1 test5 log: no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6)",
    "source": "patches/focus_bkt"
+  },
+  {
+   "addr": "0x606d35e1",
+   "name": "release_reads_rls_priority",
+   "kind": "func",
+   "subsystem": "shoot",
+   "confidence": "C",
+   "sig": "",
+   "notes": "The release sequence reads keys 0x8df1 and 0x8e01 into a pair of bytes; under a condition before it (0x606d35cf) both become 1",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x606d4880",
@@ -8530,6 +8560,16 @@
    "source": "docs/RE_UI.md §4.2"
   },
   {
+   "addr": "0x60ddc3c1",
+   "name": "custom_menu_page_open_fn",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "a0 2CNL actuator -> d0 4 (open) / 0",
+   "notes": "Pre function of the Custom Menu tab's transitions: page id 3324 .. 5076 -> column mode by the cases 0x6114d128, then 4 when one of the mode's rows (0x60de2ef0) passes CANEXEC",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x60de3540",
    "name": "CursorMove_Init",
    "kind": "func",
@@ -8980,6 +9020,16 @@
    "source": "docs/RE_UI.md §5.1"
   },
   {
+   "addr": "0x60e8a975",
+   "name": "pro_capture_value_drawer",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 viewer, a1, d0 row, d1",
+   "notes": "Value drawer of item keys 26 / 27 (Pro Capture L / H pages): by the key at +1802 it writes the numbers of settings 1165 / 1162 (key 26) or 1166 / 1164 (key 27, block 0x60e8aa1d), then draws by the row: 1159 / 1165 / 1163 the plain value (0x60e8aba0), 1161 / 1160 at 0x60e8ab39, 1166 at 0x60e8ab5b; any other row returns with no value [camera: on a page of another key the two modes' Pre-shutter Frames and limiter rows show no value]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x60e8af1c",
    "name": "menu_value_column",
    "kind": "func",
@@ -8998,6 +9048,26 @@
    "sig": "`cmp 5054,d3 .. cmp 5057,d3`",
    "notes": "menu_value_column's cases of rows 5054..5057: the lens's values from the GUI data block 172 (1556 B, gui_db_get), 84 B a lens: the name (u16 characters) at +716, the focal length at +784, the aperture at +788; a name over 8 characters is cut to 8 and `...`",
    "source": "patches/lens_info/build.py"
+  },
+  {
+   "addr": "0x60e9c1ca",
+   "name": "limiter_viewer_new",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 parameters -> a0 viewer (1192 B)",
+   "notes": "Constructor of viewer kind 0x61: parameter 2, 4, 5 or 6 by the table 0x611e1788 (4 x 12 B); shows layout 89 [camera: draws and edits the number of the Pro Capture limiters too]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
+   "addr": "0x60e9cacf",
+   "name": "limiter_viewer_pro_capture_new",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 parameters -> a0 viewer (5640 B)",
+   "notes": "Constructor of viewer kinds 0x56 / 0x57: parameter 3 / 7 by the table 0x611e3280 (2 x 12 B); shows layout 219 (0x60e9cbab); reads settings 1165 / 1162 and 1166 / 1164 [camera: draws the title and no number on this body]",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x60e9e771",
@@ -9200,6 +9270,16 @@
    "source": "docs/EXTRAS_OVERLAY.md"
   },
   {
+   "addr": "0x60fd9dc8",
+   "name": "custom_menu_icon_strip_lists",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "8 x 200 B: 11 x {0xffff, 7, 7, u32 bitmap}, 24 B",
+   "notes": "The strip's 8 places, bitmaps of the open page: 7256 A, 4776 B, 4777 C1, 4778 C2, 4779 D1, 4780 D2, 7257 E, 4786 F, 6587 G, 7258 H, 4791 (placeholder). The other pages' lists follow at 0x60fda408 (7234, 4755 .., 4770 placeholder); a second layout has both at 0x6100ec8c / 0x6100e64c",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x610a3c38",
    "name": "scp_aspect_cell",
    "kind": "struct",
@@ -9208,6 +9288,16 @@
    "sig": "+0x34 u8 2, u8 count; +0x38 parts; +0x3c u16[count]",
    "notes": "SCP current-value widget; parts 0x610a0798 {0xffff,7,7,bitmap}",
    "source": "docs/ASPECT.md"
+  },
+  {
+   "addr": "0x610dc1f4",
+   "name": "value_scale5_layout",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "{0xffff, 7, 7, u32 bitmap}, then 5 x 20 B with bitmap 4804",
+   "notes": "Layout of the Custom Menu value column of type 2 (rows 598 C-AF Lock, 277 Battery Warning Level; table 0x61161198): data item 0x12a0 the scale, 0x12a1 .. the marker's five places (531, 152 .. 320). This copy names the placeholder 1712, the copy at 0x610fe8a4 bitmap 631 (\"+2 .. -2\") [camera: with 1712 the marker and no scale, with 631 the scale and its \"Hi\" / \"Lo\" badges, the marker on the ticks]. Scales of other columns: 7118 (0x61108a4c, 19 places), 2994 (0x610d7d6c, 21)",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61110a74",
@@ -9290,6 +9380,26 @@
    "source": "docs/RE_UI.md §4.2"
   },
   {
+   "addr": "0x6114b370",
+   "name": "pro_capture_l_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {39, 3, mode 112, A 0x6114b298 (3), B 0x61147a64 (2)}",
+   "notes": "Screen (14, 39): Max fps 1159, Pre-shutter Frames 1165, Frame Count Limiter 1161 (item records of key 26). Kind 40 at 0x6114b394 (mode 113, key 27): 1160, 1166, 1163. Kinds 35 .. 38: the frame rate pages of the sequential modes. No list of this body opens any of the six [camera: both pages work once a row opens them]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
+   "addr": "0x6114c330",
+   "name": "custom_menu_evf_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {85, 4, mode 102, A 0, B 0x61148d24 (6), C 0x61148db4 (6)}",
+   "notes": "Page 5076 \"H. EVF\": every table of a Custom Menu page has it, the tab's list does not. Rows of mode 102 (record 0x61150ba4, list RAM 0x61fc2514): 591, 3565",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x6114c4e0",
    "name": "lens_info_edit_2cnl",
    "kind": "data",
@@ -9330,6 +9440,16 @@
    "source": "patches/focus_bkt/build.py"
   },
   {
+   "addr": "0x6114d128",
+   "name": "custom_menu_page_cases",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "16 x {u32 page id - 3323, u32 target}",
+   "notes": "Hashed by the low 4 bits, linear probe, key 0 ends. Targets 0x60ddc41c .. 0x60ddc444 load column mode 87, 90, 91, 92, 93, 94, 97, 100, 101, 102, 104",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x6114d1a8",
    "name": "cursor_2cnl_vtable",
    "kind": "table",
@@ -9338,6 +9458,26 @@
    "sig": "Cursor_2CNL_Actuator (0x88 B)",
    "notes": "+0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561",
    "source": "docs/RE_UI.md §4.2"
+  },
+  {
+   "addr": "0x6114efd0",
+   "name": "menu_row_actuators",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "110 x {u32 cursor mode, u32 init}",
+   "notes": "Init of the cursor object by mode (read at 0x60dde6dc, default 0x60dde754). Modes are screens' column modes and the numbers of rows with a list. 79 -> 0x60ddef14 and 80 -> 0x60ddef3c (the Elec. Zoom Speed page and the Shooting Menu 1 tab); 169 -> 0x60de10f8 (31 Off / On rows) [camera: a Custom Menu row 79 or 80 opens no list]",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
+   "addr": "0x61150302",
+   "name": "drive_pages_row_lists",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "14 x u16",
+   "notes": "The row lists of column modes 108 .. 113 one after another: 429, 1171 (Sequential L), 430, 1173 (Sequential H), 768, 1167 (silent L), 769, 1169 (silent H), 1159, 1165, 1161 (Pro Capture L), 1160, 1166, 1163 (Pro Capture H). Their list A entries (0x6114b238, 12 B each) and item records (0x611bd6bc and 0x611cae28, 36 B each) lie one after another too [camera: one page with all 14 rows draws and scrolls]",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x61150328",
@@ -9358,6 +9498,16 @@
    "sig": "{42, 0x611500f2, 2} = [47, 48]",
    "notes": "Button Function rows (Cursor_Move mode 42)",
    "source": "docs/BUTTONS.md"
+  },
+  {
+   "addr": "0x61150a64",
+   "name": "custom_menu_tab_pages",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "10 x u16 page id",
+   "notes": "The pages on the Custom Menu tab (column mode 84, key-0 record 0x61150ad4): 3324, 3325, 3326, 5067, 3327, 5068, 3328, 3329, 3330, 3332. The key-11 record 0x61150adc (20 ids from 0x61150a78) is not read: 0x60de2628 takes key 0",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61150ab4",
@@ -9420,6 +9570,16 @@
    "source": "docs/RE_UI.md §4.3"
   },
   {
+   "addr": "0x61151474",
+   "name": "menu_cursor_inits",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "314 x {u16 mode, u16, u32 init}",
+   "notes": "Cursor set-up by mode; default 0x60de3670 (count, value and entries through the settings facade). 1427 (AF Targeting Pad) -> 0x60dec00b: the default and a key method whose own case is row 1427",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
    "addr": "0x61155a7c",
    "name": "prop_child_vtable",
    "kind": "table",
@@ -9450,6 +9610,16 @@
    "source": "docs/EXTRAS_OVERLAY.md"
   },
   {
+   "addr": "0x61158180",
+   "name": "custom_menu_page_kinds",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "15 x {u32 page id, u32 2CNL kind, fn}",
+   "notes": "Read at 0x60ded6ff (bound 15). 3324 -> 69, 3325 -> 72, 3326 / 5067 -> 73 / 74, 3327 / 5068 -> 75 / 76, 3328 -> 79, 3329 -> 82, 3330 -> 83, 5076 -> 85, 3332 -> 87, 3333 -> 88",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x61159f08",
    "name": "scp_cell_table",
    "kind": "table",
@@ -9458,6 +9628,16 @@
    "sig": "39 x 14 B {u16 sid, 6 x u16}",
    "notes": "Copied by Func_Scp_Actuator::initActModeDetail 0x60df1429 to actuator +0x5c; per-mode swaps in 0x60df149c",
    "source": "docs/RE_UI.md §6"
+  },
+  {
+   "addr": "0x6115b7f0",
+   "name": "menu_row_ok_handlers",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "64 x {u32 row - 5, u32 handler}",
+   "notes": "OK on a row by its number (0x60df0ce1, rows 6 .. 5138); 80 -> 0x60df1ce8, 1427 and 8 others -> 0x60df0d1d; rows without an entry set the value through the facade (0x60df0d61)",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x6115ba70",
@@ -9470,6 +9650,16 @@
    "source": "docs/RE_UI.md §3.2, §6"
   },
   {
+   "addr": "0x6115c724",
+   "name": "viewer_constructors",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "126 x {u32 viewer kind, u32 constructor}",
+   "notes": "Searched by kind; 57 -> 0x60e0f9e3 (Menu_Viewer)",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x61160efc",
    "name": "custom_menu_pages_2",
    "kind": "table",
@@ -9478,6 +9668,16 @@
    "sig": "24 x 20 B, as custom_menu_pages",
    "notes": "The second menu tree: the same pages with their own records (A 0x6115fd28, C 0x61160184, D 0x61160430) and string source 0x6115d8b8. A change to a row's record belongs in both trees",
    "source": "docs/EV_ISO_STEP.md"
+  },
+  {
+   "addr": "0x611610d8",
+   "name": "custom_menu_page_icons",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "14 x {u16 page id, u16 icon of the open page, u16 icon, u16 letter}",
+   "notes": "Read at 0x60df5db6 / 0x60df5fcf (bound 14): the strip of page icons, eight pages of the tab at a time; numbers 1 .. 10 and 15 .. 24 [camera: 2 / 16 show \"B\", 11 / 25 show \"A\"]. Second table 0x6117eba6, 11 x {page id, icon, icon}, read at 0x60e107be",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61161148",
@@ -9560,6 +9760,16 @@
    "source": "docs/LOOK_MENUS.md"
   },
   {
+   "addr": "0x6117b278",
+   "name": "custom_menu_page_titles",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "12 x {u16 page id, u16 0, label}",
+   "notes": "The titles this body shows (\"A. AF/MF\" .. \"H. Utility\"; 5076 \"H. EVF\", 3333). Table 0x6117a240 has the lineage's titles (A1 / A2 / A3 ..)",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x6117b410",
    "name": "main_menu_root",
    "kind": "table",
@@ -9588,6 +9798,26 @@
    "sig": "23 x 20 B {label {u16 kind, u16 string, u32 ptr}, u32 records, u32 guide labels, u16 page id, u16 count}",
    "notes": "The Custom Menu letter pages of the first menu tree (A, A2, .. J1). A page's records are 36 B: {u16 row id, u16 values, u16 values of the second list, u16 0, label, help (8 B each: u16 kind, u16 string, u32 ptr), u32 value list, u32 0, u32 second value list}; value entries 12 B {u32 value, u16 kind, u16 string, u32 ptr}: kind 4 = string id (ptr = the tree's string source, 0x611799dc), 5 = literal text at ptr. The records are a superset shared with other bodies: page A (0x6117d824, 20 records), C (0x6117dc80, 19) and D (0x6117df2c, 7) hold rows the E-P7 does not list (AF Scanner, Focus Ring, AF Focus Adj., C-AF Lock, AF Limiter, Preset MF distance; Art LV Mode, Frame Rate, Histogram Settings, Mode Guide; EV Step, ISO Step). The rows shown are those of the page's row list (custom_menu_row_lists); a listed row with a record works (camera: EV Step, ISO Step, Focus Ring)",
    "source": "docs/EV_ISO_STEP.md"
+  },
+  {
+   "addr": "0x6117e9e4",
+   "name": "custom_menu_a2_node",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "{u16 5072, u16 20, title \"A2. AF/MF\", .., row records 0x6117d824, ..}",
+   "notes": "Menu tree node of page A2 with page A's 20 row records (second tree 0x61160f48, records 0x6115fd28). 5073 \"A3. AF/MF\" follows. No other table of this body has 5072",
+   "source": "docs/MENU_A2.md"
+  },
+  {
+   "addr": "0x6117eb7a",
+   "name": "custom_menu_page_modes",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "11 x {u16 page id, u16 column mode}",
+   "notes": "Read at 0x60e105e9 (bound 11): the rows the page viewer draws, with the row records of the page's node in the menu tree 0x6117e994 (24 x 20 B)",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x6117ed0e",
@@ -9688,6 +9918,16 @@
    "sig": "45 x 12 B {layout, actuator kind, viewer kind}",
    "notes": "Layout 13 = SCP (act 8, view 15), 14 = RC SCP (act 9, view 16)",
    "source": "docs/RE_UI.md §3.1"
+  },
+  {
+   "addr": "0x6119a31c",
+   "name": "screens_group8",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "429 x 24 B {u32 key, u32 actuator, u32 its parameter, u32 viewer kind, u32 its parameter, 0}",
+   "notes": "Group 8's screens (pickers and editors); the groups' table has {u32 group, ptr, n} (group 8 at 0x6119fadc, group 14 after it: 0x6119cb54, 132). Keys 48 .. 51: the frame count limiters of the sequential modes (actuator 13, viewer 0x61); 444 / 445: Pro Capture L / H (actuator 13, viewers 0x56 / 0x57)",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x6119a31c",
@@ -9828,6 +10068,16 @@
    "sig": "129 x 24 B {key = viewer param, records, n, 0, ., .}",
    "notes": "Read by the 2CNL viewer at 0x60e89a28 (bound 129). Record 36 B {id, title label, value list, n, 0, text, popup list, n}. Second tree 0x611cce58..",
    "source": "docs/RE_UI.md §4.4"
+  },
+  {
+   "addr": "0x611c3ec4",
+   "name": "value_drawers_by_item_key",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "8 x {u32 item key, u32 drawer, u32 0}",
+   "notes": "Searched at 0x60e89a92. Keys 26 and 27 -> 0x60e8a975; 126, 38, 21, 72, 40, 29 -> others. Before it 0x611c3d14: 54 x {u16 item key, u16 row, u32 setting} (read at 0x60e8a642), with (26, 1165) and (27, 1166); the second menu tree has a copy (row 1166 at 0x611d1710)",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x611f0c5c",
