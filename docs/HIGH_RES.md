@@ -316,11 +316,34 @@ without that layer the setting stays 0. Menu item and drive are used as for High
 - **No sensor shift.** The stabiliser's getter of a frame's position (0x6011589c: d0 the frame, the row of the
   table 0x601a9c3c) is hooked at 0x601158cb (`hr_sr`): with a file loaded and the mode ND it returns the first row
   for every frame.
-- **Merge.** The worker `mch` enters `nch` in the mode ND: for a strip of 20 groups of an output row it adds
-  the frames' samples (`nad`, u16 sums in the CPU's buffer; the sums of 2 or 4 frames are then made eighths) and
-  packs the rounded eighths (`npk`), about 60 instructions a pixel for 8 frames. The three CPUs share the strips as in the High Res merge. The output has a frame's size
-  (3904 rows of 8320 B; `hgt`, `wdt`, `rwb` give the mode's sizes), so the stock compressor packs it as it packs a
-  frame and the file keeps the 20 MP ORF's header. No brightness gain between the frames; the hot-pixel pass stays.
+- **Merge, 12 bit** (modes 1, 2, 3). The image processor averages the frames (`ndh`): its two-input Bayer request
+  0x603523db, the one Multiple Exposure uses (output = A x gain + B x gain, 2048 = 1, on 12-bit buffers of
+  5200 x 3904, the frames' layout), run in pairs with half each: frames k and k + s into frame k, s = 1, 2, 4, so
+  1, 3 or 7 requests leave the average in frame 1's buffer, and the stock compressor reads it from there. No CPU
+  merge and no DMA copy runs. What the request needs:
+  - an input description {address, 0, format 263 (12 bit), row 5200, 5200 x 3904, used area, centre, flags 3} with,
+    at +64, 4 x the white balance (1024 = none), at +72 4 x 128, at +80 a level (65535), at +82 the gain, and an
+    output description {address, 0, 263, 5200, 5200 x 3904, 0, 0, flags 3}. With the white balance 1024 and the
+    128s the request only copies the input (0x60353408); with others it first applies them, which is how Multiple
+    Exposure's files get their white balance baked in (tags 256 / 256);
+  - the centre's y = 1952 (half the height; the request sets the centre's x to half the row itself). With 1944 every
+    request moved the picture 8 rows down;
+  - a callback {function, argument}, called with d0 = an event and a0 = its data (0x6034442b; none: every event
+    answers 1). Event 19 asks for a buffer of the data's +72 bytes (a whole frame, 32.5 MB) at its +64 for the copy
+    of an input, twice a request; `ncb` gives bus 0xc8000000 and 0xca000000, the High Res output's area. Without a
+    buffer the request ends with 40643.
+  Camera-tested on one E-P7 (ND2, ND4, ND8 against the burst's first frame): same picture, no shift, slope 1.0000
+  in the three colours; noise 0.72, 0.52, 0.39 of the frame's in flat areas near black (ideal 0.71, 0.50, 0.35); the
+  black level 0.24, 0.45, 0.69 of a step lower (the request truncates: a quarter step a request on average). From the
+  last frame to the last screen update of an ND8: about 1.2 s (console time stamps).
+  A request that fails ends the merge without an N file.
+- **Merge, 14 bit** (modes 5, 6, 7). The worker `mch` enters `nch`: for a strip of 18 groups of an output row it
+  adds the frames' samples (`nad`, u16 sums in the CPU's buffer; the sums of 2 or 4 frames are then made eighths)
+  and packs their halves (`npf`), about 70 instructions a pixel for 8 frames. The three CPUs share the strips as in
+  the High Res merge.
+- **Output.** A frame's size (3904 rows of 8320 B; `hgt`, `wdt`, `rwb` give the mode's sizes), so the stock
+  compressor packs it as it packs a frame and the file keeps the 20 MP ORF's header. No brightness gain between the
+  frames; the hot-pixel pass stays.
 - **14-bit ORF** (modes 5, 6, 7). The sums are kept at 14 bits instead of 12, so the rounding no longer adds to the
   averaged noise. Camera-tested on one E-P7, the modes chosen in the menu:
   - ND8 14-bit: the file opens in LibRaw 0.22 as 14 bit (black 1020, white 16383); no pattern in the 9-pixel groups

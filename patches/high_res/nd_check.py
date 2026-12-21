@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Model check of the blob's `nad`, `npk` and `npf` (blob.s, the mode ND). Offline.
+"""Model check of the blob's `nad` and `npf` (blob.s, the 14-bit ND modes). Offline.
 
   python3 -I patches/high_res/nd_check.py
 
-Assembles the routines and interprets their instructions (the few forms they use). 12 bit: 8 strips of 200 random
-12-bit samples, packed as the frames are (10 samples in 4 words); the sums after 8 `nad` are compared with the
-samples' sums and `npk`'s 320 B with the packed (sum + 4) / 8. 14 bit: 8 strips of 180 samples; the sums after 8 `nad`
-and `npf`'s 320 B with (sum + 1) / 2 packed 9 to 16 B (14 bit from bit 0 up). Neither may write past its buffer.
+Assembles the routines and interprets their instructions (the few forms they use). 8 strips of 180 random 12-bit
+samples, packed as the frames are (10 samples in 4 words); the sums after 8 `nad` are compared with the samples'
+sums and `npf`'s 320 B with (sum + 1) / 2 packed 9 to 16 B (14 bit from bit 0 up). Neither may write past its
+buffer. The 12-bit ND modes run no CPU routine: the image processor averages the frames (`ndh`).
 """
 import importlib.util, random, re, struct
 from pathlib import Path
@@ -97,7 +97,7 @@ def main():
 
     random.seed(1)
     zero = dict(d0=0, d1=0, d2=0, d3=0, a2=0, a3=0)
-    for npx, rout in ((200, 'npk'), (180, 'npf')):
+    for npx, rout in ((180, 'npf'),):
         frames = [[random.choice([0, 4095, random.randrange(4096)]) for _ in range(npx)] for _ in range(8)]
         mem, sums, out, n = bytearray(0x8000), 0x6000, 0x7000, 0
         nb = npx * 16 // 10
@@ -109,11 +109,8 @@ def main():
         if got != [sum(frames[f][i] for f in range(8)) for i in range(npx)] or any(mem[sums + 2 * npx:sums + 2 * npx + 16]):
             raise SystemExit(f'FAILED nad ({npx} samples)')
         n += run(sy[rout], dict(zero, a0=sums, a1=out), mem)
-        if rout == 'npk':
-            want = pack([(v + 4) >> 3 for v in got])
-        else:
-            q = [(v + 1) >> 1 for v in got]
-            want = b''.join(sum(p << 14 * k for k, p in enumerate(q[g:g + 9])).to_bytes(16, 'little') for g in range(0, npx, 9))
+        q = [(v + 1) >> 1 for v in got]
+        want = b''.join(sum(p << 14 * k for k, p in enumerate(q[g:g + 9])).to_bytes(16, 'little') for g in range(0, npx, 9))
         if bytes(mem[out:out + 320]) != want or any(mem[out + 320:out + 336]):
             raise SystemExit(f'FAILED {rout}')
         print(f'nad, {rout} ok: {n / npx:.1f} instructions a pixel for 8 frames')

@@ -3570,6 +3570,16 @@
    "source": "docs/VIGNETTE_FIX.md"
   },
   {
+   "addr": "0x6034442b",
+   "name": "imgpro_callback",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "d0 event, a0 callback {function, argument}, a1 data; d0 the answer",
+   "notes": "Calls the function (d0 event, a0 data, a1 argument); no function: answers 1. The record layer's function is 0x603e7b83 (events 2, 12, 13 cancel poll, 14, 16, 19 buffer, 20 release, 32, 34)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x6034667e",
    "name": "isp_desc_write",
    "kind": "func",
@@ -3660,6 +3670,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §7"
   },
   {
+   "addr": "0x60350a3a",
+   "name": "imgpro_work_alloc",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 callback, a1 data",
+   "notes": "Event 19 to the callback with the data: +72 the bytes wanted, +81 the kind (3); the buffer comes back at +64. No buffer or answer 0: error 40643 / 40449. Released by 0x60350a1b (event 20)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x603510af",
    "name": "job_req_slot_get",
    "kind": "func",
@@ -3677,6 +3697,26 @@
    "confidence": "C",
    "sig": "d0 size, a0 destination, a1 source",
    "notes": "Queues a DMA copy and returns at once (the source must stay as it is until the copy ran). Hardware masters see RAM at bus 0xc0000000..; the CPUs cannot address all of it",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x603523db",
+   "name": "imgpro_bayer_combine",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 request, a1 callback {function, argument}; call ..,[d2,d3,a2,a3],16; d0 status (0 ok)",
+   "notes": "Output = A x gain + B x gain on raw buffers (gain u16, 2048 = 1). Request: input A +0, input B +88 (each {address, 0, u16 format (263 12 bit, 266 14 bit), row, width, height, used w, used h, 0, 0, centre x, centre y, u8 flags}, +64 4 x u16 white balance (1024 none), +72 4 x u16 (128 neutral), +80 u16 level, +82 u16 gain, +84 u8), output +176, +232 u16 the output's white balance (1024). The output may be input A's buffer. Called by the Multiple Exposure combine loop 0x603edeec. Camera-tested from the High Res blob (`ndh`)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60353408",
+   "name": "imgpro_bayer_input",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 input description, a1 callback, d0 level, d1 byte, stack: the +72 and +64 groups",
+   "notes": "An input of 0x603523db: asks for a buffer of a whole frame (0x60350a3a, event 19) and DMA-copies the input into it (0x6035175e) when the white balance is 4 x 1024 and the other group 4 x 128; else applies them on the way. Sets the copy's used area and its centre x (row / 2); the centre y stays the caller's",
    "source": "docs/HIGH_RES.md"
   },
   {
