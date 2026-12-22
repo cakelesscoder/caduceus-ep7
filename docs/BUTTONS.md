@@ -230,6 +230,9 @@ table. The picker labels by value from the shared list `0x611baf8c`, and keeps g
 - Rows [47, 48, 53, 51] (Fn, REC, right, down).
 - Arrow list = stock 8 + ISO/WB, WB/ISO, Peaking, Level, tele-con, RAW (14). Magnify and Multi Function are dropped.
 - Right-row title (item records `0x611bf7c4`, `0x611ccf30`): kind 4 → kind 5 text "Right Fn" (`0x61242ff0`).
+- The picker the row opens has its own title label (`0x611d7884`, picker record 12 of `0x611d7dd0`, the same
+  string 381). `patches/right_fn_title` gives it kind 5 and the same text; without it the picker's title is
+  '@A027@Function' with the other body's key icon.
 - ISO-only (code 6) has no entry in the value label list, so it is not offered. ISO/WB is.
 
 ## 5. Other bodies and community work
