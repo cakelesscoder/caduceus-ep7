@@ -68,14 +68,13 @@ describe('E-M10 IV export target', () => {
     expect(CAMERAS.em10iv.mono).toBe(false);
   });
 
-  it('exports the built-in library as one EM10MOD/LOOKS.BIN the camera accepts, colour looks only', () => {
+  it('exports the built-in library as one EM10MOD/LOOKS.BIN the camera accepts, colour class only', () => {
     const files = em10iv.export(LIB);
     expect(files.map((f) => f.name)).toEqual(['EM10MOD/LOOKS.BIN']);
     const d = files[0].data as Uint8Array;
     expect(fwCheck(d)).toBe('');
-    const colour = LIB.looks.filter((l) => l.kind === 'colour');
-    expect(dv(d).getUint16(24, true)).toBe(colour.length);
-    for (let j = 0; j < colour.length; j++) {
+    expect(dv(d).getUint16(24, true)).toBe(LIB.looks.length);
+    for (let j = 0; j < LIB.looks.length; j++) {
       expect(d[64 + 64 * j + 24]).toBe(0);    // record +24 is the look's Grain on this body: never set by the export
       expect(d[64 + 64 * j + 45]).toBe(0);    // colour class
     }
@@ -122,16 +121,26 @@ describe('E-M10 IV export target', () => {
     } finally { setFirmware(was); }
   });
 
-  it('leaves monochrome looks out, and refuses a pack with no colour looks', () => {
-    const mono = blankLook('mono', 'Acros');
-    const d = encodeEm10ivLooksBin(pack([mono, ...looks()]));
-    expect(dv(d).getUint16(24, true)).toBe(4);
-    expect(String.fromCharCode(...d.subarray(64 + 48, 64 + 60))).toBe('Portra Split');
-    expect(em10iv.supports(mono)).toMatch(/monochrome/i);
-    expect(() => encodeEm10ivLooksBin(pack([mono]))).toThrow(/no colour looks/i);
+  it('sends monochrome looks as grey colour looks: saturation -5, identical colour-mix rows', () => {
+    const tri = LIB.looks.find((l) => l.name === 'Tri-X 400')!, hp5 = LIB.looks.find((l) => l.name === 'HP5 Plus')!;
+    expect([tri.kind, hp5.kind]).toEqual(['mono', 'mono']);
+    const dirty = blankLook('mono', 'Dirty'); dirty.hue[0] = 3; dirty.tone.blacks = 2; dirty.curve = 'pop';
+    const d = encodeEm10ivLooksBin(pack([tri, hp5, dirty]));
+    expect(fwCheck(d)).toBe('');
+    const back = decodeEm10ivLooksBin(d).looks;
+    expect(back.map((l) => [l.name, l.kind])).toEqual([['Tri-X 400', 'colour'], ['HP5 Plus', 'colour'], ['Dirty', 'colour']]);
+    expect(back.map((l) => l.matrix)).toEqual([[64, 24, 40, 24, 40, 64], [43, 42, 43, 42, 43, 43], [43, 42, 43, 42, 43, 43]]);
+    for (const l of back) {
+      expect(l.sat).toEqual(Array(12).fill(-5));
+      const [a, b, c, e, f, g] = l.matrix!;
+      const rows = [[128 - a - b, a, b], [c, 128 - c - e, e], [f, g, 128 - f - g]];
+      expect(rows[1]).toEqual(rows[0]);
+      expect(rows[2]).toEqual(rows[0]);
+    }
+    expect([back[2].hue[0], back[2].tone.blacks, back[2].curve]).toEqual([0, 0, undefined]);
+    expect(em10iv.supports(tri)).toBe(true);
     const bad = blankLook('colour', 'Bad'); bad.hue[0] = 9;
     expect(em10iv.supports(bad)).toMatch(/hue/i);
-    expect(em10iv.supports(LIB.looks.find((l) => l.kind === 'colour')!)).toBe(true);
   });
 
   it('opens its own export and the port tool\'s file, split toning included', () => {

@@ -791,7 +791,8 @@ function renderEditor() {
       title: 'Fold every group to a one-line summary (always on at phone width)',
       onclick: () => { compactPref = !compactPref; lsSet('caduceus-compact', compactPref ? '1' : '0'); renderEditor(); },
     }, compactPref ? 'Show all groups open' : 'Compact view: fold groups')),
-    ...(!cam().mono && l.kind === 'mono' ? [h('p', { class: 'warn' }, `The ${cam().short} editor is colour only: this look stays in your pack but is left out of the export.`)] : []),
+    ...(!cam().mono && l.kind === 'mono' ? [h('p', { class: 'warn' }, cam().monoAsGrey ? `The ${cam().short} has no monochrome slots: this look is exported as a grey colour look.`
+      : `The ${cam().short} editor is colour only: this look stays in your pack but is left out of the export.`)] : []),
     ...(!cam().mono && l.kind === 'colour' ? [] : [seg('Type', [['colour', 'Colour'], ['mono', 'Monochrome']], l.kind, (v) => {
       l.kind = v as Look['kind'];
       if (l.kind === 'mono') { l.art_effect = 'off'; l.advice.mono_filter ??= { colour: 'none', strength: 1 }; }

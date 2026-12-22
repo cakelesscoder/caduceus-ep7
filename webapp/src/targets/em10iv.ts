@@ -5,9 +5,11 @@
 //    packed as on the E-P7 (colour | strength << 4), not from record +61/+62. The export writes it there instead.
 //  - Record +24: per-look NR on the E-P7, the look's Grain level (0..3) on the E-M10 IV. NR is not an E-M10 IV look
 //    setting and Grain is a camera setting (its Grain row), so the export writes 0: the look never picks a grain.
-// Everything else is the shared record byte for byte. The E-M10 IV has no monochrome looks: those are left out.
+// Everything else is the shared record byte for byte. The E-M10 IV has no monochrome (Mono Profile) slots, and
+// saturation -5 alone leaves blues and greens coloured there, so a monochrome look is sent as a colour record with
+// saturation -5 and a colour mix whose three rows are identical (R = G = B out): see greyLook.
 import { crc32, decodeLooksBin, encodeLooksBin, firmware, looksHeader, setFirmware, validateLook, type Fw } from '../format';
-import { lookSplitOk, type Look, type Pack } from '../pack';
+import { blankLook, lookSplitOk, type Look, type Pack } from '../pack';
 import type { Target } from './types';
 
 export const EM10IV_REPO = 'https://github.com/hessius/Caduceus-EM10IV';
@@ -21,13 +23,24 @@ const packSplit = (c: number, v: number) => (c & 15) | ((v & 15) << 4);
 const unpackSplit = (b: number): [number, number] => [b & 15, (b >> 4) > 7 ? (b >> 4) - 16 : b >> 4];
 const splitOn = (l: Look) => !!l.split && (l.split.sh !== 0 || l.split.hl !== 0) && lookSplitOk(l.split);   // as lookRecord
 
-/** The looks that go to the camera: colour looks only (the E-M10 IV firmware applies no monochrome looks). */
-export const em10ivLooks = (pack: Pack) => pack.looks.filter((l) => l.kind === 'colour');
+/** Grey colour mixes, [m01, m02, m10, m12, m20, m21] in 1/128 (hessius/Caduceus-EM10IV starter looks Tri-X 400 and
+ *  HP5 Plus, camera-tested there): rows R/G/B are 40/64/24 for a yellow filter, 43/43/42 for anything else. */
+const MIX_YELLOW = [64, 24, 40, 24, 40, 64];
+const MIX_FLAT = [43, 42, 43, 42, 43, 43];
 
-/** EM10MOD/LOOKS.BIN bytes for the pack's colour looks (throws PackError / Error with a readable message). */
+/** A monochrome look as the colour record that renders grey on this body. Fields a mono look does not apply on the
+ *  E-P7 (12 colours, tone, curve, split, tints) are cleared, so nothing hidden in the editor reaches the camera. */
+function greyLook(l: Look): Look {
+  if (l.kind !== 'mono') return l;
+  const n = blankLook('colour', l.name);
+  return { ...l, kind: 'colour', hue: n.hue, light: n.light, sat: n.sat.map(() => -5), tone: n.tone, curve: undefined,
+    split: undefined, art_effect: 'off', effect: l.effect && { type: l.effect.type, strength: l.effect.strength },
+    matrix: [...(l.advice.mono_filter?.colour === 'yellow' ? MIX_YELLOW : MIX_FLAT)] };
+}
+
+/** EM10MOD/LOOKS.BIN bytes for the pack's looks (throws PackError / Error with a readable message). */
 export function encodeEm10ivLooksBin(pack: Pack): Uint8Array {
-  const looks = em10ivLooks(pack);
-  if (!looks.length) throw new Error('No colour looks to export: the E-M10 IV has no monochrome looks.');
+  const looks = pack.looks.map(greyLook);
   const was = firmware();
   let base: Uint8Array;
   setFirmware(FW_LAYOUT);
@@ -91,12 +104,11 @@ export const em10iv: Target = {
   status: 'ready',
   doc: EM10IV_REPO,
   note: 'For Caduceus for the E-M10 IV v0.3 (hessius/Caduceus-EM10IV, camera-tested by its author). EM10MOD/LOOKS.BIN: '
-    + 'the ART Filter slots hold the first 31 colour looks, in order. Applied: 12-sector hue / lightness / saturation, '
+    + 'the ART Filter slots hold the first 31 looks, in order. Applied: 12-sector hue / lightness / saturation, '
     + 'colour mix, base curve (not yet camera-checked), Blacks and Whites, split toning, Glow / Clarity and Halo (with its colour). '
     + 'Not applied: Highlights / Midtones / Shadows, WB shift, vignette, Art Effects and lens correction. '
-    + 'Grain is chosen on the camera (Grain row); monochrome looks are left out.',
+    + 'Grain is chosen on the camera (Grain row); monochrome looks are sent as grey colour looks (yellow filter or flat).',
   supports(look) {
-    if (look.kind === 'mono') return 'The E-M10 IV has no monochrome looks: left out of the export.';
     const p = validateLook(look);
     return p.length ? p[0].message : true;
   },

@@ -6,6 +6,7 @@ import type { Look } from './pack';
 export type Cam = 'ep7' | 'om3' | 'em5ii' | 'em10iv';
 export interface CameraProfile {
   /** Set for community ports (not E-P7/OM-3): listed in the camera chooser and exported through `target` (src/targets). */
+  monoAsGrey?: boolean;                    // no mono slots (mono: false), but the export target sends mono looks as grey
   port?: { name: string; by: string; repo: string; target: string; help: string };
   short: string;
   hl: number; sat: number; wb: number;     // hue and light; saturation; WB shift
@@ -22,8 +23,8 @@ export const CAMERAS: Record<Cam, CameraProfile> = {
   em5ii: { short: 'E-M5 II', hl: 7, sat: 5, wb: 7, mono: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
     port: { name: 'Olympus OM-D E-M5 Mark II', by: 'yogihybo', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', target: 'em5ii-caduceus',
       help: 'For the E-M5 II fw 4.1 port. Exports E118MOD/LOOKS.BIN. The firmware is a separate project: never use E-P7 firmware on an E-M5 II.' } },
-  // E-M10 IV: no monochrome looks or Art Effects; Grain is the camera's own row (record +24 is translated in targets/em10iv.ts).
-  em10iv: { short: 'E-M10 IV', hl: 7, sat: 5, wb: 7, mono: false, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
+  // E-M10 IV: no monochrome slots (sent as grey) or Art Effects; Grain is the camera's own row (record +24 is translated in targets/em10iv.ts).
+  em10iv: { short: 'E-M10 IV', hl: 7, sat: 5, wb: 7, mono: false, monoAsGrey: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
     port: { name: 'Olympus OM-D E-M10 Mark IV', by: 'hessius', repo: 'https://github.com/hessius/Caduceus-EM10IV', target: 'em10iv-caduceus',
       help: 'For Caduceus for the E-M10 IV v0.3 or later (fw 1.1). Exports EM10MOD/LOOKS.BIN for the ART Filter slots. The firmware is a separate project: never use E-P7 firmware on an E-M10 IV.' } },
 };
