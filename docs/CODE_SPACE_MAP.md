@@ -574,3 +574,22 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x60adff08 (12 B) | data | the menu's condition record of row 310 -> row 1077, one condition (103) |
 | 0x60ade2e0 (4) | data | the menu condition routines' entry 103 (stock 0x60829c7d, in no row's conditions) -> the routine in `.hmb`: 1 (greyed) while setting 775, High Res Shot, is 0 |
 <!-- high_res: end -->
+
+## btn_labels (patches/btn_labels, docs/BUTTONS.md "Label tables"; built by the first layer that needs it)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d1400–0x607d1e00 (claim; tables 0x607d1408, 0x607d166c, 0x607d18d0, 0x607d1b40; 2472 B) | 5 dead sdk api handlers | the Button Function picker's labels and helps (43 + 8 entries each) and the two value-label tables (44 + 8 each) |
+| 0x611d7dd0 (21 x 28 B) | 6 data | picker records: labels and helps pointers and counts |
+| the button settings' item records (29 a menu tree; 8 B each) | 6 data | value-label pointer and count |
+
+## screenshot (patches/screenshot, docs/SCREENSHOT.md; static checks)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d7400–0x607d7600 (claim; .sc 0x607d7408, 495 B) | 5 dead sdk api handlers | sc_case, sc_evt, shot, lay, mix, the BMP header, the texts "Screenshot" and its help |
+| 0x60f48f24 (4 B) | data | class-2 action jump table: action 21 (DIAL_LOCK, code 385) -> sc_case |
+| 0x602c80fb (7 B) | code | the application's event wait: `call sc_evt,[d2],8` in place of the store of the event and the filter call |
+| a spare entry of each moved label table (btn_labels) | 5 data | code 385's picker label, help and value labels: kind 5 |
+| 0x604cae3c (list), 0x604cda14 / 28 / 3c (byte counts) | 2 data | 385 before Off for settings 47 / 48 / 49 |
+| 0x604cb00e (list), 0x604cdadc / f0 (byte counts) | 2 data | 385 before Off for settings 51 / 53 (with btn_arrows, while the list has room) |

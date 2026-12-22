@@ -1,0 +1,12 @@
+# New atlas entries: the display's dump commands and the overlay layers. E-P7 1.1. Stock code and data only.
+# Same structure as atlas_data.py: E(addr, name, kind, subsystem, conf, sig, notes, source). Merged by gen.py.
+SRC = 'docs/SCREENSHOT.md'
+
+E(0x605bd9e9, 'disp_sync_console', 'code', 'display', 'V', 'console command `sync`', '`sync dbgall` the event list; `sync bm HEX` a debug word; `sync dp osd ADDRESS` one overlay buffer as an 8-bit BMP of 896 x 600 (0x605bdf77), `sync dp img 0|1` the picture layer as a 32-bit BMP (0x605be056). Camera-tested: the overlay files open; the picture layer has size 0 in live view', SRC)
+E(0x605be0b7, 'disp_sync_bmp_build', 'code', 'display', 'V', 'a0 {u32 buffer, u16 w, u16 h, u32 data offset, u16 bits, u8 kind, u8 palette}, a1 the file\'s place', 'BMP header, for the kinds 3 .. 8 the 256 palette entries (0x60bb0cc6) and the rows from the last up', SRC)
+E(0x60c4ec4e, 'file_memdump_call', 'code', 'fs', 'V', 'd0 address, d1 bytes, a0 name; call ..,[d2,d3,a2,a3],212', 'Runs the console\'s `file memdump NAME ADR LEN` (0x60630472 with 5 arguments): the memory into a file in the current directory', SRC)
+E(0x606dd2c0, 'disp_sync_osd_layers', 'table', 'display', 'V', '6 x 8 B {u32 buffer, u8 kind 3 .. 8, u8 palette, u16}', 'The overlay buffers: 0xafcec800 + 537600 x n, two a layer; palettes 2, 2, 1, 1, 0, 0. Camera-tested: buffers 0 / 1 the shooting information, 4 / 5 the battery mark and the raw histogram', SRC)
+E(0x60ee3cb4, 'osd_palette_ptrs', 'table', 'display', 'V', 'u32 per palette (0, 1, 2), a second row for the other device', 'The palettes\' entries {R, G, B, x}: 0x622f8c04 (32), 0x622f8b04 (32), 0x622f8304 (256); read by 0x60bb0cdd', SRC)
+E(0x602c7f18, 'app_wait_event', 'func', 'app', 'V', '-> d0 the event', 'The application\'s event wait (`appevent::Wait_Event`): takes an event from the queue, stores it at (16,sp) and passes it through the filter 0x602c88a6 at 0x602c80fb (7 B, no branch into them); key events arrive in every screen, the menus among them [W: console trace]', SRC)
+E(0x602c88a6, 'app_event_filter', 'func', 'app', 'V', 'd0 event -> d0; call ..,[],4', 'With the word 0x6224dbf8 set, calls the routine at 0x6224dbf4 with the event; else returns it', SRC)
+E(0x60a690f0, 'key_event_codes', 'table', 'input', 'V', '64 x {u32 event, u32 key code}', 'Press 0x0200xxxx, release 0x0201xxxx. 0x02001208 = 15 (Fn1), 0x02001209 = 16, 0x0200120a = 11 (movie), 0x02001205 = 12 (INFO), 0x02000089 = 9 (MENU), 0x02001224 = 21. Names of the events at 0x60f11be4', SRC)

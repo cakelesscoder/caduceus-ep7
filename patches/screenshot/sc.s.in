@@ -1,0 +1,194 @@
+/* screenshot: the button function Screenshot. docs/SCREENSHOT.md.
+ *
+ *   sc_case  <- the class-2 action jump table's entry of action 21 (function code {code}), entered by `jmp (a0)` on
+ *               the frame of 0x60ce026a ([d2,d3,a2,a3],60): 0x60cd423b as every entry of the table calls it;
+ *               shot when setting 51 or 53 (an arrow key's) holds {code}; that frame's return.
+ *   sc_evt   <- `call sc_evt,[d2],8` at 0x602c80fb in the application's event wait (0x602c7f18), in place of its
+ *               store of the event at (16,sp) and its call of the event filter 0x602c88a6: both done here, with
+ *               the filter's result returned in d0. A filtered event 0x02001208 + k, k = 0..2 (the press of Fn1,
+ *               of the key of setting 49, of the movie button) whose setting sc_sid[k] holds {code}: shot.
+ *   shot     call shot,[d2,d3,a2,a3],56: the three overlay layers (8 bit, 896 B a row, 800 x 600 used; layer k's
+ *            buffer f at {layers} + (2 k + f) x 537600) into one 24-bit BMP of 800 x 600 and that onto the card:
+ *            - a buffer of 54 + 1440000 B from the pool the stock picture dump takes its own from (0x603dcba7;
+ *              none: nothing is written);
+ *            - sc_hdr, then the rows from the last up. A layer's pixel is its buffer 1 - b's (b = the byte
+ *              {back}): the buffer on screen. A pixel of the picture starts black and takes layer 1, layer 0
+ *              and layer 2 in that order through lay (their palettes {p1}, {p2}, {p0});
+ *            - the name: the tick counter (0x60022319) as 8 hex digits + ".BMP" at (12,sp);
+ *            - the stock `file memdump` call (0x60c4ec4e: d0 = address, d1 = bytes, a0 = name), the buffer freed.
+ *            a1 = the place in layer 2's buffer, a3 = the place in the BMP, d3 = pixels left in the row,
+ *            (28,sp) = rows left, (32,sp) = the buffer.
+ *   lay      call lay,[],4: d0 = a colour index, a0 = its palette ({R, G, B, alpha}, alpha 0 .. 31), a3 = the
+ *            pixel {B, G, R}. Alpha 0: nothing. Else a = alpha + (alpha >> 4) (1 .. 32) and each channel through
+ *            mix.
+ *   mix      call mix,[],0: (a2) += ((d0 - (a2)) x d1) >> 5, arithmetic; a2 + 1. Returns with `ret`: mul writes
+ *            MDR, which `retf` returns through.
+ *            Only instruction forms without the fb / fd prefixes.
+ * Stores: the buffer, its own frame.
+ */
+ .am33_2
+ .section .sc,"ax"
+sc_case:
+ call ep7_cd423b,[],4
+ mov 51,d0
+ call ep7_sid_get,[],4
+ cmp {code},d0
+ beq 1f
+ mov 53,d0
+ call ep7_sid_get,[],4
+ cmp {code},d0
+ bne 2f
+1:
+ call shot,[d2,d3,a2,a3],56
+2:
+ ret [d2,d3,a2,a3],60
+
+sc_evt:
+ mov d0,(28,sp)
+ call ep7_evflt,[],4
+ mov d0,d2
+ mov d0,d1
+ add -0x02001208,d1
+ cmp 2,d1
+ bhi 1f
+ mov sc_sid,a0
+ add d1,a0
+ movbu (a0),d0
+ call ep7_sid_get,[],4
+ cmp {code},d0
+ bne 1f
+ call shot,[d2,d3,a2,a3],56
+1:
+ mov d2,d0
+ ret [d2],8
+
+shot:
+ mov 1542,d0
+ mov d0,(4,sp)
+ mov 1440054,d0
+ mov sc_text,a0
+ mov 22,a1
+ call ep7_alloc,[d2,d3,a2,a3],60
+ cmp 0,d0
+ beq 13f
+ mov d0,(32,sp)
+ mov d0,a3
+ mov sc_hdr,a0
+ mov 54,d1
+1:
+ movbu (a0),d0
+ movbu d0,(a3)
+ inc a0
+ inc a3
+ add -1,d1
+ bne 1b
+ movbu ({back}),d0
+ mov {layers}+4*537600+599*896,a1
+ cmp 0,d0
+ bne 2f
+ add 537600,a1
+2:
+ mov 600,d0
+ mov d0,(28,sp)
+4:
+ mov 800,d3
+5:
+ clr d0
+ movbu d0,(a3)
+ movbu d0,(1,a3)
+ movbu d0,(2,a3)
+ mov a1,a0
+ add -1075200,a0
+ movbu (a0),d0
+ mov {p1},a0
+ call lay,[],4
+ mov a1,a0
+ add -2150400,a0
+ movbu (a0),d0
+ mov {p2},a0
+ call lay,[],4
+ movbu (a1),d0
+ mov {p0},a0
+ call lay,[],4
+ add 3,a3
+ inc a1
+ add -1,d3
+ bne 5b
+ add -1696,a1
+ mov (28,sp),d0
+ add -1,d0
+ mov d0,(28,sp)
+ bne 4b
+ call ep7_tick,[],4
+ mov sp,a0
+ add 12,a0
+ mov 8,d1
+11:
+ mov d0,d3
+ lsr 28,d3
+ add 48,d3
+ cmp 58,d3
+ blt 12f
+ add 7,d3
+12:
+ movbu d3,(a0)
+ inc a0
+ asl 4,d0
+ add -1,d1
+ bne 11b
+ mov 0x504d422e,d0
+ mov d0,(20,sp)
+ clr d0
+ movbu d0,(24,sp)
+ mov (32,sp),d0
+ mov 1440054,d1
+ mov sp,a0
+ add 12,a0
+ call ep7_memdump,[d2,d3,a2,a3],212
+ mov (32,sp),d0
+ clr d1
+ mov 22,a0
+ call ep7_free,[d2,d3,a2,a3],48
+13:
+ ret [d2,d3,a2,a3],56
+
+lay:
+ asl2 d0
+ add d0,a0
+ movbu (3,a0),d1
+ cmp 0,d1
+ beq 1f
+ mov d1,d0
+ lsr 4,d0
+ add d0,d1
+ mov a3,a2
+ movbu (2,a0),d0
+ call mix,[],0
+ movbu (1,a0),d0
+ call mix,[],0
+ movbu (a0),d0
+ call mix,[],0
+1:
+ ret [],4
+
+mix:
+ movbu (a2),d2
+ sub d2,d0
+ mul d1,d0
+ asr 5,d0
+ add d2,d0
+ movbu d0,(a2)
+ inc a2
+ ret [],0
+
+sc_hdr:
+ .byte 0x42,0x4d, 0x36,0xf9,0x15,0x00, 0,0,0,0, 54,0,0,0
+ .byte 40,0,0,0, 0x20,0x03,0,0, 0x58,0x02,0,0, 1,0, 24,0, 0,0,0,0, 0x00,0xf9,0x15,0x00, 0x13,0x0b,0,0, 0x13,0x0b,0,0, 0,0,0,0, 0,0,0,0
+sc_sid:
+ .byte 47,49,48
+sc_text:
+ .asciz "Screenshot"
+sc_help:
+ .asciz "Saves the overlays as BMP"
+ .section .hk,"ax"
+ call sc_evt,[d2],8

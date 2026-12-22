@@ -2960,6 +2960,16 @@
    "source": "docs/RE_SETTINGS.md §1"
   },
   {
+   "addr": "0x602c7f18",
+   "name": "app_wait_event",
+   "kind": "func",
+   "subsystem": "app",
+   "confidence": "V",
+   "sig": "-> d0 the event",
+   "notes": "The application's event wait (`appevent::Wait_Event`): takes an event from the queue, stores it at (16,sp) and passes it through the filter 0x602c88a6 at 0x602c80fb (7 B, no branch into them); key events arrive in every screen, the menus among them [W: console trace]",
+   "source": "docs/SCREENSHOT.md"
+  },
+  {
    "addr": "0x602c7f5a",
    "name": "appevent_get",
    "kind": "func",
@@ -2978,6 +2988,16 @@
    "sig": "a0 event ptr; `call ..,[d2,d3,a2,a3],36`",
    "notes": "api_event_check_release_notice; called at 0x602c805f (Caduceus loader hook) for every 0x02000100 half-press",
    "source": "docs/SD_BUNDLES_V2.md, docs/FIRMWARE_GUIDE.md §8"
+  },
+  {
+   "addr": "0x602c88a6",
+   "name": "app_event_filter",
+   "kind": "func",
+   "subsystem": "app",
+   "confidence": "V",
+   "sig": "d0 event -> d0; call ..,[],4",
+   "notes": "With the word 0x6224dbf8 set, calls the routine at 0x6224dbf4 with the event; else returns it",
+   "source": "docs/SCREENSHOT.md"
   },
   {
    "addr": "0x602cb832",
@@ -5540,6 +5560,26 @@
    "source": "docs/GRAIN_HANG.md"
   },
   {
+   "addr": "0x605bd9e9",
+   "name": "disp_sync_console",
+   "kind": "code",
+   "subsystem": "display",
+   "confidence": "V",
+   "sig": "console command `sync`",
+   "notes": "`sync dbgall` the event list; `sync bm HEX` a debug word; `sync dp osd ADDRESS` one overlay buffer as an 8-bit BMP of 896 x 600 (0x605bdf77), `sync dp img 0|1` the picture layer as a 32-bit BMP (0x605be056). Camera-tested: the overlay files open; the picture layer has size 0 in live view",
+   "source": "docs/SCREENSHOT.md"
+  },
+  {
+   "addr": "0x605be0b7",
+   "name": "disp_sync_bmp_build",
+   "kind": "code",
+   "subsystem": "display",
+   "confidence": "V",
+   "sig": "a0 {u32 buffer, u16 w, u16 h, u32 data offset, u16 bits, u8 kind, u8 palette}, a1 the file's place",
+   "notes": "BMP header, for the kinds 3 .. 8 the 256 palette entries (0x60bb0cc6) and the rows from the last up",
+   "source": "docs/SCREENSHOT.md"
+  },
+  {
    "addr": "0x605be54b",
    "name": "task_MDET_CALC_FLAME_VECTOR",
    "kind": "func",
@@ -5898,6 +5938,16 @@
    "sig": "task 37 entry",
    "notes": "prio 55, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x606dd2c0",
+   "name": "disp_sync_osd_layers",
+   "kind": "table",
+   "subsystem": "display",
+   "confidence": "V",
+   "sig": "6 x 8 B {u32 buffer, u8 kind 3 .. 8, u8 palette, u16}",
+   "notes": "The overlay buffers: 0xafcec800 + 537600 x n, two a layer; palettes 2, 2, 1, 1, 0, 0. Camera-tested: buffers 0 / 1 the shooting information, 4 / 5 the battery mark and the raw histogram",
+   "source": "docs/SCREENSHOT.md"
   },
   {
    "addr": "0x6070a364",
@@ -6850,6 +6900,16 @@
    "source": "docs/LIVE_ND.md"
   },
   {
+   "addr": "0x60a690f0",
+   "name": "key_event_codes",
+   "kind": "table",
+   "subsystem": "input",
+   "confidence": "V",
+   "sig": "64 x {u32 event, u32 key code}",
+   "notes": "Press 0x0200xxxx, release 0x0201xxxx. 0x02001208 = 15 (Fn1), 0x02001209 = 16, 0x0200120a = 11 (movie), 0x02001205 = 12 (INFO), 0x02000089 = 9 (MENU), 0x02001224 = 21. Names of the events at 0x60f11be4",
+   "source": "docs/SCREENSHOT.md"
+  },
+  {
    "addr": "0x60a9a918",
    "name": "sdk_subcmd_api_word",
    "kind": "data",
@@ -7168,6 +7228,16 @@
    "sig": "task 64 entry",
    "notes": "prio 55, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x60c4ec4e",
+   "name": "file_memdump_call",
+   "kind": "code",
+   "subsystem": "fs",
+   "confidence": "V",
+   "sig": "d0 address, d1 bytes, a0 name; call ..,[d2,d3,a2,a3],212",
+   "notes": "Runs the console's `file memdump NAME ADR LEN` (0x60630472 with 5 arguments): the memory into a file in the current directory",
+   "source": "docs/SCREENSHOT.md"
   },
   {
    "addr": "0x60c50156",
@@ -9078,6 +9148,16 @@
    "sig": "d0 language value, d1 1 -> u16 resource",
    "notes": "Table 0x611f0d7c {u32 lang, u16 1, u16 res}: font = string res + 34 (5 -> 36, 6 -> 37)",
    "source": "docs/I18N_ZH.md"
+  },
+  {
+   "addr": "0x60ee3cb4",
+   "name": "osd_palette_ptrs",
+   "kind": "table",
+   "subsystem": "display",
+   "confidence": "V",
+   "sig": "u32 per palette (0, 1, 2), a second row for the other device",
+   "notes": "The palettes' entries {R, G, B, x}: 0x622f8c04 (32), 0x622f8b04 (32), 0x622f8304 (256); read by 0x60bb0cdd",
+   "source": "docs/SCREENSHOT.md"
   },
   {
    "addr": "0x60ef98a4",

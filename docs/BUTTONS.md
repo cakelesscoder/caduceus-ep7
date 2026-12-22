@@ -241,3 +241,27 @@ table. The picker labels by value from the shared list `0x611baf8c`, and keeps g
 - **[V]** fishcu/oly_fw_analysis: `docs/boot/pen-f/INPUTS.md` covers only raw input events (OK level,
   controller IRQ → UI_IN task). There are no button-remapping docs, issues or PRs (issues #1/#3/#5/#6, PRs #2/#4 checked).
   No public firmware mod remaps buttons on Olympus/OM bodies, as far as was found.
+
+## Label tables (patches/btn_labels)
+
+A function code that a button list offers needs four label entries of 12 B {u32 code, u16 kind, u16 string, u32 text},
+found by code (label_by_value 0x60df250b):
+
+| Table | Stock | Entries | Referenced by |
+|---|---|---|---|
+| Button Function picker, labels | 0x611d78cc | 43 | the 21 picker records 0x611d7dd0 (28 B): pointer +12, u16 count +2 |
+| Button Function picker, helps | 0x611d7b9c | 43 | the same records: pointer +20, u16 count +6 |
+| rows' value labels, menu tree 1 | 0x611baf8c | 44 | the button settings' item records: pointer, then u32 count (29 records) |
+| rows' value labels, menu tree 2 | 0x611c86f8 | 44 | likewise (29 records) |
+
+The picker view (0x60e965e0) reads the pointers and counts from its record; no word of the image points inside a
+table. Every stock entry belongs to a code that some setting's list has: 15130 (action 19, Underwater mode) is in the arrow keys'
+and lens buttons' lists, 3555 / 3576 / 3239 are the values of setting 1465. Codes with entries and no list: 285 and
+3265.
+
+`patches/btn_labels/build.py` is a helper, not a build step. The first layer that calls `ensure()` copies the four
+tables as the image has them into dead `sdk api` handlers (claim 0x607d1400 - 0x607d1e00), each followed by 8 spare
+entries of the code 0xffffffff, and points every record at the copy with the larger count. A layer then writes its
+code into the first spare entry of each table (`slot()`). `used_codes()` gives every value of every setting with a
+value list, for the check that a new code is in none. Layers that edit the stock tables in place (custom_modes) go
+before it.
