@@ -71,7 +71,11 @@ Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
   lamps that flicker at short shutter times) is not: measured on one burst beside a monitor, red changed by 39 % and
   green by 5 .. 30 % depending on the place. Indoors under artificial light the mode is of limited use; daylight and
   a steady lamp are fine.
-- Quality RAW only. The merged file has the 20 MP file's header with the main image's size fields changed.
+- Quality RAW only. The merged file has the 20 MP file's header with the main image's size fields changed and,
+  for High Res, the maker note's crop (ImageProcessing tags 0x612 .. 0x615, from file offset 0x1416) set to
+  16, 16, 10368 x 7776: the 20 MP crop 8, 8, 5184 x 3888 at twice the scale, as the output's row and column 0 are
+  the frame's. Readers that follow that crop (DxO PhotoLab) show a quarter of the picture otherwise. The ND files
+  keep the frame's crop.
 - **Playback does not list the merged file** [V]: it has the same file number as the burst's 20 MP file, and playback
   shows one picture a number. Copied to a free number under a `P` name it plays, with frame 1's embedded preview and
   the 20 MP dimensions in the info display. Rec View shows the 20 MP frame between the burst and the merge.

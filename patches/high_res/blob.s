@@ -341,7 +341,8 @@ orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the
                                          their cancel words; the merge; the output compressed (0x60bb33f8 /
                                          0x60bb34df, description at B+15800) from 0xc8000000 to 0xb1efa000;
                                          IFD0's 256 / 257 / 278 / 279 set to 10400 / 7792 / 7792 / the compressed
-                                         length (description +8 after the wait); the header and that many bytes
+                                         length (description +8 after the wait) and, for High Res, the maker
+                                         note's crop to 16, 16, 10368 x 7776; the header and that many bytes
                                          from the compressor's destination written to the next free file name;
                                          the buffer given back */
  mov (15740,a3),a2
@@ -538,6 +539,23 @@ o_mrg:
  mov 14,d0
  movhu d0,(8,a0)
 o_vb:
+ call hgt,[],4                        /* High Res: the maker note's crop (tags 0x612 .. 0x615 from file offset */
+ cmp 7792,d1                          /* 0x1416; a frame's 8, 8, 5184 x 3888) -> 16, 16, 10368 x 7776 */
+ bne o_cr
+ mov (15756,a3),a0
+ add 3194880,a0
+ add 5142,a0
+ movhu (a0),d0
+ cmp 1554,d0
+ bne o_cr
+ mov 16,d0
+ movhu d0,(8,a0)
+ movhu d0,(20,a0)
+ mov 10368,d0
+ movhu d0,(32,a0)
+ mov 7776,d0
+ movhu d0,(44,a0)
+o_cr:
  mov 100,d2                           /* the stock file's path and its saving's end (h_fop): at most 100 waits of 50 */
 1:
  mov a3,a0
