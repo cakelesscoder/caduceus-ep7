@@ -7640,6 +7640,16 @@
    "source": "docs/PLUGINS.md §13"
   },
   {
+   "addr": "0x60ce026a",
+   "name": "ca_key_action_class2",
+   "kind": "code",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "frame [d2,d3,a2,a3],60; d2 action, a2 CA module, a3 event record",
+   "notes": "Class-2 (one-shot) button actions from ca_key_generic: kmap, a CANEXEC check (0x60cce3dc), then `jmp` through 0x60f48ed4 by action - 1; every case calls 0x60cd423b first and returns with `ret [d2,d3,a2,a3],60`",
+   "source": "docs/ETTR.md"
+  },
+  {
    "addr": "0x60ce05ab",
    "name": "ca_key_release",
    "kind": "func",
@@ -9138,6 +9148,16 @@
    "sig": "142 x 20 B {u32 ca event, u32 keycode, u32 sub (0 press, 1 release, 2/3), u32 mask, u32 send-key id}",
    "notes": "Read by 0x60cc9790 (event -> keycode). Fn (keycode 15): 0x0100002e press / 0x0100002f release, send-key 0x57 / 0x58",
    "source": "docs/PLUGINS.md §7"
+  },
+  {
+   "addr": "0x60f48ed4",
+   "name": "ca_action_class2_jump",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "u32 per action, index action - 1 (actions 1 .. 90)",
+   "notes": "Cases of 0x60ce026a. Actions 3 .. 6 (MYSET_1 .. 4) -> 0x60ce036c (custom mode handler 0x60ce3739), 38 (FOCUS_LIMIT_CHANGE) -> 0x60ce0589",
+   "source": "docs/ETTR.md"
   },
   {
    "addr": "0x60f4d230",

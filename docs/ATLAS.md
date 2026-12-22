@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1084 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1086 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -512,6 +512,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60ce0108` | ca_key_generic | func | V | calls entry; call entry 0x60ce010d | Generic key handler (Fn press/release in most shooting states): btn_dispatch, then action class 0x60cc87ac: 2 -> 0x60ce026a, 1 -> 0x60ceb5b6, 0 -> nothing | docs/PLUGINS.md §7 |
 | `0x60ce011a` | ca_key_generic_kmap_call | site | V | call 0x60cc9a05,[d2],4 (7 B) | First call after the 6-word record copy. Fixed registers there: a0 = sp+28, a1 = a2+24, d0 = (24,sp), d1 = 0; a3 = CA module, a2 = event record. No branch into +1..+7. v0.32 keyhook: jmp kh + 2 nop | docs/PLUGINS.md §9 |
 | `0x60ce017e` | ca_key_generic_twin | func | V | frame [d2,d3,a2,a3],44; a0 CA, a1 record; same 24-B copy loop | Unhooked twin of 0x60ce0108 (CA state 0x5704). kmap call 0x60ce0190 (7 B), resume 0x60ce0197; nothing branches into +1..+6. v0.32 diag: jmp dg_twin | docs/PLUGINS.md §13 |
+| `0x60ce026a` | ca_key_action_class2 | code | V | frame [d2,d3,a2,a3],60; d2 action, a2 CA module, a3 event record | Class-2 (one-shot) button actions from ca_key_generic: kmap, a CANEXEC check (0x60cce3dc), then `jmp` through 0x60f48ed4 by action - 1; every case calls 0x60cd423b first and returns with `ret [d2,d3,a2,a3],60` | docs/ETTR.md |
 | `0x60ce05ab` | ca_key_release | func | V | calls entry, frame 48 | One of the Fn release (0x0100002f) handlers; release never reaches ca_key_generic 0x60ce0108 | docs/PLUGINS.md §9 |
 | `0x60ce2d84` | ca_multi_function_press | func | V | class-2 action 18 EVF_FN (Multi Function) handler | Request 174, CA state 0x590d (Fn held). The popup opens on the release | docs/PLUGINS.md §12 |
 | `0x60ce2da0` | ca_multi_function_release | func | V | state 0x590d handler for Fn release 0x0100002f | Sub-function action = 0x60cc8929 (sid 437 -> table 0x60f38d8c: 6 -> 49 colour/mono profile, 3 -> 50 aspect); 49 -> call 0x60ceb5b6 -> state 0x5800 | docs/PLUGINS.md §12 |
@@ -658,6 +659,7 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60f38d8c` | multi_function_actions | table | V | 9 x {u32 sub-function, u32 action} | 1->48, 3->50, 5->42, 6->49, 2->23, 8->43, 7->44, 9->88, 10->30 | docs/PLUGINS.md §12 |
 | `0x60f3928c` | sendkey_event_table | table | V | +16: 8 UP, 0xb DOWN, 0xe LEFT, 0x11 RIGHT | Names 0x60f77cb4.. | docs/BUTTONS.md §4d |
 | `0x60f3928c` | ca_key_events | table | V | 142 x 20 B {u32 ca event, u32 keycode, u32 sub (0 press, 1 release, 2/3), u32 mask, u32 send-key id} | Read by 0x60cc9790 (event -> keycode). Fn (keycode 15): 0x0100002e press / 0x0100002f release, send-key 0x57 / 0x58 | docs/PLUGINS.md §7 |
+| `0x60f48ed4` | ca_action_class2_jump | table | V | u32 per action, index action - 1 (actions 1 .. 90) | Cases of 0x60ce026a. Actions 3 .. 6 (MYSET_1 .. 4) -> 0x60ce036c (custom mode handler 0x60ce3739), 38 (FOCUS_LIMIT_CHANGE) -> 0x60ce0589 | docs/ETTR.md |
 | `0x60f4d230` | select_action_state | table | V | 25 x {u32 action, u32 CA state} | Read by 0x60ceb5b6; 49 and 50 -> 0x5800 | docs/PLUGINS.md §12 |
 | `0x60f9477c` | ge_window_vtable | table | V | >= 712 B vtable | Base window class, stored by ctor 0x60cff51e (one caller, 0x60d43e80). +164 at 0x60f94820 | docs/PLUGINS.md §10 |
 | `0x60f94820` | win_vtbl_a_164 | data | V | u32 = 0x60cfe263 | Window class A vtable +164 (base 0x60f9477c). overlay_probe -> ov_post | docs/EXTRAS_OVERLAY.md |
