@@ -4,7 +4,8 @@
  *               the frame of 0x60ce026a ([d2,d3,a2,a3],60): 0x60cd423b as every entry of the table calls it;
  *               shot when setting 51 or 53 (an arrow key's) holds {code}; that frame's return.
  *   sc_evt   <- `call sc_evt,[d2],8` at 0x602c80fb in the application's event wait (0x602c7f18), in place of its
- *               store of the event at (16,sp) and its call of the event filter 0x602c88a6: both done here, with
+ *               store of the event at (16,sp) and its call of the event filter 0x602c88a6: both done here (the
+ *               caller's sp is this routine's sp + 8, so that slot is (24,sp)), with
  *               the filter's result returned in d0. A filtered event 0x02001208 + k, k = 0..2 (the press of Fn1,
  *               of the key of setting 49, of the movie button) whose setting sc_sid[k] holds {code}: shot.
  *   shot     call shot,[d2,d3,a2,a3],56: the three overlay layers (8 bit, 896 B a row, 800 x 600 used; layer k's
@@ -44,7 +45,7 @@ sc_case:
  ret [d2,d3,a2,a3],60
 
 sc_evt:
- mov d0,(28,sp)
+ mov d0,(24,sp)
  call ep7_evflt,[],4
  mov d0,d2
  mov d0,d1

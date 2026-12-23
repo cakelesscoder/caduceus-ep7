@@ -197,7 +197,7 @@ def main(base_p, new_p):
     if ni[L.HOOK[0] - BASE:L.HOOK[0] - BASE + 7] != hk or hk[:1] != b'\xdd' or L.HOOK[0] + struct.unpack('<i', hk[1:5])[0] != sy['sc_evt'] or hk[5:] != b'\x80\x08':
         fail('C: the event wait\'s call')
     ev = [(op, args) for a, op, args in SB3.disasm(code[sy['sc_evt'] - L.SC[0]:sy['shot'] - L.SC[0]], sy['sc_evt'], sy['shot'])]
-    if ev[:2] != [('mov', 'd0,(28,sp)'), ('call', f'{L.SYMS["ep7_evflt"]:#x},[],4')] or ev[-2:] != [('mov', 'd2,d0'), ('ret', '[d2],8')]:
+    if ev[:2] != [('mov', 'd0,(24,sp)'), ('call', f'{L.SYMS["ep7_evflt"]:#x},[],4')] or ev[-2:] != [('mov', 'd2,d0'), ('ret', '[d2],8')]:
         fail(f'C: sc_evt: {ev[:2]} {ev[-2:]}')
     if code[sy['sc_sid'] - L.SC[0]:sy['sc_sid'] - L.SC[0] + 3] != bytes(L.KEYS[2][L.EVENTS[2][0x02001208 + k]] for k in range(3)):
         fail('C: sc_sid')
