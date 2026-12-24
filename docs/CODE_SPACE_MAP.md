@@ -451,6 +451,23 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 | 0x6114c33c (24 B) | 6 data | 2CNL kind 85: page A's lists A, B and C |
 | 0x6025a7d4 (10 B), 0x61150ba6 (2 B) | .data image, 6 data | column mode 102's rows: 1101, 598, 1039, 169, 570 |
 | 0x61150a66 (20 B), 0x61150ad6 (2 B) | 6 data | the Custom Menu tab's page list: 5072 after 3324, 11 pages; the last id in the first slot of the unread key-11 list (0x61150a78) |
+## custom_modes (patches/custom_modes, docs/CUSTOM_MODES.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x61147698, 0x61147728 (8 B each) | 6 data | Shooting Menu 1's Reset row (2CNL kind 62, lists B / C): screen (8, 133) -> (14, 2) |
+| 0x61145cb8, 0x61147638 (8 B each) | 6 data | the Reset row of screen (14, 2) (2CNL kind 128): (8, 7) / (8, 12) -> (8, 133) |
+| 0x611d7a4c, 0x611d7a58, 0x611d7a34; 0x611d7d1c, 0x611d7d28, 0x611d7d04 (8 B each) | 6 data | Button Function picker labels and helps of codes 453 / 770 / 285 -> codes 3470 / 3471 / 3472 "Custom Mode C1" - "C3" |
+| 0x611bb0dc, 0x611bb130, 0x611bb0e8; 0x611c8848, 0x611c889c, 0x611c8854 (12 B each) | 6 data | the same codes' value labels in both menu trees: label kind 5, the texts "C1" / "C2" / "C3" at 0x60716ddd / 0x60716de1 / 0x60716de5 (stock bytes) |
+| 0x604cae3c (52 of 72 B), 0x604cafd4 (56 of 58 B); the byte counts of records 0x604cda08 / 0x604cda1c / 0x604cda30 / 0x604cdabc | 1 data | the code lists of settings 47 / 48 / 49 and 56: the three codes before Off (inside the buttons and lens_fn edits) |
+## grid_page (patches/grid_page, docs/GRID_PAGE.md; camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x6117dd10, 0x61160214 (row id, label string, help label) | 6 data | page C's records of row 5034 -> row 5092 "Grid Settings" |
+| 0x6114858c, 0x61148724 (row id, group, key) | 6 data | its transitions in page C's lists B and C -> screen (14, 56) |
+| 0x6025a162 (2 B) | .data image | C1's row list (column mode 91), the slot of row 155: row 5092 |
+| 0x61150684 (2 B) | 6 data | column mode 120 (the grid page): 2 rows |
 
 ## peaking_page (patches/peaking_page, docs/PEAKING_PAGE.md; dev layer on v0.36.1; camera-tested)
 
@@ -546,6 +563,14 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 <!-- owner_footer: end -->
 
 <!-- mdial: begin -->
+## raw_hist (patches/raw_hist, docs/RAW_HIST.md; dev layer on v0.36.1; static checks only, not camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e4560–0x607e4860 (768 B claim)** | 5 | **raw_hist** `.rha`: rh_hg, rh_do and the path "C:\EP7MOD\RAWHIST.BIN", 169 B at 0x607e4570. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut). Inside the run 0x607e4533–0x607e487a, into which nothing outside the dead handlers and their table 0x60aa2b30 refers (call / jmp encodings and address words, whole image; build.py repeats the scan for the claim). 16 B stock guards at both ends. **Free inside: 0x607e4619–0x607e4850** |
+| 0x60e9edca (7 B) | code | guiDrawHistogram::draw_shooting's data fetch `mov (a0),a2; mov (20,a2),a2; calls (a2)` -> `jmp rh_hg; nop; nop` |
+| heap P+792 (4 B) | heap | the blob's state: 0 before the first histogram of a power-on, 1 no usable blob, else its block (4096 B, malloc) |
+
 ## mdial (patches/mdial; port of phocean/omsystem-ep7 dial_iso + dial_expcomp, Apache-2.0; camera-tested there, not in this chain)
 
 | Range | Sec | Owner / notes |
@@ -556,6 +581,16 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 <!-- mdial: end -->
 
 <!-- dial_func: begin -->
+## hist_menu (patches/hist_menu, docs/RAW_HIST.md "Menu"; dev layer after raw_hist and spot_af; static checks only, not camera-tested)
+
+| Range | Sec | Use |
+|---|---|---|
+| **0x607e52b0–0x607e5430 (384 B claim)** | 5 | **hist_menu** `.hma`: page C2's row list, setting 1076's validator values, the value list and the texts of the row "Histogram", 176 B at 0x607e52c0. Dead `sdk api` handlers (CODE_SPACE_SURVEY §2; needs extras_pages' sdk cut). Inside the run 0x607e529e–0x607e54c3, into which nothing outside the dead handlers and their table refers (build.py scans the claim). 16 B stock guards at both ends. **Free inside: 0x607e5370–0x607e5420** |
+| 0x604d1ad0 (10 B) | data | validator record 1040 (setting 1076): list -> {0, 1, 2} in `.hma`, 3 bytes |
+| 0x6117de54, 0x61160358 (36 B each) | 6 data | the Custom Menu C pages' record of row 318 (Histogram Settings), both menu trees -> row 1076 |
+| 0x6114ae48 (12 B), 0x61161214 (4 B) | 6 data | list A of 2CNL kinds 73 / 74 and the Custom Menu viewer's value-column types: the entries of row 310 (Mode Guide) -> 1076 |
+| 0x61150b74 (8) | 6 data | page C2's row record (column mode 92) -> the list in `.hma` (as found, with 1076 at its end) |
+
 ## dial_func (patches/dial_func, docs/DIAL_FUNC.md; issue #60; v0.35c dev layer after page_wheel; emulator-verified, not camera-tested)
 
 | Range | Sec | Owner / notes |
@@ -619,3 +654,20 @@ movie_quality and shortcut_cycle_v2 (no shared bytes).
 | 0x6115371c, 0x61153728, 0x60242fac, 0x60242fb8 (4 B each) | 6 data, .data image | drive show table and its copy: entries of 38 and 39 without the third sid |
 | 0x601e3ae4–0x601e3b1b (55 B, claim to 0x601e3b33) | 1 | `.pcv` pc_ev. Halation h2's `.hlc`, no longer run since h6 |
 | 0x60289a4d (8 B) | hook | take task command search -> `jmp pc_ev`, 3 nop |
+## ettr (patches/ettr, docs/ETTR.md; static checks)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d7000–0x607d7200 (claim; .et 0x607d7008, 212 B) | 5 dead sdk api handlers | et_case, ettr, the texts "ETTR" and its help |
+| 0x60f48ee8 (4 B) | data | class-2 action jump table: action 6 (MYSET_4, code 3473) -> et_case |
+| a spare entry of each moved label table (btn_labels, below) | 5 data | code 3473's picker label, help and value labels: kind 5 |
+| 0x604cb00e (list), 0x604cdadc / f0 (byte counts) | 2 data | 3473 before Off for settings 51 / 53 (with btn_arrows, while the list has room) |
+| 0x604cae3c, 0x604cafd4 (lists), 0x604cda14 / 28 / 3c, 0x604cdac8 (byte counts) | 2 data | 3473 before Off for settings 47 / 48 / 49 and 56 |
+
+## btn_labels (patches/btn_labels, docs/BUTTONS.md "Label tables"; built by the first layer that needs it)
+
+| Range | Sec | Use |
+|---|---|---|
+| 0x607d1400–0x607d1e00 (claim; tables 0x607d1408, 0x607d166c, 0x607d18d0, 0x607d1b40; 2472 B) | 5 dead sdk api handlers | the Button Function picker's labels and helps (43 + 8 entries each) and the two value-label tables (44 + 8 each) |
+| 0x611d7dd0 (21 x 28 B) | 6 data | picker records: labels and helps pointers and counts |
+| the button settings' item records (29 a menu tree; 8 B each) | 6 data | value-label pointer and count |
