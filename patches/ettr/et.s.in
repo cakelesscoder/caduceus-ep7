@@ -1,0 +1,92 @@
+/* ettr: the button function ETTR. docs/ETTR.md.
+ *
+ *   et_case  <- the class-2 action jump table's entry of action 6 (function code 3473), entered by `jmp (a0)` on the
+ *               frame of 0x60ce026a ([d2,d3,a2,a3],60): 0x60cd423b as every entry of the table calls it, then
+ *               ettr, then that frame's return.
+ *   ettr     call ettr,[d2,d3,a2,a3],16: the brightest of the 324 metering zones as measured (s16, APEX x 256;
+ *            0x62294518 + 648 x the context whose mask at 0x62293d44 has bit 0, else context 0) against the raw
+ *            file's clipping for the shot's exposure (s16 tv + av - sv of the block 0x622959dc + {clip}); the
+ *            exposure compensation (setting 2) + that headroom - {margin}, down to the EV step (setting 64:
+ *            85 / 128 / 256 -> n = 3 / 2 / 1 steps a stop; a step k gives k x 256 / n, truncated, as the stock
+ *            lists hold), at most +-1280, through the menus' setter.
+ * Stores: setting 2 through the menus' setter.
+ */
+ .am33_2
+ .section .et,"ax"
+et_case:
+ call ep7_cd423b,[],4
+ call ettr,[d2,d3,a2,a3],16
+ ret [d2,d3,a2,a3],60
+
+ettr:
+ mov {mask},a0
+ mov {zones},a1
+ mov 4,d0
+1:
+ mov (a0),d1
+ btst 1,d1
+ bne 2f
+ inc4 a0
+ add 648,a1
+ add -1,d0
+ bne 1b
+ mov {zones},a1
+2:
+ mov -32768,d3
+ mov 324,d2
+3:
+ movhu (a1),d0
+ exth d0
+ add 2,a1
+ cmp d3,d0
+ ble 4f
+ mov d0,d3
+4:
+ add -1,d2
+ bne 3b
+ movhu ({tv}),d2
+ exth d2
+ movhu ({av}),d0
+ exth d0
+ add d0,d2
+ movhu ({sv}),d0
+ exth d0
+ sub d0,d2
+ add {clip}-{margin},d2
+ sub d3,d2
+ mov 2,d0
+ call ep7_sid_get,[],4
+ exth d0
+ add d0,d2
+ mov 64,d0
+ call ep7_sid_get,[],4
+ mov d0,d1
+ mov 256,d0
+ clr d3
+ mov d3,mdr
+ divu d1,d0
+ mov d0,d3
+ mul d3,d2
+ asr 8,d2
+ asl 8,d2
+ mov d2,d0
+ asr 31,d0
+ mov d0,mdr
+ div d3,d2
+ cmp 1280,d2
+ ble 5f
+ mov 1280,d2
+5:
+ cmp -1280,d2
+ bge 6f
+ mov -1280,d2
+6:
+ mov 2,d0
+ mov d2,d1
+ call ep7_sid_set,[d2,a2],20
+ ret [d2,d3,a2,a3],16
+
+et_text:
+ .asciz "ETTR"
+et_help:
+ .asciz "Exposure comp. to raw clipping"

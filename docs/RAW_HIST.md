@@ -1,0 +1,90 @@
+# raw_hist: a histogram of what the raw file will hold
+
+Status: checked statically (`patches/raw_hist/verify.py`). On one E-P7 the forecast is drawn in A and in M, with the
+clipping line and the stop marks.
+
+The stock histogram counts the processed picture on its way to the display, so picture mode, contrast and white
+balance shape it. This layer lets a card blob replace its bars. The blob in this directory draws a forecast of the
+raw file from the live view metering: where each of the camera's 324 metering zones will sit below the raw file's
+clipping point for the exposure the shot will use.
+
+## Use
+
+1. Build with the layer (`patches/raw_hist/build.py BASE.json --out NEW.json`) and flash.
+2. `python3 -I patches/raw_hist/blob.py RAWHIST.BIN`, copy the file to `EP7MOD/` on the card.
+3. Shooting screen, histogram on (INFO). The bars are the forecast: 8 EV wide, 16 bars a stop. The full-height
+   line near the right edge is the raw file's clipping; the short marks left of it are one stop apart. The gap
+   between the rightmost bar and the line is the headroom. A block right of the line means zones at or above
+   clipping; it grows with their number. Zones more than 7.7 stops below clipping are not drawn.
+
+Without the file the stock histogram is drawn. The file is looked for once per power-on, at the first histogram.
+
+## Menu (the hist_menu layer)
+
+`patches/hist_menu/build.py BASE.json --out NEW.json` (after raw_hist and spot_af; data only) adds the row
+**Histogram** at the end of Custom Menu page C2:
+
+| Value | Shows |
+|---|---|
+| Standard | the stock histogram |
+| RAW | the forecast of the raw file |
+| ETTR | the forecast with the clipping line, the stop marks and the clipping warning |
+
+The default is Standard; the choice is saved and reset as any setting. It is setting 1076, a stock setting no menu
+of this body lists; its one reader, in the exposure code, reads setting 1075 once spot_af is built, which is why
+this layer needs it. Its validator record gets the values 0, 1, 2. The row takes the Custom Menu C pages' record of
+row 318 (Histogram Settings) and, in list A and in the Custom Menu viewer's table of value-column types
+(0x61161214; a row without an entry there gets a bare value box in place of the drop-down list), the entries of
+row 310 (Mode Guide), rows the pages carry and this body does
+not list. A main menu tab draws seven rows at most, so the row is on a Custom Menu page. The values are
+the stock strings "Standard" and "RAW" and the literal "ETTR". The blob reads the
+setting's bank byte itself and only when it finds 1076 in the pages' list A (0x6114ae4c); without this layer the
+blob draws the raw histogram with its marks whenever the file is on the card. Status: static checks
+(`patches/hist_menu/verify.py`); on one E-P7 the row shows its three values.
+
+## Limits
+
+- 324 zone averages, not pixels: a small blown highlight disappears in its zone.
+- One brightness per zone, no colour channels. The clipping mark was fitted to the green channel; a strongly
+  coloured light can clip red or blue earlier.
+- A zone outside what live view's own exposure can measure sits at the end of its range, so it is "at least" or
+  "at most" that far from clipping. This matters when live view does not follow the shot's exposure (long
+  exposures, Live View Boost).
+- The clipping mark (870) comes from one hand-held comparison with a raw file: good to about 0.4 EV.
+
+## How it works
+
+| Part | Where | Size | What it does |
+|---|---|---|---|
+| `rh.s.in` | 0x607e4570 (section 5, dead `sdk api` handlers) | 169 B | `rh_hg`: the stock data fetch, then `rh_do`; `rh_do`: loads the blob once, calls it with the bar buffer |
+| site | 0x60e9edca | 7 B | the fetch in guiDrawHistogram::draw_shooting -> `jmp rh_hg` |
+| `blob.s` -> `EP7MOD/RAWHIST.BIN` | a 4096-B heap block | 276 B | fills the bars |
+
+The blob contract: the file starts with `RWH1`; the code after it is position-independent, is entered by `calls`
+with a0 = the bar buffer through the block's cached alias, keeps d2, d3, a2, a3 and returns with `rets`. `blob.py`
+assembles a source at two addresses and rejects it when the bytes differ or a branch leaves the blob. Another blob
+with this contract can be loaded in its place.
+
+## Firmware facts
+
+| What | Where | Notes |
+|---|---|---|
+| Shooting histogram drawer | 0x60e9ed8e | fetches through the shooting interface's vtable +20 into a buffer at its frame's +24; from +4 two series of 128 words, a bar's height 0..64 (`(height x value) >> 6` in 0x60e9f80c) |
+| Hardware histogram | display block (registers HIST1..3 beside GAM, TVTFT, HILIGHT) | every source it offers is the processed picture |
+| Metering contexts | 0x62293d98, 4 x 480 B; masks 0x62293d44 | the last four live view frames; +112 the zones as measured, +116 clamped to the metering's working range |
+| Zones as measured | 0x62294518 + 648 x context | 18 x 18 s16, APEX brightness in 1/256 EV; covers about 5..96 % of the frame's height and 2..98 % of its width; flat at a ceiling where live view's exposure saturates |
+| Clamped copy | 0x62294f38 + 648 x context | bv_std - 921 .. bv_std + 691 + drange_offset; what `exp movie bvall` and `exp movie clip` print |
+| The shot's exposure | 0x622959dc, 76 B | s16: +0 tv + av - sv with the compensation (a placeholder, 0x7eee, in M), +2 the metered brightness, +6 tv, +10 sv, +14 av, +16 the compensation; kept current while framing |
+| Raw clipping | tv + av - sv of the three fields above, plus 870 | green channel, one comparison at ISO 6400 |
+| Console | `exp movie clip`, `exp movie bvall`, `exp movie mode`, `sys mdump ADDR SIZE` | print the map, the exposure state, memory |
+
+## Build, check
+
+```
+python3 -I patches/raw_hist/build.py releases/v0.37/edits.json --out generated/raw_hist/edits.json
+python3 -I patches/raw_hist/verify.py releases/v0.37/edits.json generated/raw_hist/edits.json
+python3 -I patches/raw_hist/blob.py RAWHIST.BIN
+```
+
+The layer needs ap_custom (the card table P and `ap_P`) and extras_pages (its cut makes the `sdk api` handlers dead
+code). It can go on before or after high_res.

@@ -1,0 +1,78 @@
+/*
+ * raw_hist: the shooting screen's histogram from a card blob.
+ *
+ *   rh_hg <- `jmp; nop x2` over `mov (a0),a2; mov (20,a2),a2; calls (a2)` at {hgsite}, where
+ *            guiDrawHistogram::draw_shooting fetches its data (a0 = the interface, a1 = the buffer, also at the
+ *            frame's +24: from +4 two series of 128 words, a bar's height 0..64). The fetch; when it returns 0,
+ *            rh_do, then d0 = 0; jmp {hgback}.
+ *   rh_do <- with the card table P (ap_P): P+{ps} is 0 before the first histogram of a power-on, 1 without a
+ *            usable blob, else the blob's block. At 0: 1 is stored, C:\EP7MOD\RAWHIST.BIN opened, a block of
+ *            {bsize} B allocated and the file read into it; with {magic_s} at its start the block is stored. A
+ *            block: `calls` its +4 through the cached alias with a0 = the buffer.
+ *
+ * The blob: position-independent code, entered by `calls`, keeps d2, d3, a2, a3 and returns with `rets`.
+ */
+ .am33_2
+
+ .section .rha,"ax"
+ .global _start
+_start:
+rh_hg:
+ mov (a0),a2
+ mov (20,a2),a2
+ calls (a2)
+ cmp 0,d0
+ bne 1f
+ call rh_do,[d2,d3,a2,a3],20
+ clr d0
+1:
+ jmp ep7_hgback
+
+rh_do:                            /* call rh_do,[d2,d3,a2,a3],20: (0,sp) the return slot of inner calls; the
+                                     drawer's frame from (20,sp) */
+ call ep7_ap_p,[d2],8
+ cmp 1,d0
+ bne r_out
+ mov a0,a2                        /* a2 = P */
+ mov ({ps},a2),d0
+ cmp 0,d0
+ bne 2f
+ mov 1,d0
+ mov d0,({ps},a2)
+ mov rh_path,a0
+ mov ep7_fm_mode,a1               /* "r" */
+ call ep7_fopen,[],4
+ cmp 0,a0
+ beq r_out
+ mov a0,a3                        /* a3 = the handle */
+ mov {bsize},d0
+ call ep7_malloc,[],4
+ mov a0,d2                        /* d2 = the block */
+ cmp 0,d2
+ beq 1f
+ mov 1,d0
+ mov {bsize},d1
+ mov a3,a1
+ call ep7_fread,[d2,d3,a2,a3],24
+ mov d2,a0
+ mov (a0),d0
+ cmp {magic},d0
+ bne 1f
+ mov d2,({ps},a2)
+1:
+ mov a3,a0
+ call ep7_fclose,[d2,a2,a3],16
+ mov ({ps},a2),d0
+2:
+ cmp 1,d0
+ beq r_out
+ mov d0,a1
+ add {entry},a1                   /* the block's +4, cached alias */
+ mov (44,sp),a0                   /* the drawer's buffer */
+ calls (a1)
+r_out:
+ ret [d2,d3,a2,a3],20
+
+rh_path:
+ .asciz "C:\\EP7MOD\\RAWHIST.BIN"
+rh_end:

@@ -247,6 +247,9 @@ Two builders fill labels: **0x60df250b** (look up by value; 277 callers) and **0
 
 - A **kind 4 → kind 5** change with a text pointer renames a row with no new string resources (Firmware screen
   "Caduceus", button row "Right Fn") [V camera].
+- A kind-5 text is at most **32 characters**: the builders convert it to 16-bit characters into the label's field
+  of 66 B (0x60df2618 after `strlen`, no bound). A longer one writes past the label; a help text of 69 characters
+  in the Button Function picker overwrote the view's record pointer and the camera rebooted [V camera].
 - Runtime names come from hooks in both builders at their kind-4 points (0x60df255f, 0x60df25dc). The hooks swap in
   heap text only for marked entries and replay the 6 stock bytes otherwise, so with no card the labels are stock
   [V camera, test 8].
