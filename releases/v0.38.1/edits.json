@@ -4251,7 +4251,7 @@
    "addr": "0x60d7f271",
    "expect": "dd6ed7fcfff018",
    "new": "ddcf2946fff058",
-   "why": "fw_version: Firmware screen +940 (two-version Body value, widget 26) setter call -> fw_val (value \"0.38\")",
+   "why": "fw_version: Firmware screen +940 (two-version Body value, widget 26) setter call -> fw_val (value \"0.38.1\")",
    "source": "patches/fw_version"
   },
   {
@@ -4259,15 +4259,15 @@
    "addr": "0x60d7f2cd",
    "expect": "dd12d7fcfff018",
    "new": "dd732946fff058",
-   "why": "fw_version: Firmware screen +300 (single-version Body value, widget 18) setter call -> fw_val (value \"0.38\")",
+   "why": "fw_version: Firmware screen +300 (single-version Body value, widget 18) setter call -> fw_val (value \"0.38.1\")",
    "source": "patches/fw_version"
   },
   {
    "kind": "0x100",
    "addr": "0x601e1c40",
-   "expect": "0405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222324252627",
-   "new": "b500c80ef061a000c808fcdd5a1c1e60dd8fadb600f018dff05830002e00330038000000",
-   "why": "fw_version: fw_val (36 B, dead EVF step-10 B table) + L\"0.38\"",
+   "expect": "0405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b",
+   "new": "b500c80ef061a000c808fcdd5a1c1e60dd8fadb600f018dff05830002e00330038002e0031000000",
+   "why": "fw_version: fw_val (40 B, dead EVF step-10 B table) + L\"0.38.1\"",
    "source": "patches/fw_version"
   },
   {
@@ -4292,7 +4292,7 @@
    "expect": "2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8",
    "new": "cd65dbf018fcdcff1c1e60fcdd46a74361dd433345000004b000c81cddccebfffff014a000c81100fa12b003fccc45503758fa128003dff018cd9bd38008a001c947fa008003fcc845503758c93b2c0703dd519f0e000004a001c92d8057dd449f0e000004a00cc9202c5d02dd369f0e000004a001c812ddbdd92c00f01ca000c8078001df00042cf602dc189f0e00cd45d38008df0004433a5c4550374d4f445c484947485245532e42494e00",
    "source": "patches/high_res",
-   "why": "high_res 0.38 .pla (173 B, section 1 dead EVF gamma table)"
+   "why": "high_res 0.38.1 .pla (173 B, section 1 dead EVF gamma table)"
   },
   {
    "kind": "0x100",
@@ -4300,7 +4300,7 @@
    "expect": "424344444546474849494a4b4c4d4d4e4f5051525253545556565758595a5b5b5c5d5e5f606061626364646566676869696a6b6c6d6d6e6f7071727273747576777778797a7b7c7c7d7e7f8080818283848585868788898a8a8b8c8d8e8e8f9091929393949596979898999a9b9c9c9d9e9fa0a1a1a2a3a4a5a5a6a7a8a9aaaaabacadaeaeafb0b1b2b3b3b4b5b6b7b7b8",
    "new": "dd21cfffff0004a000c80b8501ddf2ceffff00045f08fad3f55ddc87a62000fa2eac03fad3ec03aa1cc455faca103cc64f73fcc845503748c946f80304fcc87350a346c93bf80308a8c93580ff9c20108929f0dda98b2501c008f230f8070ca4c91ef80314fcc850535831c913fa22ac03f1d0fad00404f0f08001dff014fa22ac03dda60ce4ff000400fa12ac03dff014",
    "source": "patches/high_res",
-   "why": "high_res 0.38 .plb (145 B, section 1 dead EVF gamma table)"
+   "why": "high_res 0.38.1 .plb (145 B, section 1 dead EVF gamma table)"
   },
   {
    "kind": "0x100",
@@ -5426,9 +5426,9 @@
    "kind": "0x100",
    "addr": "0x61150b74",
    "expect": "00000300a61efc61",
-   "new": "00000600c0527e60",
+   "new": "00000500ec6d7d60",
    "source": "patches/hr_mode",
-   "why": "hr_mode: page C2 row record: [1043, 3447, 82] -> [1043, 3447, 82, 1077] [ae_bkt: page C2 row record: [1043, 3447, 82, 1077] -> [1043, 3447, 82, 1077, 605]] [hist_menu: page C2 row record: [1043, 3447, 82, 1077, 605] -> [1043, 3447, 82, 1077, 605, 1076]]"
+   "why": "hr_mode: page C2 row record: [1043, 3447, 82] -> [1043, 3447, 82, 1077] [ae_bkt: page C2 row record: [1043, 3447, 82, 1077] -> [1043, 3447, 82, 1077, 605]]"
   },
   {
    "kind": "0x100",
@@ -7061,70 +7061,6 @@
    "new": "900d00000500e00ae56d7160",
    "source": "patches/custom_modes",
    "why": "custom_modes: value label of code 285 -> code 3472, text \"C3\""
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x607e4570",
-   "expect": "b1fcff3014f86240fcdcac5cac60ddbfb1fcffb01cf86242fcdcba5cac60ddafb1fcffb01c482244f19ec0bf5c10fa64a802fcdcc85cac6084dd94b1fcffb01cfccc60010100ddf9c0f8ff8004f8bc0cdd7db1fcffb01c00fafe1401dff010cfa0fafef4fea003c2273e220cfcccf4a4aa604204fccc50e0a960420898dd00588fff000c98dd08b1fcff3014ca28ddd0b3fcff0004f004fa257401f0f182fccc61010100dd9bc0f8ff8004881cdd20b1fcffb01c00fafe0c01dfa008cfa0fafef4fea003c2273e220cfcccf4a4aa604204fccc9de0a960420898dda3578fff000c98ddabb0fcff3014ca28dd73b3fcff00",
-   "new": "f008f82a14f0f2a000c908cd0b00f01400dc50a86b00ddb6aa9fff8008a001c805ccb70092fa021803a000c805cc9b008001fa121803fcdc4b467e60fcdd46a74361dd0a0ae5ff0004b000c905cc8b00932c0010ddbee183ff0004f1d2aa00c85d80012d00109ddd740be5fff01883af14c442facb0010c63cf1e870fcc852574831c931f80004fcc84f302cecc926f80008acc92080ff20108d29f0dd7c60c500c008f230f1e8f8040ca4c908fa1a1803ca0bf1e8dd8fe183ff00049cdd9809e5ffb010fa021803a001c80ef1e1fcd1100000c05c2cf0f1dff014433a5c4550374d4f445c524157484953542e42494e00",
-   "source": "patches/raw_hist",
-   "why": "raw_hist .rha (241 B, section 5 dead sdk api handlers): rh_hg, rh_do, the blob's path"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x60e9edca",
-   "expect": "f008f82a14f0f2",
-   "new": "dca65794ffcbcb",
-   "source": "patches/raw_hist",
-   "why": "raw_hist: shooting histogram 0x60e9edca, the data fetch -> jmp rh_hg (the fetch, then a card blob can replace the bars)"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x607e52c0",
-   "expect": "0898dd2b4b8fff000c98dd33a4fcff3014ca463df8200c210cfccc3b96aa6042044708dd254b8fff000ccdf63a0004f004f8bc0cf8253cf0f182fccc11030100ddafb3f8ff800488dd35a4fcffb01c88dde9fbfcff800800fafe1001dfa008cf80f8fefccdbc3a0004f004f82540f0f182fccc12030100dd78b3f8ff800488ddfea3fcffb01c00df8008cf80f8fefccd913a0004f004f82544f0f182fccc12030100dd4db3f8ff800488ddd3a3fcffb01c00df80",
-   "new": "1304770d520035045d023404486973746f6772616d00524157206e6565647320524157484953542e42494e206f6e0d0a74686520636172642e20455454522061646473207468650d0a636c697070696e67206c696e6520616e64206d61726b732e00000102455454520000000000000004000801dc9917610100000004002b01dc991761020000000500000025537e600000000004000801b8d815610100000004002b01b8d81561020000000500000025537e60",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: .hma (180 B, section 5 dead sdk api handlers): row list, validator values, value list, texts"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x604d1ad0",
-   "expect": "0ec34c60000000000200",
-   "new": "22537e60000000000300",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: setting 1076 validator list -> [0, 1, 2]"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x6114ae48",
-   "expect": "000000003601000000000000",
-   "new": "000000003404000000000000",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: Custom Menu C list A: inline row 310 -> 1076"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x61160358",
-   "expect": "3e0100000000000004009000b8d8156104006304b8d81561000000000000000000000000",
-   "new": "340403000300000005009000cc527e6005006304d6527e6050537e600000000050537e60",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: Custom Menu C row record 0x61160358: row 318 -> 1076, \"Histogram\" with its texts and value list"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x61161214",
-   "expect": "36010100",
-   "new": "34040100",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: Custom Menu value-column type 1 (list): row 310 -> 1076"
-  },
-  {
-   "kind": "0x100",
-   "addr": "0x6117de54",
-   "expect": "3e0100000000000004009000dc99176104006304dc991761000000000000000000000000",
-   "new": "340403000300000005009000cc527e6005006304d6527e602c537e60000000002c537e60",
-   "source": "patches/hist_menu",
-   "why": "hist_menu: Custom Menu C row record 0x6117de54: row 318 -> 1076, \"Histogram\" with its texts and value list"
   },
   {
    "kind": "0x100",
@@ -18083,13 +18019,13 @@
   "block": "0x607e238c"
  },
  "fw_version": {
-  "mod_version": "0.38",
-  "value": "0.38",
+  "mod_version": "0.38.1",
+  "value": "0.38.1",
   "label": "Caduceus",
   "desc": "0x6115d5e8",
   "str_at": "0x61242fc0",
   "code_at": "0x601e1c40",
-  "code_len": 36,
+  "code_len": 40,
   "sites": [
    "0x60d7f271",
    "0x60d7f2cd"
@@ -18098,7 +18034,7 @@
  },
  "high_res": {
   "built_by": "patches/high_res",
-  "version": "0.38",
+  "version": "0.38.1",
   "card": "EP7MOD/HIGHRES.BIN (hr_chk: magic, build ID, size, CRC-32; the blob from file byte 20)",
   "build_id": "0x46a35073",
   "sid": 758,
@@ -18768,81 +18704,6 @@
    48,
    49,
    56
-  ]
- },
- "raw_hist": {
-  "built_by": "patches/raw_hist",
-  "card": "EP7MOD/RAWHIST.BIN (read at the first histogram of a power-on)",
-  "regions": {
-   ".rha": [
-    "0x607e4570",
-    "0x607e4850",
-    241
-   ]
-  },
-  "claim": [
-   "0x607e4560",
-   "0x607e4860"
-  ],
-  "heap": {
-   "state": 792
-  },
-  "sites": {
-   "hgsite": "0x60e9edca"
-  },
-  "header": {
-   "size": 16,
-   "build_id": "0xec2c304f",
-   "min_size": 20,
-   "max_size": 4095
-  },
-  "symbols": {
-   "rh_do": "0x607e4586",
-   "rh_end": "0x607e4661",
-   "rh_hg": "0x607e4570",
-   "rh_path": "0x607e464b",
-   "r_out": "0x607e4648"
-  }
- },
- "hist_menu": {
-  "built_by": "patches/hist_menu",
-  "sid": 1076,
-  "rows": [
-   1043,
-   3447,
-   82,
-   1077,
-   605,
-   1076
-  ],
-  "regions": {
-   ".hma": [
-    "0x607e52c0",
-    "0x607e5420",
-    180
-   ]
-  },
-  "claim": [
-   "0x607e52b0",
-   "0x607e5430"
-  ],
-  "data": {
-   "rows": "0x607e52c0",
-   "label": "0x607e52cc",
-   "help": "0x607e52d6",
-   "valid": "0x607e5322",
-   "vals": [
-    "0x607e532c",
-    "0x607e5350"
-   ]
-  },
-  "sites": [
-   "0x604d1ad0",
-   "0x6114ae48",
-   "0x61150b74",
-   "0x61160358",
-   "0x61161214",
-   "0x6117de54"
   ]
  },
  "btn_labels": {

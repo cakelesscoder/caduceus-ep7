@@ -12,20 +12,22 @@ stills, and longer video recording.
 
 *Named after the caduceus, the staff of Hermes: messenger between gods and mortals and guide of travellers.*
 
-**Latest release: [v0.37](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.37)** ·
+**Latest release: [v0.38.1](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.38.1)** ·
 **[Install guide](docs/INSTALL.md)** · **[Changelog](CHANGELOG.md)** · **[Caduceus Control Panel](https://cakelesscoder.github.io/caduceus-ep7/)** (make and share looks in your browser) · The camera's Setup › Firmware screen shows the Caduceus version.
 
 > [!WARNING]
-> **v0.38 is on hold (2026-12-24).** A High Res shot can leave the camera stuck in live view until the battery is
-> pulled. If you flashed v0.38, don't use the High Res drive, or go back to v0.37 (build it and flash it over). The
-> builder offers v0.37 again until this is fixed.
+> **High Res Shot and ND are still experimental.** They work, but **wait between shots**: let the card write lamp go
+> out, then give it a few seconds, before the next High Res or ND shot. A second shot while the first is still being
+> saved restarts the camera. Don't shoot in the High Res drive with the Super Control Panel open (it can restart the
+> camera too). Tripod and still subjects for High Res; RAW only.
 
 > [!NOTE]
-> **Coming in v0.38 (on hold): more of the camera's hidden menus**, again almost all by [piratenpanda](https://github.com/piratenpanda).
-> **Pro Capture**, a **raw histogram** with an **ETTR** button, **Custom Modes C1–C3**, **AF Limiter**, a second
-> AF/MF page (**A2**) with **Release Priority**, **Grid Settings**, the lens **L-Fn** button, and **Focus BKT up to
-> the number of shots you set**. Fixes for High Res files (file numbers, All Erase, DxO crop). Tested in the
-> emulator and on an E-P7. See [Features](#features).
+> **New in v0.38.1: more of the camera's hidden menus**, again almost all by [piratenpanda](https://github.com/piratenpanda).
+> **Pro Capture**, an **ETTR** button, **Custom Modes C1–C3**, **AF Limiter**, a second AF/MF page (**A2**) with
+> **Release Priority**, **Grid Settings**, the lens **L-Fn** button, and **Focus BKT up to the number of shots you
+> set**. Fixes for High Res files (file numbers, All Erase, DxO crop). (v0.38 was withdrawn on the day it came out:
+> its raw histogram could hang the camera after a High Res or ND shot. v0.38.1 is v0.38 without the raw histogram.)
+> See [Features](#features).
 
 > [!WARNING]
 > **Beta, use at your own risk.** Caduceus is unofficial, experimental firmware modification.
@@ -54,15 +56,15 @@ halation aren't drawn.*
 
 | Feature | What you get | Status |
 |---|---|---|
-| **Pro Capture** | Two new drive modes, **Pro Capture H** and **Pro Capture L**: the camera buffers frames from the half-press and saves the ones from just before the full press. Custom Menu A2 has a page for both: Max fps, Pre-shutter Frames and Frame Count Limiter, with the same rows for the sequential drives ([#98](https://github.com/cakelesscoder/caduceus-ep7/pull/98), [#101](https://github.com/cakelesscoder/caduceus-ep7/pull/101), by piratenpanda; `docs/PRO_CAPTURE.md`, `docs/DRIVE_MENU.md`). The Pro Capture H Max fps row is blank until you pick a value. | **New in v0.38**, camera-tested |
-| **Raw histogram and ETTR** | Custom Menu C2 › **Histogram**: Standard, **RAW** (where the scene sits below the raw file's clipping, not the processed picture) or **ETTR** (RAW with stop marks). A new button function **ETTR** sets exposure compensation so the brightest part sits just under raw clipping; in M with fixed ISO compensation changes nothing, so don't use it there. Needs `EP7MOD/RAWHIST.BIN` from the same release ([#113](https://github.com/cakelesscoder/caduceus-ep7/pull/113), by piratenpanda; `docs/RAW_HIST.md`, `docs/ETTR.md`). | **New in v0.38**, camera-tested |
-| **Custom Modes C1–C3** | Shooting Menu 1 › Reset now opens a page with Reset, **Assign to Custom Mode** and **Recall from Custom Mode**. Button Function offers Custom Mode C1–C3: press to recall, press again to return. A custom mode stores most settings, button assignments and the Colour Profile settings included ([#102](https://github.com/cakelesscoder/caduceus-ep7/pull/102), by piratenpanda; `docs/CUSTOM_MODES.md`). | **New in v0.38**, camera-tested |
-| **AF Limiter** | Custom Menu A1 › **AF Limiter**: On opens three distance ranges; AF then only works inside the range in use. The camera turns distance into lens position with a coarse model, so the limits are approximate (noticeably so at wide angles) ([#93](https://github.com/cakelesscoder/caduceus-ep7/pull/93), by piratenpanda; `docs/AF_LIMITER.md`). | **New in v0.38**, camera-tested |
-| **Custom Menu A2** | A second AF/MF page: AF Scanner, C-AF Lock, MF Clutch, Bulb/Time Focusing, AF Area Pointer, and **Release Priority** (whether the shutter fires without confirmed focus, for S-AF and C-AF separately). Page A is now A1 ([#100](https://github.com/cakelesscoder/caduceus-ep7/pull/100), [#105](https://github.com/cakelesscoder/caduceus-ep7/pull/105), by piratenpanda; `docs/MENU_A2.md`, `docs/RLS_PRIORITY.md`). | **New in v0.38**, camera-tested |
-| **Grid Settings** | Custom Menu C1 › **Grid Settings**: grid **Display Color** (two presets you can edit) and Displayed Grid ([#103](https://github.com/cakelesscoder/caduceus-ep7/pull/103), by piratenpanda; `docs/GRID_PAGE.md`). | **New in v0.38**, camera-tested |
-| **Lens L-Fn button** | Button Function gains a **Lens Fn** row for lenses with an L-Fn button, with AF Stop and AF Limiter among its functions ([#92](https://github.com/cakelesscoder/caduceus-ep7/pull/92), by piratenpanda; `docs/LENS_BUTTONS.md`). | **New in v0.38**, camera-tested by its author with an 8-25mm PRO |
-| **Bracketing in P/A/S/M** | Custom Menu C2 › **Bracketing** On opens AE BKT and Focus BKT. AE BKT: single drive takes one frame per press, sequential drive takes the set while you hold the shutter. Focus BKT drives every lens, Olympus and others, stepping from the AF point towards infinity with a settable focus differential; from v0.38 it takes the number of shots you set (up to 255) or stops when the lens reaches infinity (v0.37 stopped at 8, [#104](https://github.com/cakelesscoder/caduceus-ep7/issues/104); [#97](https://github.com/cakelesscoder/caduceus-ep7/pull/97)). The Focus Stacking row is gone: this body cannot stack. If both are on, Focus BKT wins ([#83](https://github.com/cakelesscoder/caduceus-ep7/pull/83), by piratenpanda). | **New in v0.37**, camera-tested |
-| **High Res Shot and ND** | Shooting Menu 1 › **High Res Shot** On, then the High Res drive. Custom Menu C2 › **Computational Mode**: **High Res** (80 MP, 10400×7792 RAW, tripod) or **ND2/ND4/ND8** (the burst averaged into one 20 MP RAW: motion blur like an ND filter and less noise, also in 14-bit). The merged file is saved with `H` or `N` as its first letter and, from v0.38, the next file number, so playback lists it after the next power-on and All Erase removes it. From v0.38 the 12-bit ND modes are merged by the image processor (about a second). Needs `EP7MOD/HIGHRES.BIN` from the same release. **RAW only**: a half-press switches quality to RAW in the High Res drive and puts it back when you leave. With Bracketing on, it takes plain frames ([#75](https://github.com/cakelesscoder/caduceus-ep7/pull/75), by piratenpanda; `docs/HIGH_RES.md`). | **New in v0.37**, **experimental**, camera-tested |
+| **Pro Capture** | Two new drive modes, **Pro Capture H** and **Pro Capture L**: the camera buffers frames from the half-press and saves the ones from just before the full press. Custom Menu A2 has a page for both: Max fps, Pre-shutter Frames and Frame Count Limiter, with the same rows for the sequential drives ([#98](https://github.com/cakelesscoder/caduceus-ep7/pull/98), [#101](https://github.com/cakelesscoder/caduceus-ep7/pull/101), by piratenpanda; `docs/PRO_CAPTURE.md`, `docs/DRIVE_MENU.md`). The Pro Capture H Max fps row is blank until you pick a value. | **New in v0.38.1**, camera-tested |
+| **ETTR button** | A new button function **ETTR**: one press sets exposure compensation so the brightest part of the scene sits just under raw clipping. In M with fixed ISO compensation changes nothing, so don't use it there ([#113](https://github.com/cakelesscoder/caduceus-ep7/pull/113), by piratenpanda; `docs/ETTR.md`). The raw histogram from the same PR is not in the release: it could hang the camera after a High Res or ND shot. | **New in v0.38.1**, camera-tested |
+| **Custom Modes C1–C3** | Shooting Menu 1 › Reset now opens a page with Reset, **Assign to Custom Mode** and **Recall from Custom Mode**. Button Function offers Custom Mode C1–C3: press to recall, press again to return. A custom mode stores most settings, button assignments and the Colour Profile settings included ([#102](https://github.com/cakelesscoder/caduceus-ep7/pull/102), by piratenpanda; `docs/CUSTOM_MODES.md`). | **New in v0.38.1**, camera-tested |
+| **AF Limiter** | Custom Menu A1 › **AF Limiter**: On opens three distance ranges; AF then only works inside the range in use. The camera turns distance into lens position with a coarse model, so the limits are approximate (noticeably so at wide angles) ([#93](https://github.com/cakelesscoder/caduceus-ep7/pull/93), by piratenpanda; `docs/AF_LIMITER.md`). | **New in v0.38.1**, camera-tested |
+| **Custom Menu A2** | A second AF/MF page: AF Scanner, C-AF Lock, MF Clutch, Bulb/Time Focusing, AF Area Pointer, and **Release Priority** (whether the shutter fires without confirmed focus, for S-AF and C-AF separately). Page A is now A1 ([#100](https://github.com/cakelesscoder/caduceus-ep7/pull/100), [#105](https://github.com/cakelesscoder/caduceus-ep7/pull/105), by piratenpanda; `docs/MENU_A2.md`, `docs/RLS_PRIORITY.md`). | **New in v0.38.1**, camera-tested |
+| **Grid Settings** | Custom Menu C1 › **Grid Settings**: grid **Display Color** (two presets you can edit) and Displayed Grid ([#103](https://github.com/cakelesscoder/caduceus-ep7/pull/103), by piratenpanda; `docs/GRID_PAGE.md`). | **New in v0.38.1**, camera-tested |
+| **Lens L-Fn button** | Button Function gains a **Lens Fn** row for lenses with an L-Fn button, with AF Stop and AF Limiter among its functions ([#92](https://github.com/cakelesscoder/caduceus-ep7/pull/92), by piratenpanda; `docs/LENS_BUTTONS.md`). | **New in v0.38.1**, camera-tested by its author with an 8-25mm PRO |
+| **Bracketing in P/A/S/M** | Custom Menu C2 › **Bracketing** On opens AE BKT and Focus BKT. AE BKT: single drive takes one frame per press, sequential drive takes the set while you hold the shutter. Focus BKT drives every lens, Olympus and others, stepping from the AF point towards infinity with a settable focus differential; from v0.38.1 it takes the number of shots you set (up to 255) or stops when the lens reaches infinity (v0.37 stopped at 8, [#104](https://github.com/cakelesscoder/caduceus-ep7/issues/104); [#97](https://github.com/cakelesscoder/caduceus-ep7/pull/97)). The Focus Stacking row is gone: this body cannot stack. If both are on, Focus BKT wins ([#83](https://github.com/cakelesscoder/caduceus-ep7/pull/83), by piratenpanda). | **New in v0.37**, camera-tested |
+| **High Res Shot and ND** | Shooting Menu 1 › **High Res Shot** On, then the High Res drive. Custom Menu C2 › **Computational Mode**: **High Res** (80 MP, 10400×7792 RAW, tripod) or **ND2/ND4/ND8** (the burst averaged into one 20 MP RAW: motion blur like an ND filter and less noise, also in 14-bit). The merged file is saved with `H` or `N` as its first letter and, from v0.38.1, the next file number, so playback lists it after the next power-on and All Erase removes it. From v0.38.1 the 12-bit ND modes are merged by the image processor (about a second). Needs `EP7MOD/HIGHRES.BIN` from the same release. **RAW only**: a half-press switches quality to RAW in the High Res drive and puts it back when you leave. With Bracketing on, it takes plain frames ([#75](https://github.com/cakelesscoder/caduceus-ep7/pull/75), by piratenpanda; `docs/HIGH_RES.md`). | **Experimental.** Works, but **wait between shots** until the write lamp has gone out and a few seconds more: a second High Res or ND shot while the first is being saved restarts the camera. Don't shoot it with the Super Control Panel open. |
 | **Focus Ring direction** | Custom Menu A › **Focus Ring**: the MF ring direction for electronic-MF lenses ([#79](https://github.com/cakelesscoder/caduceus-ep7/pull/79), by piratenpanda). | **New in v0.37**, camera-tested with an Olympus lens |
 | **Spot Metering at the AF target** | Shooting Menu 1 › **Spot Metering**: Center or **AF Target**. On AF Target, Spot, Spot Highlight and Spot Shadow metering follow your AF point instead of the centre ([#77](https://github.com/cakelesscoder/caduceus-ep7/pull/77), by piratenpanda; `docs/SPOT_AF.md`). | **New in v0.37**, camera-tested |
 | **EV Step and ISO Step** | Custom Menu D gains the stock **EV Step** (1/3, 1/2, 1 EV) and **ISO Step** (1/3, 1 EV) rows ([#78](https://github.com/cakelesscoder/caduceus-ep7/pull/78), by piratenpanda; `docs/EV_ISO_STEP.md`). | **New in v0.37**, camera-tested |
@@ -121,8 +123,8 @@ The builder downloads OM's official 1.1 firmware from OM's server, checks it, an
   - Windows: `Build Caduceus (Windows).bat`
   - macOS: `Build Caduceus (Mac).command` (the first time: right-click › **Open**)
   - Linux: `build-caduceus-linux.sh`
-- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.37`
-  (Windows: `py caduceus.py build --release v0.37`).
+- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.38.1`
+  (Windows: `py caduceus.py build --release v0.38.1`).
 
 It creates a folder with:
 
@@ -429,7 +431,7 @@ file appears after a crash and a half-press, mention that too.
 - **[Gx]Ace** (Casey Cavanaugh, [gxace.com](https://gxace.com)): his videos inspired the **Atrophy** look and the
   **XPan** aspect ratio.
 - [piratenpanda](https://github.com/piratenpanda): the v0.37 settings update (Bracketing, High Res Shot and ND, Spot Metering at the AF target, EV/ISO Step,
-  Peaking page, Lens Info Settings, Focus Ring), the v0.38 update (Pro Capture, raw histogram and ETTR, Custom Modes, AF Limiter, Custom Menu A2,
+  Peaking page, Lens Info Settings, Focus Ring), the v0.38.1 update (Pro Capture, the ETTR button, Custom Modes, AF Limiter, Custom Menu A2,
   Release Priority, Grid Settings, the lens L-Fn button, Focus BKT past 15 frames) and many atlas findings.
 - [r-hg](https://github.com/r-hg): the analysis behind Focus BKT above 15 frames (`docs/FOCUS_BKT_ABOVE_15.md`).
 - Community film recipes: GarethB (Kodachrome 25, mu-43.com), om-recipes.com contributors; see

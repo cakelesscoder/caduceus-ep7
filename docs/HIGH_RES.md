@@ -82,6 +82,14 @@ Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
   power-on, then show it (frame 1's embedded preview, the 20 MP dimensions in the info display) and erase it. With the
   same number as the 20 MP file (when another file took the next number, or at 9999), playback shows one picture
   that number and All Erase leaves both files. Rec View shows the 20 MP frame between the burst and the merge.
+- **Wait between shots [camera, 2026-12-25].** A second High Res or ND burst started while the first one's merged
+  file is still being saved (the write lamp on, and a few seconds after) restarts the camera: CRASH.BIN EXT_NMI, the
+  second burst's first frame is not grouped (Mode 0x1001 where the first burst's showed 0x100c) and is saved as a
+  plain frame inside a High Res sequence. v0.37's blob answers the same way. A guard tried on 2026-12-25 (the
+  blob's busy word or a frame-table entry holding a handle 0x4f02..0x4f08, taken at the half-press) did not stop it
+  on the camera; not in the release.
+- **Super Control Panel open [camera].** A press in the High Res drive with the SCP open restarted the camera
+  twice; no crash record was kept, cause not found. The layer parts involved are unchanged since v0.37.
 - No hand-held mode, no JPEG, no motion handling.
   A motion blend (HR Motion, PR #89) was tried and left out of v0.38: on the camera a moving subject came out with
   heavy magenta and green ghosts (the blend replaced green alone in a moved place) and the merge took about 30 s.

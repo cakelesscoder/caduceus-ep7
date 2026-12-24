@@ -1,5 +1,11 @@
 # raw_hist: a histogram of what the raw file will hold
 
+> **Not in release builds (from v0.38.1).** On the camera, with the RAW or ETTR histogram on screen, a High Res or
+> ND shot left the camera stuck in live view after its merged file was written (v0.38, withdrawn; and again with
+> the file load moved to the half-press, so the cause is the blob running in the histogram's draw around the end
+> of a merge, not the load). The layers `raw_hist` and `hist_menu` stay in the repository and are not in the release
+> chain. `ettr` does not depend on them.
+
 Status: checked statically (`patches/raw_hist/verify.py`). On one E-P7 the forecast is drawn in A and in M, with the
 clipping line and the stop marks.
 
