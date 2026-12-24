@@ -10,9 +10,9 @@ handlers dead code):
   - ap_post's once-per-power-on call (HLS_EVENT, the first half-press; `call ap_load`, or with high_res `call hr_ap`)
     -> `jmp rh_ap`: that call as it was, then rh_ld (RAWHIST.BIN), then ap_post's tail. So the order is AP.BIN,
     HIGHRES.BIN, RAWHIST.BIN, and the layer builds with or without high_res (after it when it is in the chain).
-Heap P+792: 0 until the loader ran, 1 (no usable blob this power-on) or the blob's block. The blob: blob.py, blob.s;
+Heap P+880: 0 until the loader ran, 1 (no usable blob this power-on) or the blob's block. The blob: blob.py, blob.s;
 rh_ld takes the file only with its header's magic, build ID, size and CRC-32 (as high_res takes HIGHRES.BIN). The
-drawing task makes no file call, no malloc / free and no CRC: it calls the block P+792 holds, or draws the stock bars.
+drawing task makes no file call, no malloc / free and no CRC: it calls the block P+880 holds, or draws the stock bars.
 """
 import argparse, copy, hashlib, importlib.util, json, struct
 from pathlib import Path
@@ -41,7 +41,8 @@ RHA = (0x607e4570, 0x607e4850)                     # code; the claim 0x607e4560.
 CLAIM = (0x607e4560, 0x607e4860)
 DEAD = (0x607b6420, 0x607e87c5)                    # the `sdk api` handlers (docs/CODE_SPACE_SURVEY.md, section 2)
 APITAB = (0x60aa2b30, 0x60aa2b30 + 1138 * 8)       # their table, read by the api dispatcher only
-PS = 792                                           # heap P: the blob's state
+PS = 880                                           # heap P: the blob's state
+LOADER_END = 816                                   # the looks loader writes P+0..815 (file, then the names' staging from +688)
 BSIZE = 4096                                       # the block; the file is read up to this size
 MAGIC = struct.unpack('<I', b'RWH1')[0]
 HDR = 16                                           # the file's header: magic, build ID, size, CRC-32 of the bytes HDR..size-1
@@ -57,7 +58,7 @@ def build_id():
     return struct.unpack('<I', h.digest()[:4])[0]
 
 
-STORES = ['mov d0,(792,a2)', 'mov d2,(792,a2)']   # rh_ld's
+STORES = ['mov d0,(880,a2)', 'mov d2,(880,a2)']   # rh_ld's
 AP_TAIL = bytes.fromhex('f8fe04cef0')              # ap_post after its call: add 4,sp; movm (sp),[d2,d3,a2,a3] (high_res: jmp hr_hp there)
 OWNERS = (('high_res', 'hr_ap'), ('plugin_loader', 'pl_ap'))   # layers that own ap_post's call, the routine it calls then (each runs ap_load first)
 
@@ -109,6 +110,8 @@ def check_base(spec, stock, im):
         raise SystemExit('needs ap_custom (the card table P) and extras_pages (its cut makes the sdk api handlers dead code)')
     if int(spec['ap_custom']['symbols']['ap_P'], 16) != ST.AP_P:
         raise SystemExit('ap_P is not where plugin_loader has it')
+    if PS < LOADER_END:
+        raise SystemExit(f'heap P+{PS} is inside the looks loader\'s P+0..{LOADER_END - 1}')
     for k in ('ep7_fopen', 'ep7_fread', 'ep7_fclose', 'ep7_malloc', 'ep7_free'):
         t = PL.SYMS[k] - BASE
         if im[t:t + 8] != stock[t:t + 8]:
