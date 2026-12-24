@@ -1730,6 +1730,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x600ef5fc",
+   "name": "lens_state_print_objdst",
+   "kind": "site",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "",
+   "notes": "In the lens state print (strings 0x6019ed88 \"L_OBJdst(mm)\", 0x601a06de \"L_OBJdst          : \", 0x6019ef78 \"L_VERSION\"): prints the state copy's +8 through 0x60022694",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x600f29c6",
    "name": "task_LENS_FLASH",
    "kind": "func",
@@ -3198,6 +3208,16 @@
    "sig": "",
    "notes": "Movie: 1/10/3 from resolution if sid 44==1; else sid 270 clamped",
    "source": "docs/ASPECT.md"
+  },
+  {
+   "addr": "0x602f084b",
+   "name": "focus_bkt_count_read",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "",
+   "notes": "sid_get(1542), the planner's frame count, in the capture code; a second read at 0x602f0c21. 0x6065fbfa is the guard before the first bracket move (fcs_bracket_state +0x34 = 0x8000: not planned)",
+   "source": "static read of 1.1; console where marked (camera)"
   },
   {
    "addr": "0x602fcb69",
@@ -5670,6 +5690,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x6061d7b8",
+   "name": "dcfnum_exec",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "I",
+   "sig": "d0, d1, a0, a1 (u16 each) and stack; `call ..,[d2,d3,a2,a3],40`",
+   "notes": "How many file numbers a capture takes [I]: the test command at 0x606385a2 calls it and logs \"dcfnum_exec 0x%08x\" after \"media(%d) type(%d), q_mode ... file_type ... aspect_ratio ... artbkt_cnt ... folder_num ... option\" and \"num\", \"num 2\", \"num prim\", \"num virtual\". Capture callers 0x602ce94f, 0x602d0881, 0x602ecebb",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x6062fbc6",
    "name": "task_EYEFI",
    "kind": "func",
@@ -5830,6 +5860,16 @@
    "source": "patches/focus_bkt/build.py"
   },
   {
+   "addr": "0x60660090",
+   "name": "fcs_bracket_count_check",
+   "kind": "site",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "",
+   "notes": "In fcs_calc_focus_bracket_info: a frame count of 3 .. 15 goes on at 0x606600e3, any other count takes the split of 15 (0x60660098). The other 15s of the planner: 0x606600dd `mov 15,d1`, and 0x606603c1 / 0x60660412 `cmp 15,d2` in a loop that only logs the tables. fcs_bracket_state holds 15 positions (+0x12, u16) before its step at +0x30: more frames need the tables moved",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x6069166d",
    "name": "fcs_limit_calc_fl",
    "kind": "func",
@@ -5890,6 +5930,16 @@
    "source": "docs/FOCUS_RING.md"
   },
   {
+   "addr": "0x606d7132",
+   "name": "fcs_index_table_get",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "I",
+   "sig": "d0 index 0 .. 15, d1; `call ..,[d2],8` -> d0",
+   "notes": "Jump table 0x60728abc by d0 (out of range: 0x606d71e6); entries 5 and 6 (0x606d71b4, 0x606d71b6) give 0, entry 7 (0x606d71b8) 1. Callers 0x6065c622, 0x6065c62f, 0x6065e18c, 0x6065eded. Looked at for Starry Sky AF; its meaning is not settled",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x606d76dd",
    "name": "task_SERV_MAIN",
    "kind": "func",
@@ -5918,6 +5968,26 @@
    "sig": "u8 pairs at +2n-2, n 3..15",
    "notes": "Frames before and after the focus point per frame count (stock 2 / 5 for 8, 5 / 9 for 15); the n = 15 pair is also the value for counts outside 3..15",
    "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x60716991",
+   "name": "fcs_stacking_lens_list",
+   "kind": "table",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "u32 lens models, -1 ends",
+   "notes": "0x1012, 0x1019, 0x1020, 0x1023, 0x1024, 0x1025, 0x1026, 0x1027, 0x1034: the lenses of \"fcs_check_focus_stacking_enable stacking\" (string 0x607169b9) [I]. The focus side of stacking is in the firmware (\"stacking_clip\", setting 1333); the recording pipeline has no stage that combines the frames (its composite families: rec_raw_pixshiftsr / iseq_pixshift_sr, iseq_nd, iseq_swpa)",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
+   "addr": "0x60728abc",
+   "name": "fcs_index_table",
+   "kind": "table",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "16 x code address",
+   "notes": "fcs_index_table_get's jump table. In the main image: a console write to it raises EXT_NMI and resets the body (camera)",
+   "source": "static read of 1.1; console where marked (camera)"
   },
   {
    "addr": "0x6075b405",
@@ -7078,6 +7148,26 @@
    "sig": "task 6 entry",
    "notes": "prio 55, stack 0xd00",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x60c3d524",
+   "name": "is_adj_cmd_build",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "d0 command id (u16), a0, a1, d1",
+   "notes": "Factory adjustment code (0x60bf....-0x60c2....): clears a 22 B command and fills it for the IS controller, a separate MCU [I]; 8 or more callers (0x60bee9af, 0x60beead6, 0x60beeb81, 0x60beebd9, ...)",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
+   "addr": "0x60c3e491",
+   "name": "is_adj_cmd_xfer",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "I",
+   "sig": "a0 command, d0, d1, a1",
+   "notes": "Sends an is_adj_cmd_build command and takes the reply (three words; the Hall AD readout of the adjustment goes through it) [I]; error 36907 without a reply buffer. Callers 0x60c117d6, 0x60c1184d, 0x60c3b3de, 0x60c3b639, ... Not run on a camera. Hall is the servo's own feedback: a reading shows the target, not a calibration error or body motion",
+   "source": "static read of 1.1; console where marked (camera)"
   },
   {
    "addr": "0x60c3ebb7",
@@ -9080,6 +9170,26 @@
    "source": "docs/RE_SETTINGS.md §2"
   },
   {
+   "addr": "0x60f0c699",
+   "name": "is_adj_vcm_gain_log",
+   "kind": "data",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "strings",
+   "notes": "\"HallAD %s %s, 1, 2, 3, 4\", \"Default_VCMshiftGain, MEGain_200Hz, COR_VCMshiftGain, Ratio_VCMs...\", \"(Take_Pos_Mec)\": the VCM shift-gain adjustment reads the Hall AD at four positions and corrects the shift gain [I from the strings]",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
+   "addr": "0x60f1272e",
+   "name": "adj_prm_name_table",
+   "kind": "table",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "CSV text to 0x60f143bd: name,id,,,,size,store",
+   "notes": "162 adjustment parameters, 130 FLASH and 32 STAB_FLASH (the IS controller's own store). For High Res: PRM_BC_CENTER_HIRES 0x277A (3), PRM_BC_FINAL_OUT_GAIN_HIRES 0x2782 (3), PRM_BC_HALL_AMP_PARAM_HIRES 0x2792 (6), PRM_BC_HALL_PARAM_HIRES 0x27AA (6), PRM_BC_ISCENT_CENTER_HIRES 0x325A (3); beside PRM_BC_HALL_PARAM 0x7F4A (12), PRM_BC_HALL_AMP_PARAM 0xD332 (6) and their _STILL forms 0xD39A / 0xD3C2",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x60f389a8",
    "name": "btn_key_table",
    "kind": "table",
@@ -10220,6 +10330,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §2"
   },
   {
+   "addr": "0x621d008e",
+   "name": "lens_ring_total",
+   "kind": "data",
+   "subsystem": "lens",
+   "confidence": "C",
+   "sig": "",
+   "notes": "Focus ring total; 0 with a Panasonic lens (console). 3 references",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0x62236dbd",
    "name": "through_update_gate",
    "kind": "data",
@@ -10690,6 +10810,16 @@
    "source": "docs/GRAIN_PORT.md"
   },
   {
+   "addr": "0xa271ca70",
+   "name": "lens_record_ptr",
+   "kind": "data",
+   "subsystem": "lens",
+   "confidence": "C",
+   "sig": "pointer",
+   "notes": "The mounted lens's record (0xa2682d00 on one body, console). STATE: +4 status, +8 zoom encoder, +9 focus encoder, +12 u32 object distance in mm (L_OBJdst), +16 aperture; +1088 the CHARACTER block (L_VERSION at +0x480); +0x8b10 an Olympus lens's focus ring count, +0x8b12 a Panasonic lens's status. Set at 0x601f260a, 144 readers. With a Panasonic 20 mm the ring fields stayed 0 over several turns each way (console): the body does not see that lens's ring",
+   "source": "static read of 1.1; console where marked (camera)"
+  },
+  {
    "addr": "0xa2726c90",
    "name": "dbgring_buf",
    "kind": "data",
@@ -10728,6 +10858,16 @@
    "sig": "u8 index, busy bytes +1.., keys 0xa27409ec+8n, records 0xa27409fc+300n",
    "notes": "CPU0 <-> CPU2 REC messages",
    "source": "docs/RE_CAPTURE.md §1"
+  },
+  {
+   "addr": "0xa2788cb0",
+   "name": "fcs_state",
+   "kind": "data",
+   "subsystem": "af",
+   "confidence": "I",
+   "sig": "",
+   "notes": "Focus state block; the pointer at 0xa2788cac holds its address (console). +295 (0xa2788dd7) a flag looked at for Starry Sky AF [I]",
+   "source": "static read of 1.1; console where marked (camera)"
   },
   {
    "addr": "0xa2a78000",
