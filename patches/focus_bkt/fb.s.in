@@ -3,10 +3,25 @@
  *
  *   fb_get  <- the `call prop_get,[d2,d3],12` at reads of key 0x96e2 (setting 1542, the focus planner's frame
  *              count; d0 the key, d1 and a0 as there): the stock value, or, when it is 0, fb_n.
- *   fb_cal  <- the same call in the focus planner (0x6065ff72), entered once a frame: as fb_get, and while the
- *              menu's shots (key 0x8db2, setting 862) are above 15, from the planner's 15th frame on (its count of
- *              planned frames {done} at 14 or more) bit 0 of the take sequencer's abort word ({abortw}), which the
- *              release let go sets, so the burst ends with the planned frames.
+ *   fb_cal  <- the same call in the focus planner (0x6065ff72), entered once a frame: the stock value, or when it
+ *              is 0 and fb_n is not 0
+ *              - on a bracket's first frame (the planner's count of planned frames {done} is 0) the capture
+ *                sequence's frame count ({maxw}, _bracketMaxShootCount, which the sequence leaves at 8) = the
+ *                menu's shots (key 0x8db2, setting 862) clamped to 3..255 (two readers take the count's low
+ *                byte): the sequence ends the burst after that many frames. The shots also go to {rest}, a
+ *                mark for fb_st;
+ *              - on every later frame: if the stock bracket drive has not run in this bracket (its first
+ *                pulse {base} still the reset's 0x8000) fb_dx; then fb_lim;
+ *              - d0 = 16, a count the planner does not build its 15-slot tables for ({bsite}: its path for a
+ *                count outside 3..15 goes to its output tail). With label 0 of the tables left 0 the stock
+ *                bracket drive (0x6065fbd6) steps the lens down from its position by the planner's step, as far
+ *                as the lens's end stop (rec+22, past infinity). It runs before every frame in silent sequential
+ *                H and not in sequential L (camera).
+ *   fb_lim     call fb_lim,[d2,d3],12: the frame count not above the frames to infinity ({nfr}, if not 0), and
+ *              on the frame before the one at infinity the planner's step = the rest ({rest}, if not 0).
+ *   fb_dx      call fb_dx,[d2,d3,a2,a3],48: posts an FCS drive request (0x601ffd57, as the stock bracket drive
+ *              does: channel 0, code 10) to the lens pulse (rec+40) one step towards infinity, not past it;
+ *              nothing while the drive channel is busy.
  *   fb_n       call fb_n,[d2,d3],12: d0 = while Bracketing (key 0x93f1, setting 605) and Focus BKT (0x8d91, 860)
  *              are 1, for every lens (v0.37.1: an Olympus lens does not bracket by itself in P / A / S / M,
  *              where nothing else sets 1542; camera, OM 14-42 EZ): the menu's shots clamped to
@@ -15,12 +30,13 @@
  *              differential): the setting one up, 10 -> 1. d0 = 1.
  *   fb_dn      the same, one down, 1 -> 10.
  *   fb_k       call fb_k,[d2,d3],12: prop_get of the key d0 (d1 0, a0 0).
- *   fb_st      the planner's step, at least differential x |near (rec+34) - infinity (rec+24)| / 64 pulses.
- *   fb_dx      called from fb_cal from a bracket's second frame on: posts an FCS drive request (0x601ffd57, as the
- *              stock bracket drive 0x6065fbd6 does: channel 0, code 10) to the lens pulse (rec+40) one step towards
- *              infinity, not past it; nothing while the drive channel is busy. In P / A / S / M nothing else drives
- *              the lens between bracket frames: the stock per-frame drive (TAKE_FOCUS 0x603) is never sent there.
- * Stores: the sequencer's abort word; setting 865 through the menus' setter; the planner's step word.
+ *   fb_st      the planner's step, at least differential x |near (rec+34) - infinity (rec+24)| / 64 pulses. With
+ *              fb_cal's mark, from the lens pulse (rec+40) down to infinity (rec+24): {nfr} = the frames a step
+ *              apart that end at infinity (the first, one a whole step, one for a rest), {rest} = the rest;
+ *              if there is not one whole step, the step = the rest. {nfr} and {rest} are the planner's first
+ *              two table targets, 0 from the planner's reset as a bracket starts.
+ * Stores: the capture sequence's frame count; setting 865 through the menus' setter; the planner's step word and
+ * its first two table targets.
  */
  .am33_2
  .section .fbc,"ax"
@@ -39,25 +55,33 @@ fb_cal:
  call fb_n,[d2,d3],12
  cmp 0,d0
  beq 9f
- mov d0,d3
  movhu ({done}),d0
- cmp 14,d0
- bcs 8f
+ cmp 0,d0
+ bne 1f
  mov 36274,d0                     /* 0x8db2: Focus BKT, the shots */
  call fb_k,[d2,d3],12
  exthu d0
- cmp 15,d0
- bls 8f
- movhu ({abortw}),d0
- or 1,d0
- movhu d0,({abortw})
-8:
- movbu ({done}),d0               /* the planner's frame counter: from the bracket's second frame on, one drive step */
- cmp 0,d0                         /* towards infinity as the frame is set up (fb_dx) */
- beq 1f
- call fb_dx,[d2,d3,a2,a3],48
+ cmp 255,d0
+ bls 2f
+ mov 255,d0
+2:
+ cmp 3,d0
+ bcc 3f
+ mov 3,d0
+3:
+ movhu d0,({maxw})               /* the capture sequence ends the burst after this many frames */
+ movhu d0,({rest})
+ bra 8f
 1:
- mov d3,d0
+ movhu ({base}),d0               /* the stock drive's first pulse in this bracket */
+ exth d0
+ cmp -32768,d0
+ bne 2f
+ call fb_dx,[d2,d3,a2,a3],48      /* it has not run: the step is this one */
+2:
+ call fb_lim,[d2,d3],12
+8:
+ mov 16,d0                        /* no tables: the stock drive steps from the lens position */
 9:
  ret [d2,d3],12
 
@@ -146,8 +170,55 @@ fb_st:                            /* jmp from the planner {stsite} (over `movhu 
  mov d0,d2
 2:
  movhu d2,({stepw})
+ movhu ({rest}),d0
+ cmp 0,d0
+ beq 4f
+ clr d3
+ movhu d3,({rest})
+ cmp 0,d2
+ beq 4f
+ mov d3,mdr
+ movhu (40,a0),d0
+ movhu (24,a0),d3
+ sub d3,d0                        /* pulses down to infinity */
+ bcs 4f
+ divu d2,d0                       /* whole steps; mdr the rest */
+ mov mdr,d3
+ cmp 0,d0
+ bne 5f
+ cmp 0,d3
+ beq 5f
+ movhu d3,({stepw})              /* not one whole step: the second frame at infinity */
+5:
+ inc d0
+ cmp 0,d3
+ beq 6f
+ inc d0
+6:
+ movhu d0,({nfr})
+ movhu d3,({rest})
+4:
  jmp ep7_stback
 
+fb_lim:                           /* call fb_lim,[d2,d3],12 */
+ movhu ({nfr}),d1
+ cmp 0,d1
+ beq 9f
+ movhu ({done}),d0
+ add 2,d0
+ cmp d1,d0
+ bne 1f
+ movhu ({rest}),d0
+ cmp 0,d0
+ beq 1f
+ movhu d0,({stepw})              /* the next frame is the one at infinity */
+1:
+ movhu ({maxw}),d0
+ cmp d1,d0
+ bls 9f
+ movhu d1,({maxw})
+9:
+ ret [d2,d3],12
 fb_dx:                            /* call fb_dx,[d2,d3,a2,a3],48 */
  movhu ({stepw}),d2
  clr d0
