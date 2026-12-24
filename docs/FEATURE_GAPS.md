@@ -20,7 +20,8 @@ written as CPU addresses (0x60…).
 | 9 | C4K video | [code] `MOVIE_C4K` (0x1aa2e2); [menu] C4K (3224) | Hard: sensor readout/encoder/thermal | Low–medium |
 | 10 | Timecode | [code] 145 timecode strings | Unknown | Low |
 
-**Absent (would need new code — infeasible for now):** Live ND (0 hits), Starry Sky AF (0),
+**Absent (would need new code — infeasible for now):** Live ND (0 hits), Starry Sky AF (the frame is present, the
+search is not: [STARRY_SKY_AF.md](STARRY_SKY_AF.md)),
 OM-Log (0), zebras (0), false colour/waveform (0), anamorphic desqueeze (0).
 
 **Already present on E-P7:** Live Bulb/Time/Composite, peaking (+colour), HDR BKT,
