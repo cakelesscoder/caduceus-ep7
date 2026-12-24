@@ -1,19 +1,30 @@
 /*
  * raw_hist: the shooting screen's histogram from a card blob.
  *
+ * Two contexts. The card is touched only in the first one.
+ *
+ * Loader (HLS_EVENT, the first half-press of a power-on, where AP.BIN and HIGHRES.BIN are loaded):
+ *   rh_ap <- `jmp` over ap_post's `call {prev_s},[d2,d3,a2,a3],24` at {apsite} (ap_post has checked the card table P,
+ *            a2 = P, and runs this once per power-on; P valid <=> all nine sections are loaded). That call as it
+ *            was (ap_load, or high_res's hr_ap = ap_load and the HIGHRES.BIN check), then rh_ld, then
+ *            jmp {apback}, ap_post's tail. ap_post restores d2, d3, a2, a3 and d0..a1 after it.
+ *   rh_ld    call rh_ld,[d2,d3,a2,a3],20, a2 = P. P+{ps} is 0 until here; 1 is stored, C:\EP7MOD\RAWHIST.BIN
+ *            opened, a block of {bsize} B allocated and the file read into it. The file's 16-B header (as
+ *            HIGHRES.BIN's, hr_chk): +0 {magic_s}, +4 the build ID {buildid}, +8 the file's size, +12 the CRC-32 of
+ *            the bytes 16..size-1. The bytes read are at least {minsz} and less than the block (a larger file is
+ *            not read whole), and all four match: the block is stored at P+{ps}, in one word store after every
+ *            check. Else the block is freed and the state stays 1. No file: one failed fopen.
+ *
+ * Drawing (the histogram's task; no file call, no malloc, no free, no CRC, nothing of section 9):
  *   rh_hg <- `jmp; nop x2` over `mov (a0),a2; mov (20,a2),a2; calls (a2)` at {hgsite}, where
  *            guiDrawHistogram::draw_shooting fetches its data (a0 = the interface, a1 = the buffer, also at the
  *            frame's +24: from +4 two series of 128 words, a bar's height 0..64). The fetch; when it returns 0,
  *            rh_do, then d0 = 0; jmp {hgback}.
- *   rh_do <- with the card table P (ap_P): P+{ps} is 0 before the first histogram of a power-on, 1 without a
- *            usable blob, else the blob's block. At 0: 1 is stored, C:\EP7MOD\RAWHIST.BIN opened, a block of
- *            {bsize} B allocated and the file read into it. The file's 16-B header (as HIGHRES.BIN's, hr_chk):
- *            +0 {magic_s}, +4 the build ID {buildid}, +8 the file's size, +12 the CRC-32 of the bytes 16..size-1.
- *            The bytes read are at least {minsz} and less than the block (a larger file is not read whole), and
- *            all four match: the block is stored. Else the block is freed and the state stays 1. A block:
- *            `calls` its +16 through the cached alias with a0 = the buffer.
+ *   rh_do    with the card table P (ap_P): P+{ps} is 0 before the loader ran, 1 without a usable blob (both: the
+ *            stock bars), else the blob's block: `calls` its +16 through the cached alias with a0 = the buffer.
  *
  * The blob: position-independent code, entered by `calls`, keeps d2, d3, a2, a3 and returns with `rets`.
+ * Stores: P+{ps} (rh_ld only), the stack.
  */
  .am33_2
 
@@ -36,17 +47,32 @@ rh_do:                            /* call rh_do,[d2,d3,a2,a3],20: (0,sp) the ret
  call ep7_ap_p,[d2],8
  cmp 1,d0
  bne r_out
- mov a0,a2                        /* a2 = P */
+ mov ({ps},a0),d0
+ cmp 1,d0
+ bls r_out                        /* 0: the loader has not run; 1: no usable blob this power-on */
+ mov d0,a1
+ add {entry},a1                   /* the block's +16, cached alias */
+ mov (44,sp),a0                   /* the drawer's buffer */
+ calls (a1)
+r_out:
+ ret [d2,d3,a2,a3],20
+
+rh_ap:                            /* ap_post's frame at its call: (0,sp) the return slot of inner calls, a2 = P */
+ call ep7_prev,[d2,d3,a2,a3],24   /* the call this jmp replaces */
+ call rh_ld,[d2,d3,a2,a3],20
+ jmp ep7_apback
+
+rh_ld:                            /* call rh_ld,[d2,d3,a2,a3],20; a2 = P */
  mov ({ps},a2),d0
  cmp 0,d0
- bne 2f
+ bne l_out                        /* tried already this power-on */
  mov 1,d0
  mov d0,({ps},a2)
  mov rh_path,a0
  mov ep7_fm_mode,a1               /* "r" */
  call ep7_fopen,[],4
  cmp 0,a0
- beq r_out
+ beq l_out
  mov a0,a3                        /* a3 = the handle */
  mov {bsize},d0
  call ep7_malloc,[],4
@@ -82,7 +108,7 @@ rh_do:                            /* call rh_do,[d2,d3,a2,a3],20: (0,sp) the ret
  mov (12,a0),d1
  cmp d1,d0
  bne 3f
- mov d2,({ps},a2)
+ mov d2,({ps},a2)                 /* the drawing task sees the block only now */
  bra 1f
 3:
  mov d2,a0
@@ -90,15 +116,7 @@ rh_do:                            /* call rh_do,[d2,d3,a2,a3],20: (0,sp) the ret
 1:
  mov a3,a0
  call ep7_fclose,[d2,a2,a3],16
- mov ({ps},a2),d0
-2:
- cmp 1,d0
- beq r_out
- mov d0,a1
- add {entry},a1                   /* the block's +16, cached alias */
- mov (44,sp),a0                   /* the drawer's buffer */
- calls (a1)
-r_out:
+l_out:
  ret [d2,d3,a2,a3],20
 
 rh_path:
