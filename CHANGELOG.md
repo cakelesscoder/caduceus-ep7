@@ -3,7 +3,11 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
-## v0.38 — 2026-12-24 (beta)
+## v0.38 — on hold (released and withdrawn 2026-12-24)
+
+**On hold:** a High Res shot can leave the camera stuck in live view until the battery is pulled. The builder offers
+v0.37 until this is fixed (the release folder is `releases/held-v0.38`). If you flashed v0.38, avoid the High Res
+drive or flash v0.37 over it.
 
 More of the camera's hidden menus, bug fixes for High Res files, and Focus BKT past 8 frames. Almost all of it is by
 [piratenpanda](https://github.com/piratenpanda) (PRs #88–#115). Every layer was run in the emulator against v0.37

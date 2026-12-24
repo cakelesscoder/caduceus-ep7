@@ -12,11 +12,16 @@ stills, and longer video recording.
 
 *Named after the caduceus, the staff of Hermes: messenger between gods and mortals and guide of travellers.*
 
-**Latest release: [v0.38](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.38)** ·
+**Latest release: [v0.37](https://github.com/cakelesscoder/caduceus-ep7/releases/tag/v0.37)** ·
 **[Install guide](docs/INSTALL.md)** · **[Changelog](CHANGELOG.md)** · **[Caduceus Control Panel](https://cakelesscoder.github.io/caduceus-ep7/)** (make and share looks in your browser) · The camera's Setup › Firmware screen shows the Caduceus version.
 
+> [!WARNING]
+> **v0.38 is on hold (2026-12-24).** A High Res shot can leave the camera stuck in live view until the battery is
+> pulled. If you flashed v0.38, don't use the High Res drive, or go back to v0.37 (build it and flash it over). The
+> builder offers v0.37 again until this is fixed.
+
 > [!NOTE]
-> **New in v0.38: more of the camera's hidden menus**, again almost all by [piratenpanda](https://github.com/piratenpanda).
+> **Coming in v0.38 (on hold): more of the camera's hidden menus**, again almost all by [piratenpanda](https://github.com/piratenpanda).
 > **Pro Capture**, a **raw histogram** with an **ETTR** button, **Custom Modes C1–C3**, **AF Limiter**, a second
 > AF/MF page (**A2**) with **Release Priority**, **Grid Settings**, the lens **L-Fn** button, and **Focus BKT up to
 > the number of shots you set**. Fixes for High Res files (file numbers, All Erase, DxO crop). Tested in the
@@ -116,8 +121,8 @@ The builder downloads OM's official 1.1 firmware from OM's server, checks it, an
   - Windows: `Build Caduceus (Windows).bat`
   - macOS: `Build Caduceus (Mac).command` (the first time: right-click › **Open**)
   - Linux: `build-caduceus-linux.sh`
-- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.38`
-  (Windows: `py caduceus.py build --release v0.38`).
+- **Or from a terminal** in that folder: `python3 caduceus.py build --release v0.37`
+  (Windows: `py caduceus.py build --release v0.37`).
 
 It creates a folder with:
 
