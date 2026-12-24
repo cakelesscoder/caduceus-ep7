@@ -7,8 +7,8 @@ BASE = the spec the layer went on, NEW = the built spec.
   R  reproducible: NEW == raw_hist.apply(BASE).
   D  delta: every byte that differs between the BASE and NEW images lies in .rha or the site.
   X  the site decodes in NEW as `jmp rh_hg; nop; nop` between the stock `mov a1,(24,sp)` and `cmp 0,d0`.
-  T  .rha's tail jump goes back behind the site; its calls outside go to ap_P, fopen, malloc, fread and fclose, whose
-     first 8 bytes are the same in BASE and NEW.
+  T  .rha's tail jump goes back behind the site; its calls outside go to ap_P, fopen, malloc, fread, fclose, free and
+     fm_crc, whose first 8 bytes are the same in BASE and NEW.
 """
 import importlib.util, json, struct, sys
 from pathlib import Path
@@ -53,7 +53,7 @@ def main():
     inside = lambda t: RH.RHA[0] <= t < sy['rh_path']
     tails = [int(a, 16) for _, op, a in ins if op == 'jmp' and not inside(int(a, 16))]
     far = sorted(int(a.split(',')[0], 16) for _, op, a in ins if op == 'call' and not inside(int(a.split(',')[0], 16)))
-    want = sorted(RH.PL.SYMS[k] for k in ('ep7_ap_p', 'ep7_fopen', 'ep7_malloc', 'ep7_fread', 'ep7_fclose'))
+    want = sorted(RH.PL.SYMS[k] for k in ('ep7_ap_p', 'ep7_fopen', 'ep7_malloc', 'ep7_fread', 'ep7_fclose', 'ep7_fm_crc', 'ep7_free'))
     if tails != [RH.HGSITE + n] or far != want or any(im[t - BASE:t - BASE + 8] != ib[t - BASE:t - BASE + 8] for t in want):
         fail(f'T: tails {tails}, calls {far}')
     print('T ok')

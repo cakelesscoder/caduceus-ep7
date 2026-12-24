@@ -29,3 +29,27 @@ Data only, after lens_info and lens_fn:
 
 Camera (E-P7, 2026-12-12): the row shows and switches Off / On; On opens the distance screen with the three sets, a
 range setter for each and the release priority row.
+
+## The range editor: a misaligned table (camera, v0.38 test build, 2026-12-24)
+
+Changing a digit in a distance set's range editor restarted the camera: CRASH.BIN `MISSA`, PC 0x60dde5aa, a0
+0x6114d982. Up / Down sends the digit column event 36876; its handler (0x60dde523) takes the fourth word of the
+mode's row in the choice-mode table (0x6114e4c0, 16 B a row) as a table of 12-byte records and reads it with a word
+load (0x60dde593). For modes 183 (a digit) and 184 (the unit) the stock data names the u16 row list itself there
+(0x6114d982, 0x6114d99a), and on this body both lie at 2 mod 4. The layer sets the two words (0x6114ef1c,
+0x6114ef2c) to 0: no transition table, as most modes have it. The emulator does not fault on alignment, so the
+menu test now audits every traced word and halfword access.
+
+## How exact the range is [V emulator, lens values assumed]
+
+- The focus module reads what the editor stores: tenths of a metre (tenths of a foot with setting 1274 = 1, divided
+  by 3.28084), the pair of the set in use (1150 = 0 / 1 / 2 -> 1151/1152, 1153/1154, 1155/1156). Far = 9999 means no
+  far limit.
+- Distance becomes lens position by a two-point model from the lens record: `pulse = P_inf + (P_closest - P_inf) x
+  closest_distance / d` (`fcs_limit_calc_fl` 0x6069166d). No depth-of-field margin.
+- With an OM 14-42 EZ at 14 mm the model puts the limits nearer than set (about 0.8 x the distance), and beyond 2 m
+  the whole range to infinity is about 30 pulses, inside the depth of field: indoors at 14 mm no boundary shows.
+- A lens outside the range is driven to the nearer limit (`drive(LIMIT)` 0x606d4fe9); the scan then runs between
+  the limits. The screen's "Pri. Rls" row (setting 1157) has no reader on this body.
+- Stored defaults: 5.0, 10.0 and 50.0 m to 999.9 m.
+

@@ -186,9 +186,7 @@ fb_st:                            /* jmp from the planner {stsite} (over `movhu 
  mov mdr,d3
  cmp 0,d0
  bne 5f
- cmp 0,d3
- beq 5f
- movhu d3,({stepw})              /* not one whole step: the second frame at infinity */
+ movhu d3,({stepw})              /* not one whole step: the second frame at infinity (at infinity already: no step) */
 5:
  inc d0
  cmp 0,d3

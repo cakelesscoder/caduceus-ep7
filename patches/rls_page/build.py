@@ -16,7 +16,14 @@ moved to screen (14, 35):
     to key 26), whose entry in both menu trees gets the two records;
   - page A's record of Preset MF distance (1303, no value column; no page of this body lists it) becomes row 5150
     "Release Priority" in both menu trees (label and help of kind 5); its transitions in page A's lists B and C open
-    screen (14, 36); page A2's row list (menu_a2) gets the row at its end.
+    screen (14, 36); page A2's row list (menu_a2) gets the row at its end;
+  - the values: the page's viewer (kind 49) draws a page's value column with the routine of the page's item key if the
+    key has one (table 0x611d1718), and key 22's routine (0x60e8f22c) draws the stock drive rows by their numbers and
+    no other row. No other screen has the key (drive_menu), so its entry loses the routine and the viewer draws each
+    row's value from its record's list;
+  - the grey-out: a page whose rows are all greyed has no cursor (0xffff) and its viewer draws no row. The menu's
+    condition record of row 1303 becomes row 5150's with the conditions of setting 80, which are among setting 79's:
+    the A2 row is greyed when both rows are (the High Res drive, movie and scene modes ..).
 """
 import argparse, copy, importlib.util, json, struct, sys
 from pathlib import Path
@@ -48,6 +55,8 @@ RPD = (0x607d6f08, 0x607d6ff8)                     # .rpd; the claim keeps 8 sto
 CLAIM = (0x607d6f00, 0x607d7000)
 API = ((0x60aa2b30, 0x60aa6088), (0x60ac7c98, 0x60ac9f10))  # the api table and the handlers' switch tables (CODE_SPACE_SURVEY §2)
 COND, TYPES, INIT = (0x60adf518, 611, 12), (0x61161198, 97, 4), (0x61151474, 314, 8)   # tables by row id (u16 first)
+VALFN, VALFN_22 = (0x611d1718, 37), 0x60e8f22c     # viewer 49's value routines {u16 item key, u16 0, routine, routine 2}, 12 B; key 22's
+GROUPS = (0x6119fadc, 13)                          # screen groups {group, screens, u16 count}, 12 B
 
 
 def page(b, kind):
@@ -100,6 +109,23 @@ def apply(spec):
                   'list A, row list, the A2 row\'s texts')
     put(mode + 4, struct.pack('<IH', o_rows, 2), f'column mode {MODE}: rows 79, 80 (.rpd)')
     put(sc + 16, struct.pack('<I', KEY), f'screen (14, {SCREEN}): item key {KEY}')
+    # the value column: key 22 without a value routine in the viewer's table (no other screen of viewer 49 has the key)
+    users = [(g, u('<I', im, l + 24 * j)[0]) for g, l, c in (u('<IIH', im, GROUPS[0] + 12 * i) for i in range(GROUPS[1])) for j in range(c)
+             if u('<6I', im, l + 24 * j)[3:5] == (0x31, KEY)]
+    vf = [VALFN[0] + 12 * j for j in range(VALFN[1]) if u('<HH', im, VALFN[0] + 12 * j) == (KEY, 0)]
+    if users or len(vf) != 1 or u('<II', im, vf[0] + 4) != (VALFN_22, 0):
+        raise SystemExit(f'item key {KEY}: screens {users} or the viewer\'s value routine not as studied')
+    put(vf[0] + 4, struct.pack('<I', 0), f'viewer 49\'s value routine of item key {KEY} ({VALFN_22:#x}: the stock drive rows only) -> none: '
+                                         'the rows\' values come from their records\' lists')
+    # the grey-out of the row that opens the page: setting 80's conditions (all of them are setting 79's too)
+    cond = {i: COND[0] + 12 * j for j in range(COND[1]) for i in (u('<H', im, COND[0] + 12 * j)[0],) if i in (DONOR, 79, 80)}
+    if len(cond) != 3:
+        raise SystemExit('condition records of rows 1303 / 79 / 80 not found')
+    c79, c80 = ([im[p - BASE + j] for j in range(n)] for _, _, p, n in (u('<HHIB', im, cond[i]) for i in (79, 80)))
+    if not set(c80) <= set(c79) or im[cond[DONOR] - BASE:cond[DONOR] - BASE + 12] != stock[cond[DONOR] - BASE:cond[DONOR] - BASE + 12]:
+        raise SystemExit('the menu conditions: not as studied')
+    put(cond[DONOR], struct.pack('<HH', ROW, 0) + im[cond[80] + 4 - BASE:cond[80] + 12 - BASE],
+        f'menu condition record: row {DONOR} -> {ROW}, with the {len(c80)} conditions of setting 80 (greyed when both rows of the page are)')
     put(pa + 12, struct.pack('<II', o_la, 2), f'2CNL kind {KIND}: list A (.rpd), 2 entries')
     for k in keys:
         put(k + 4, struct.pack('<II', o_rec, 2), f'item table entry {k:#x}, key {KEY}: the 2 records (.rpd)')

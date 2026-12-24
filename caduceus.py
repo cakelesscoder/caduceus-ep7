@@ -570,6 +570,13 @@ def load_release(name):
         if want is None or got != want:
             raise Refuse(f'releases/{name}: HIGHRES.BIN build ID {got} does not match the firmware\'s {want} '
                          '(the camera would refuse the file).')
+    rh = card.get('EP7MOD/RAWHIST.BIN')
+    if rh is not None or 'raw_hist' in spec:
+        want = spec.get('raw_hist', {}).get('header', {}).get('build_id')
+        got = hex(struct.unpack_from('<I', rh, 4)[0]) if rh is not None and len(rh) >= 16 and rh[:4] == b'RWH1' else None
+        if want is None or got != want:
+            raise Refuse(f'releases/{name}: RAWHIST.BIN build ID {got} does not match the firmware\'s {want} '
+                         '(the camera would refuse the file).')
     return spec, sums, card
 
 
@@ -788,7 +795,7 @@ def copy_synced(src, dst):
 
 
 def copy_to_card(build, card):
-    """DCOLYMP/E1429999.BIN + LOOKS.BIN always, and HIGHRES.BIN when the build has one; BUNDLES.BIN, MOVIE.BIN and AP.BIN only if
+    """DCOLYMP/E1429999.BIN + LOOKS.BIN always, and HIGHRES.BIN / RAWHIST.BIN when the build has them; BUNDLES.BIN, MOVIE.BIN and AP.BIN only if
     the card has none (they hold the user's settings)."""
     dco = card / 'DCOLYMP'
     try:
@@ -819,9 +826,10 @@ def copy_to_card(build, card):
             else:
                 copy_synced(build / 'EP7MOD' / name, mod / name)
                 check.append(f'EP7MOD/{name}')
-    if (build / 'EP7MOD' / 'HIGHRES.BIN').exists():
-        copy_synced(build / 'EP7MOD' / 'HIGHRES.BIN', mod / 'HIGHRES.BIN')
-        check.append('EP7MOD/HIGHRES.BIN')
+    for name in ('HIGHRES.BIN', 'RAWHIST.BIN'):  # code the firmware loads: tied to this build, so always replaced
+        if (build / 'EP7MOD' / name).exists():
+            copy_synced(build / 'EP7MOD' / name, mod / name)
+            check.append(f'EP7MOD/{name}')
     for rel in check:
         if sha((card / rel).read_bytes()) != sha((build / rel).read_bytes()):
             raise Refuse(f'copy check failed for {card / rel}; copy it again by hand. Do not flash.')

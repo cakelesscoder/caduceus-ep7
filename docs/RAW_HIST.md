@@ -56,14 +56,20 @@ blob draws the raw histogram with its marks whenever the file is on the card. St
 
 | Part | Where | Size | What it does |
 |---|---|---|---|
-| `rh.s.in` | 0x607e4570 (section 5, dead `sdk api` handlers) | 169 B | `rh_hg`: the stock data fetch, then `rh_do`; `rh_do`: loads the blob once, calls it with the bar buffer |
+| `rh.s.in` | 0x607e4570 (section 5, dead `sdk api` handlers) | 241 B | `rh_hg`: the stock data fetch, then `rh_do`; `rh_do`: loads the blob once (header check: magic, build ID, size, CRC-32), calls it with the bar buffer |
 | site | 0x60e9edca | 7 B | the fetch in guiDrawHistogram::draw_shooting -> `jmp rh_hg` |
-| `blob.s` -> `EP7MOD/RAWHIST.BIN` | a 4096-B heap block | 276 B | fills the bars |
+| `blob.s` -> `EP7MOD/RAWHIST.BIN` | a 4096-B heap block | 288 B | fills the bars |
 
-The blob contract: the file starts with `RWH1`; the code after it is position-independent, is entered by `calls`
-with a0 = the bar buffer through the block's cached alias, keeps d2, d3, a2, a3 and returns with `rets`. `blob.py`
-assembles a source at two addresses and rejects it when the bytes differ or a branch leaves the blob. Another blob
-with this contract can be loaded in its place.
+The file: a 16-byte header, then the code. The header is `RWH1`, the build ID (stock main's ID and the loader's
+source, `build.build_id()`), the file's size and the CRC-32 of the bytes after the header; `rh_do` takes the file
+only when all four match and the file is smaller than the block, as high_res takes `HIGHRES.BIN`. Any other file
+(cut short, changed, built for another firmware layer, larger than 4095 bytes) is not run: the block is freed and
+the stock histogram is drawn until the next power-on.
+
+The blob contract: the code is position-independent, is entered by `calls` with a0 = the bar buffer through the
+block's cached alias, keeps d2, d3, a2, a3 and returns with `rets`. `blob.py` assembles a source at two addresses
+and rejects it when the bytes differ or a branch leaves the blob, then writes the header. Another blob with this
+contract can be built with `blob.py` and loaded in its place.
 
 ## Firmware facts
 

@@ -11,6 +11,10 @@ BASE = the spec the layer went on (with menu_a2 and drive_menu), NEW = the built
      1171's but for the setting and its label; column mode 109 and list A of 2CNL kind 36 hold settings 79 and 80.
   O  the row that opens it: page A2's row list ends with it; its record in both trees has label and help of kind 5
      whose texts are the layer's; one transition in each of page A's lists B and C to screen (14, 36).
+  V  the value column: the viewer's table of value routines has none for item key 22, and no other screen of viewer
+     49 has the key; each record has a value list with an entry for every value its setting's validator allows.
+  G  the grey-out: row 5150 has one condition record, with setting 80's conditions, each of which is setting 79's;
+     row 1303 has none and is on no page's row list.
 """
 import importlib.util, json, struct, sys
 from pathlib import Path
@@ -95,6 +99,31 @@ def main():
         if len(t) != 1 or t[0][4:] != (14, L.SCREEN):
             fail('O: transition')
     print('O ok')
+
+    scr = [(g, u('<6I', im, l + 24 * j)) for g, l, c in (u('<IIH', im, L.GROUPS[0] + 12 * i) for i in range(L.GROUPS[1])) for j in range(c)]
+    if [(g, e[0]) for g, e in scr if e[3:5] == (0x31, L.KEY)] != [(14, L.SCREEN)]:
+        fail('V: another screen of viewer 49 has the item key')
+    if [u('<II', im, L.VALFN[0] + 12 * j + 4) for j in range(L.VALFN[1]) if u('<HH', im, L.VALFN[0] + 12 * j) == (L.KEY, 0)] != [(0, 0)]:
+        fail('V: the item key has a value routine')
+    for j, (sid, lab) in enumerate(L.SETTINGS):
+        lst, n = u('<II', im, r0 + 36 * j + 12)
+        vals = {u('<i', im, lst + 12 * q)[0] for q in range(n & 0xffff)}
+        if not {0, 1} <= vals or any(u('<H', im, lst + 12 * q + 4)[0] != 4 for q in range(n & 0xffff)):
+            fail(f'V: value list of setting {sid}')
+    print('V ok')
+
+    cr = {i: [L.COND[0] + 12 * j for j in range(L.COND[1]) if u('<H', im, L.COND[0] + 12 * j)[0] == i] for i in (L.ROW, L.DONOR, 79, 80)}
+    if [len(cr[i]) for i in (L.ROW, L.DONOR, 79, 80)] != [1, 0, 1, 1]:
+        fail('G: condition records')
+    cl = {i: [im[p - BASE + j] for j in range(n)] for i in (L.ROW, 79, 80) for _, _, p, n in (u('<HHIB', im, cr[i][0]),)}
+    if cl[L.ROW] != cl[80] or not set(cl[80]) <= set(cl[79]) or not cl[80]:
+        fail('G: the row\'s conditions')
+    for j in range(L.MODES[1]):                    # the column modes' row lists (some lie in .data)
+        _, lst, cnt = u('<IIH', im, L.MODES[0] + 12 * j)
+        lst -= A2.DATA_DELTA if lst >= 0x61f00000 else 0
+        if BASE <= lst <= BASE + len(im) - 2 * cnt and L.DONOR in u(f'<{cnt}H', im, lst):
+            fail(f'G: row {L.DONOR} is on a page')
+    print('G ok')
     print('static checks passed')
 
 

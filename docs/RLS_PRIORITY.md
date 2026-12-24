@@ -47,3 +47,15 @@ gets the row **Release Priority**, which opens a page with **Rls Priority S** an
 
 Not found: why the page draws no value for settings 79 / 80. Ruled out: the grey-out lists, the value-column type
 entries, the item key's value drawer. Not tested: the grey-out in the High Res drive and in movie mode.
+
+## Blank page and missing values (camera, v0.38 test build, 2026-12-24)
+
+- **Blank page:** the column init (0x60de21b0) puts the cursor on the first row that is not greyed. With every row
+  greyed the cursor stays 0xffff and the viewer draws no row. Rows 79 and 80 are both greyed in the High Res drive
+  (predicate 60) and in movie and scene modes, and the row that opened the page (5150) had no condition record. It
+  now has row 1303's record with setting 80's conditions (a subset of 79's), so it greys with them.
+- **No values:** viewer 49 draws a page's value column with the routine of the page's item key when the key has
+  one (table 0x611d1718). Key 22's routine (0x60e8f22c) draws the stock drive rows by number and no other row. No
+  other screen has the key, so its entry has no routine now and each row's value comes from its record's list.
+  (The table 0x611c3ec4 ruled out above is viewer 50's.)
+

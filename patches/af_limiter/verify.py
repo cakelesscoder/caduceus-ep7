@@ -8,6 +8,7 @@
   R  in the patched image: the page's rows are BASE's rows + 1149, inside the stock list's 16 slots; the row's stock records exist
      (list A entry, value-column type 1, row record in both menu trees with two values)
   B  sid 56's validator list is BASE's with 1149 after AF Stop, within its room; 1149 has a label and action 38
+  E  the range editor's columns (choice modes 183 / 184): the transition-table word of their rows is 0, the rest of the rows stock
 """
 import importlib.util, json, struct, sys
 from pathlib import Path
@@ -24,7 +25,9 @@ def main():
     key = lambda e: json.dumps({k: e[k] for k in ('addr', 'new')}, sort_keys=True)
     old = {key(e) for e in base['edits']}
     diff = [e for e in new['edits'] if key(e) not in old]
-    assert sorted(e['addr'] for e in diff) == sorted([new['af_limiter']['at'], hex(AL.ROWS), hex(AL.LF.CODES), hex(AL.LF.VAL + 12)]) and len(new['edits']) == len(base['edits']) + 1, 'D: edits'
+    words = new['af_limiter']['editor_words']
+    assert sorted(e['addr'] for e in diff) == sorted([new['af_limiter']['at'], hex(AL.ROWS), hex(AL.LF.CODES), hex(AL.LF.VAL + 12)] + words) \
+        and len(new['edits']) == len(base['edits']) + 1 + len(words), 'D: edits'
     a = int(new['af_limiter']['at'], 16)
     e = [x for x in diff if x['addr'] == hex(a)][0]
     assert e['expect'] == stock[a - B:a + 2 - B].hex() and e['source'] == AL.SRC, 'D: expect'
@@ -46,7 +49,13 @@ def main():
     old = base['lens_fn']['codes']
     assert p == AL.LF.CODES and n <= AL.LF.ROOM and codes == old[:1] + [AL.SID] + old[1:], f'B: {codes}'
     assert AL.LF.table(stock, [AL.SID])[AL.SID][0] == 38 and AL.LF.table(stock, [AL.SID])[AL.SID][1], 'B: label / action'
-    print(f'af_limiter OK: {FR.PAGE} rows {rows}, L-Fn list {len(codes)} codes')
+    # E  the range editor's columns: the choice modes 183 / 184 have no transition table, and no row of the choice modes' table that
+    #    the range editor can make names a table a word load cannot read
+    for m in AL.EDITOR_MODES:
+        row = next(AL.CHOICE + 16 * i for i in range(AL.CHOICE_N) if struct.unpack_from('<I', im, AL.CHOICE + 16 * i - B)[0] == m)
+        mode, n, z, lst, tr = struct.unpack_from('<IHHII', im, row - B)
+        assert tr == 0 and hex(row + 12) in words and (mode, n, z, lst) == struct.unpack_from('<IHHI', stock, row - B), f'E: choice mode {m}'
+    print(f'af_limiter OK: {FR.PAGE} rows {rows}, L-Fn list {len(codes)} codes, range editor columns {list(AL.EDITOR_MODES)} without a transition table')
 
 
 if __name__ == '__main__':

@@ -43,7 +43,7 @@ def main():
     info = new['focus_bkt']
     sy = {k: int(v, 16) for k, v in info['symbols'].items()}
     reg = {k: (int(a, 16), n) for k, (a, n) in info['regions'].items()}
-    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16), (FB.STSITE, 6), (FB.BSITE, 5)]
+    sites = [(a, n) for a, n in reg.values()] + [(a + 1, 4) for a in FB.SITES + (FB.CALSITE,)] + [(FB.SPLIT + 4, 26), (FB.PAGE + 20, 16), (FB.ROWREC + 4, 8), (FB.STSITE, 6), (FB.BSITE, 5)]
     diff = [i + BASE for i in range(len(im)) if im[i] != ib[i]]
     bad = [a for a in diff if not any(s <= a < s + n for s, n in sites)]
     if bad:

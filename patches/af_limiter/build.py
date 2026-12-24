@@ -11,6 +11,12 @@ Edits (after lens_info and lens_fn):
   row     1149 at the end of the page's row list, which lens_info keeps in the stock list's 16 slots of the .data image
   button  function code 1149 (action 38: toggles sid 1149) after AF Stop in the L-Fn button's list (sid 56, lens_fn);
           the stock list has it
+  editor  the range editor of a distance set (screens (8, 428) - (8, 430)) has nine choice-list columns of the modes
+          183 (a digit) and 184 (the unit). Their rows in the choice modes' table name their u16 row list a second
+          time, in the word of a mode's transition table (12-B records, read with word loads at OK: 0x60dde593). On
+          this body the two lists lie at addresses 2 mod 4, so the first Up / Down in the editor, which sends the
+          column that event, was a misaligned load and a restart (camera, CRASH.BIN: MISSA, a0 0x6114d982). The two
+          words become 0: no transition table, as most modes have it
 
   python3 -I patches/af_limiter/build.py BASE.json --out NEW.json
   python3 -I patches/af_limiter/verify.py BASE.json NEW.json
@@ -21,6 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = 'patches/af_limiter'
 SID = 1149
+CHOICE, CHOICE_N = 0x6114e4c0, 177                 # choice modes {u32 mode, u16 rows, u16 0, u32 row list, u32 transition table}, 16 B
+EDITOR_MODES = (183, 184)                          # the range editor's columns: a digit 9 .. 0, the unit
 
 
 def _load(name, path):
@@ -70,7 +78,19 @@ def apply(spec):
                               source=SRC, why=f'af_limiter: row {SID} at the end of the row list of {FR.PAGE} (.data image)'))
     hits[0]['new'] = struct.pack('<HHI', 0, len(new), lst).hex()
     hits[0]['why'] += f' [af_limiter: {ids} -> {new}]'
-    spec['af_limiter'] = dict(built_by=SRC, rows=new, at=hex(end), lens_fn_codes=codes)
+    words = []
+    for m in EDITOR_MODES:
+        row = next((CHOICE + 16 * i for i in range(CHOICE_N) if struct.unpack_from('<I', im, CHOICE + 16 * i - BASE)[0] == m), None)
+        if row is None:
+            raise SystemExit(f'choice mode {m}: no row')
+        _, n, z, lst, tr = struct.unpack_from('<IHHII', im, row - BASE)
+        if tr != lst or lst % 4 == 0 or z or im[row - BASE:row + 16 - BASE] != stock[row - BASE:row + 16 - BASE]:
+            raise SystemExit(f'choice mode {m}: row {row:#x} is not as studied')
+        spec['edits'].append(dict(kind='0x100', addr=hex(row + 12), expect=stock[row + 12 - BASE:row + 16 - BASE].hex(), new='00000000', source=SRC,
+                                  why=f'af_limiter: choice mode {m} (the range editor\'s columns): no transition table; the word named the '
+                                      f'u16 row list {lst:#x}, which a word load cannot read'))
+        words.append(hex(row + 12))
+    spec['af_limiter'] = dict(built_by=SRC, rows=new, at=hex(end), lens_fn_codes=codes, editor_words=words)
     return spec
 
 

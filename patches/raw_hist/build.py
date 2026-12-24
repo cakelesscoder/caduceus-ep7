@@ -7,9 +7,10 @@ On a spec with ap_custom (the card table P; the file calls as plugin_loader pins
 handlers dead code):
   - .rha (section 5, dead `sdk api` handlers): rh_hg, rh_do and the blob's path;
   - guiDrawHistogram::draw_shooting's data fetch -> `jmp rh_hg`.
-Heap P+792: 0, 1 (no usable blob this power-on) or the blob's block. The blob: blob.py, blob.s.
+Heap P+792: 0, 1 (no usable blob this power-on) or the blob's block. The blob: blob.py, blob.s; rh_do takes the file
+only with its header's magic, build ID, size and CRC-32 (as high_res takes HIGHRES.BIN).
 """
-import argparse, copy, importlib.util, json, struct
+import argparse, copy, hashlib, importlib.util, json, struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,7 +40,19 @@ APITAB = (0x60aa2b30, 0x60aa2b30 + 1138 * 8)       # their table, read by the ap
 PS = 792                                           # heap P: the blob's state
 BSIZE = 4096                                       # the block; the file is read up to this size
 MAGIC = struct.unpack('<I', b'RWH1')[0]
-ENTRY = 4 - 0x40000000                             # the code after the magic, through the block's cached alias
+HDR = 16                                           # the file's header: magic, build ID, size, CRC-32 of the bytes HDR..size-1
+MINSZ = HDR + 4                                    # the smallest file taken (fm_crc needs a length > 0)
+ENTRY = HDR - 0x40000000                           # the code after the header, through the block's cached alias
+
+
+def build_id():
+    """The build ID in the header and in rh_do: stock main's ID (as plugin_loader's FW_ID) and the loader's source, so a
+    RAWHIST.BIN is taken only by the firmware layer blob.py built it for. blob.s is not in it: another blob with the
+    contract can be built for the same loader."""
+    h = hashlib.sha256(b'EP7 raw_hist\0' + PL.FW_ID + (HERE / 'rh.s.in').read_bytes())
+    return struct.unpack('<I', h.digest()[:4])[0]
+
+
 STORES = ['mov d0,(792,a2)', 'mov d2,(792,a2)']
 
 
@@ -62,12 +75,15 @@ def check_base(spec, stock, im):
         raise SystemExit('needs ap_custom (the card table P) and extras_pages (its cut makes the sdk api handlers dead code)')
     if int(spec['ap_custom']['symbols']['ap_P'], 16) != ST.AP_P:
         raise SystemExit('ap_P is not where plugin_loader has it')
-    for k in ('ep7_fopen', 'ep7_fread', 'ep7_fclose', 'ep7_malloc'):
+    for k in ('ep7_fopen', 'ep7_fread', 'ep7_fclose', 'ep7_malloc', 'ep7_free'):
         t = PL.SYMS[k] - BASE
         if im[t:t + 8] != stock[t:t + 8]:
             raise SystemExit(f'{k}: not the stock entry')
     if im[PL.SYMS['ep7_fm_mode'] - BASE:PL.SYMS['ep7_fm_mode'] - BASE + 2] != b'r\0':
         raise SystemExit('fm_mode is not "r"')
+    for k, b in PL.ENTRY.items():                  # fm_crc (film_menu_v2's fm_core, section 9; P valid <=> all sections loaded)
+        if im[PL.SYMS[k] - BASE:PL.SYMS[k] - BASE + len(b) // 2].hex() != b:
+            raise SystemExit(f'{k} entry bytes differ')
     if 'raw_hist' in spec:
         raise SystemExit('raw_hist is in the spec already')
     n = len(HGSITE_BYTES)
@@ -93,7 +109,7 @@ def check_base(spec, stock, im):
 def build_code():
     syms = dict(PL.SYMS, ep7_hgback=HGSITE + len(HGSITE_BYTES))
     src = SB3.subst((HERE / 'rh.s.in').read_text(), dict(hgsite=hex(HGSITE), hgback=hex(HGSITE + len(HGSITE_BYTES)), ps=PS, bsize=BSIZE,
-                                                         magic=MAGIC, magic_s="'RWH1'", entry=ENTRY))
+                                                         magic=MAGIC, magic_s="'RWH1'", entry=ENTRY, buildid=hex(build_id()), minsz=MINSZ))
     out, sy, lst = ST.assemble(src, syms, {'.rha': RHA})
     code = out['.rha']
     if sy['rh_hg'] != RHA[0] or sy['rh_end'] != RHA[0] + len(code):
@@ -102,7 +118,7 @@ def build_code():
     inside = lambda t: RHA[0] <= t < sy['rh_path']
     tails = [int(args, 16) for _, op, args in ins if op == 'jmp' and not inside(int(args, 16))]
     far = sorted(int(args.split(',')[0], 16) for _, op, args in ins if op == 'call' and not inside(int(args.split(',')[0], 16)))
-    want = sorted(syms[k] for k in ('ep7_ap_p', 'ep7_fopen', 'ep7_malloc', 'ep7_fread', 'ep7_fclose'))
+    want = sorted(syms[k] for k in ('ep7_ap_p', 'ep7_fopen', 'ep7_malloc', 'ep7_fread', 'ep7_fclose', 'ep7_fm_crc', 'ep7_free'))
     if tails != [HGSITE + len(HGSITE_BYTES)] or far != want:
         raise SystemExit(f'tail jumps {tails}, far calls {far}')
     st = [t for _, t, kind, _ in SB3.store_audit(ins) if kind != 'sp']
@@ -125,7 +141,7 @@ def apply(spec):
                               why=f'raw_hist: shooting histogram {HGSITE:#x}, the data fetch -> jmp rh_hg (the fetch, then a card blob can replace the bars)'))
     spec['raw_hist'] = dict(built_by=SRC, card='EP7MOD/RAWHIST.BIN (read at the first histogram of a power-on)',
                             regions={'.rha': [hex(RHA[0]), hex(RHA[1]), len(code)]}, claim=[hex(CLAIM[0]), hex(CLAIM[1])],
-                            heap=dict(state=PS), sites=dict(hgsite=hex(HGSITE)),
+                            heap=dict(state=PS), sites=dict(hgsite=hex(HGSITE)), header=dict(size=HDR, build_id=hex(build_id()), min_size=MINSZ, max_size=BSIZE - 1),
                             symbols={k: hex(v) for k, v in sy.items() if k.startswith(('rh_', 'r_'))})
     return spec
 

@@ -616,7 +616,7 @@ o_nam:
  dg -8
  dg -7
  dg -6
- cmp 9999,d1
+ cmp 9998,d1                          /* n + 2 must stay a file number (stock rolls 9999 over to a new folder itself) */
  bcc 2f
  inc d1
  movhu (0xa278707e),d0                /* the card's next file number (drive states + 6) */
@@ -630,12 +630,12 @@ o_nam:
  movbu (a1),d0
  inc d0
  cmp 58,d0
- bne 3f
+ bne 6f
  mov 48,d0
  movbu d0,(a1)
  add -1,a1
  bra 1b
-3:
+6:                                    /* not `3`: the no-path case above leaves with `bra 3f` to the `3:` below */
  movbu d0,(a1)
 2:
  mov 1,d1

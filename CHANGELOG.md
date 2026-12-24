@@ -3,6 +3,43 @@
 Caduceus firmware patches for the Olympus PEN E-P7 (firmware 1.1). Releases from v0.25 are betas; earlier ones
 were early-development pre-releases. Use at your own risk (see the README).
 
+## v0.38 — 2026-12-24 (beta)
+
+More of the camera's hidden menus, bug fixes for High Res files, and Focus BKT past 8 frames. Almost all of it is by
+[piratenpanda](https://github.com/piratenpanda) (PRs #88–#115). Every layer was run in the emulator against v0.37
+before the camera test; that found and fixed four defects, and the camera test three more.
+
+**Fixed**
+- **Focus BKT stopped at 8 frames (#104):** v0.37 never raised the camera's own cap of 8 for a bracket. It now takes the number of shots you set (3–255) or stops when the lens reaches infinity, the last frame at infinity (#97; the analysis is r-hg's, #86).
+- **All Erase left High Res / ND files and their companions (#85):** the merged file shared its file number with the burst's first frame. It now takes the next number, so playback lists it after the next power-on and All Erase removes it (#88).
+- **High Res files showed only the top-left quarter in DxO PhotoLab (#110, #87):** the maker note kept the 20 MP crop. High Res files now carry 16, 16, 10368 × 7776 (#115).
+- **Focus Stacking row removed** from the Focus BKT page: this body has the row and no stacking code, so it could not be switched on.
+
+**New**
+- **Pro Capture H and L (#98, #101):** two drive modes that buffer from the half-press and save the frames from just before the full press. Custom Menu A2 has a page for Max fps, Pre-shutter Frames and Frame Count Limiter of Pro Capture and of the sequential drives (`patches/pro_capture`, `patches/drive_menu`). Known: the Pro Capture H Max fps row is blank until you pick a value.
+- **Raw histogram and ETTR (#113, #65):** Custom Menu C2 › Histogram: Standard / RAW / ETTR. The button function ETTR sets exposure compensation so the brightest metering zone sits just under raw clipping (`patches/raw_hist`, `patches/hist_menu`, `patches/ettr`). Runs from `EP7MOD/RAWHIST.BIN`, which the camera checks (magic, build ID, size, CRC-32) before use; without a valid file the histogram is stock.
+- **Custom Modes C1–C3 (#102):** Shooting Menu 1 › Reset opens Reset / Assign / Recall; Button Function offers Custom Mode C1–C3 (`patches/custom_modes`).
+- **AF Limiter (#93):** Custom Menu A1; three distance ranges. The limits are approximate: the camera's distance-to-lens-position model is coarse (`patches/af_limiter`).
+- **Custom Menu A2 (#100) and Release Priority (#105):** AF Scanner, C-AF Lock, MF Clutch, Bulb/Time Focusing, AF Area Pointer, and Rls Priority S / C on their own page (`patches/menu_a2`, `patches/rls_page`).
+- **Grid Settings (#103):** Custom Menu C1; grid Display Color and Displayed Grid (`patches/grid_page`).
+- **Lens L-Fn button (#92)** in Button Function, and the right arrow key's picker is titled "Right Fn" (#114).
+- **ND by the image processor (#109):** the 12-bit ND modes are averaged by the camera's own hardware in about a second.
+
+**Found in the emulator and fixed before the camera test**
+- High Res file number (#88): a reused label broke the fallback file name, and a burst numbered 9998 left the card's next file number at 10000, which the camera rejects.
+- Raw histogram (#113): `RAWHIST.BIN` was run after a check of its 4-byte magic alone; a cut or foreign file would have crashed the camera at the first histogram of every power-on.
+- Focus BKT (#97): starting exactly at infinity drove the lens one step past it.
+
+**Found on the camera and fixed**
+- AF Limiter: changing a distance restarted the camera (a misaligned table read in stock data that this body carries at an odd address).
+- Release Priority: the page was blank whenever both rows were greyed (High Res drive, movie and scene modes) and its rows showed no values. The A2 row now greys with them and the values show.
+
+**Left out:** HR Motion (#89; heavy colour ghosts on moving subjects and a merge of about 30 s) and the Screenshot button function (#112).
+
+- Firmware screen shows `Caduceus: 0.38`. Card files: new `EP7MOD/RAWHIST.BIN`, a new `EP7MOD/HIGHRES.BIN` (v0.37's is refused by v0.38); LOOKS, BUNDLES, MOVIE and AP.BIN unchanged. Known issue #66 (XPan + Profile lever freeze) is still open.
+- **Builder:** an interrupted firmware download now resumes instead of failing, and a refused download link is renewed.
+- **Control Panel:** E-M10 Mark IV export by hessius (#96, #111); the E-M10 Mark II port (jbierling) is listed.
+
 ## v0.37 — 2026-12-11 (beta), re-released 2026-12-12
 
 **Re-release:** Focus BKT now moves the focus with every lens, Olympus lenses included (#84). The first v0.37 left Olympus lenses at the AF point on every frame. Focus BKT now drives the lens itself between frames: from the second frame, one step towards infinity per frame, stopping at infinity, each step at least the differential × 1/64 of the lens's focus range. The firmware screen still reads 0.37, so if you flashed v0.37 before 2026-12-12, build and flash it again. Your `HIGHRES.BIN` stays valid.

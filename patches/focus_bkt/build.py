@@ -32,6 +32,8 @@ with the focus unchanged.
   - the Focus BKT page (2CNL kind 124) has a transition on the row of the focus differential (865), whose stock
     inline list holds the current value alone: ▶ steps it up (fb_dif) and OK down (fb_dn), 1..10 round. Its
     list B moves to .fbu with the ▶ entry after the three stock ones; its list C is the OK entry, after them;
+  - the page's row list leaves out Focus Stacking (1332): the row could not be switched on, as this body has the
+    menu row and the lens check and no stacking sequence or merge;
   - .fbc, .fbn (section 1, r2 bytes that grain_g2 lists as unused): fb_get, fb_cal, fb_k, fb_n; .fbu (section 5, dead
     `sdk api` handlers after ae_bkt's claim): fb_dif and the list.
 Needs ae_bkt, which lists the Bracketing page; after it.
@@ -67,6 +69,8 @@ SPLIT = 0x6071688b                                 # u8 pairs {before, after} pe
 PAGE = 0x6114c6d8                                  # the Focus BKT page's 2CNL record {kind 124, 3, mode 139, A, nA, B, nB, C, nC}
 LIST_B, NB = 0x61146d8c, 3
 DIF = 865
+ROWREC = 0x61150850                                # column mode 139's row record {u32 mode, u32 list of u16 row ids, u32 count}: the Focus BKT page's rows
+STACK = 1332                                       # the Focus Stacking row: the menu and the lens check exist, the stacking sequence and merge do not (docs/UNLOCK_LEADS.md)
 FBC = (0x601e07c4, 0x601e084d)                     # grain_g2's unused r2 pieces: .fbc after the false-positive jmp target 0x601e07c1 (data at 0x601ca7b5),
 FBN = (0x601e0660, 0x601e06b4)                     # .fbn, before ae_bkt's label
 FBU = (0x607d6e08, 0x607d6ef8)                     # .fbu and the page's list B; the claim keeps 8 stock bytes at each end
@@ -168,6 +172,11 @@ def apply(spec):
         raise SystemExit('.fbu is full')
     put(FBU[0], fbu, f'.fbu ({len(fbu)} B, section 5 dead sdk api handlers): fb_dif, fb_dn; the Focus BKT page\'s list B, its 3 stock transitions and row {DIF}\'s to fb_dif, then list C, row {DIF}\'s to fb_dn')
     put(PAGE + 20, struct.pack('<4I', lb, NB + 1, lb + 24 * (NB + 1), 1), 'the Focus BKT page: list B -> .fbu (4 entries), list C -> the entry after them (1)')
+    mode, lst, cnt = struct.unpack_from('<3I', stock, ROWREC - BASE)
+    ids = struct.unpack_from(f'<{cnt}H', stock, lst - BASE)
+    if (mode, cnt) != (139, 4) or ids != (STACK, 862, DIF, 1086):
+        raise SystemExit(f'Focus BKT row list not as studied: mode {mode}, rows {ids}')
+    put(ROWREC + 4, struct.pack('<II', lst + 2, cnt - 1), f'the Focus BKT page\'s row list without row {STACK} (Focus Stacking: this body has no stacking sequence or merge, the row stays Off): {list(ids)} -> {list(ids[1:])}')
     for a in SITES:
         put(a, call(a, sy['fb_get']), f'{a:#x}, a read of key {KEY:#x} (setting 1542): prop_get -> fb_get')
     put(CALSITE, call(CALSITE, sy['fb_cal']), f'the focus planner\'s read of key {KEY:#x}: prop_get -> fb_cal')
