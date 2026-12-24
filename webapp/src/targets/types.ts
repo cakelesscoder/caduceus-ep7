@@ -12,4 +12,6 @@ export interface Target {
   supports(look: Look): true | string;
   /** The files for the whole pack (throws with a readable message when the pack cannot be exported). */
   export(pack: Pack): ExportFile[];
+  /** Optional: open this camera's card LOOKS.BIN when its bytes differ from the shared file (used while this camera is chosen). */
+  import?(data: Uint8Array, name?: string): Pack;
 }
