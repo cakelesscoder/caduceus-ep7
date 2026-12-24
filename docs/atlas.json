@@ -7310,6 +7310,16 @@
    "source": "docs/HIGH_RES.md"
   },
   {
+   "addr": "0x60916885",
+   "name": "combined_shot_ctl_flags",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "a0 = the controller; ret [d2,d3,a2,a3],24",
+   "notes": "Stores a word at the controller's +188 and ORs flags into its +228. One caller: 0x60932f85 in the sequence object's method +4964 (run from 0x60930b1e for attributes with 0x4200), which passes the object's +716; that pointer is 0 on this body: EXT_NMI, PC 0x60916896 (read of 0xe4). hr_seq_guard's hg_add returns without a controller",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x60932fa6",
    "name": "c3d_wheel_polygon",
    "kind": "func",

@@ -1,0 +1,21 @@
+/*
+ * hr_seq_guard: a sequence with the High Res attribute and no combined-shot controller.
+ *
+ * hg_add <- the call at {site}, `call {add},[d2,d3,a2,a3],24`, the only call of {add}. Its caller, the sequence
+ *           object's method +4964, runs from {from} for a sequence with the attributes 0x4200 (High Res or a
+ *           composite) and passes the controller of the object's +716 in a0. This body has no controller: +716 is 0,
+ *           and {add} reads the controller's +228.
+ *           Entered with the call's frame. a0 = 0: `ret [d2,d3,a2,a3],24`, as {add} returns. Else jmp {add}.
+ * Stores: none.
+ */
+ .am33_2
+
+ .section .hg,"ax"
+ .global _start
+_start:
+hg_add:
+ cmp 0,a0
+ beq 1f
+ jmp ep7_add
+1:
+ ret [d2,d3,a2,a3],24
