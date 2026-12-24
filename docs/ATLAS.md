@@ -9,7 +9,7 @@ addresses. It consolidates `docs/*.md`, `patches/*/`, `tools/*.py`, `generated/*
 - **Addresses** are E-P7 1.1 main CPU addresses (decoded offset + 0x60020020) unless marked RAM/OSD. **None carry to
   another body** ([FIRMWARE_GUIDE.md](FIRMWARE_GUIDE.md) §12).
 - **Tags** as in FIRMWARE_GUIDE: **V** code/bytes/emulator, **C** camera-proven (a stronger V), **I** inference.
-- **Machine-readable:** [atlas.json](atlas.json) (1094 symbols, incl. 137 static tasks).
+- **Machine-readable:** [atlas.json](atlas.json) (1108 symbols, incl. 137 static tasks).
   `tools/atlas_annotate.py START STOP` runs `tools/dis.sh` and names every atlas address in the listing.
 - **New in this atlas (checked against the bytes here):** the static task descriptor and name tables (§2.1), the
   mailbox-id table, and the corrected COLOR editor record bases (§4, §15).
@@ -498,6 +498,8 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x607f9a06` | facade_Available | func | V | id, value | +20 (also +36 0x607f90f9) -> 0x60826dde -> 0x602af9d1 | docs/LOOK_MENUS.md |
 | `0x607fa129` | facade_SetValue | func | C | (id, flags, value) | GUI set call to settings manager at 0x607fa355 | docs/FIRMWARE_GUIDE.md §3 |
 | `0x60827440` | settings_mgr_set | func | V |  | Settings manager entry; listeners 0x608280ac.. | docs/FIRMWARE_GUIDE.md §3 |
+| `0x60829680` | menu_pred_keystone | func | V | -> d0 0 / 1 | Menu grey-out predicate 27: sid 685 == 1. In the condition lists of rows 267 Multiple Exposure, 478 interval, 5011 anti-shock | docs/BUTTONS.md §4e |
+| `0x6082969b` | menu_pred_drive_high_res | func | V | -> d0 0 / 1 | Menu grey-out predicate 60: the drive (3281, through 0x602afa81) is 36, High Res. In the condition list of row 157 Image Stabiliser | docs/BUTTONS.md §4e |
 | `0x60886900` | oishare_prop_list | func | V |  | OI.Share remote property list (entry 0x608868e5 <- 0x6097c7d4) | docs/LOOK_MENUS.md |
 | `0x6088bc94` | quality_icon_pick | func | V | d0, d1, a1 | Quality icon by size class (key 0x8161) and compression (key 0x8151) of the quality; with sid 758 = 1 it takes the High Res quality (sid 867: 8 / 9, sizes 20 / 21) | docs/HIGH_RES.md |
 | `0x60932fa6` | c3d_wheel_polygon | func | C | view vtable +4972 (case 1) | Cursor from sid 1648, ID table 0x60b40c4c, values via 0x602afa81. Hook 0x609330f9 | docs/LOOK_MENUS.md |
@@ -505,6 +507,9 @@ Events: 0x9004/0x9006 step, 0x9008/0x900a sector, 0x900c commit, 0x900e MENU, 0x
 | `0x60acb0dc` | facade_vtable | table | V | +0 Set, +8 Get, +20/+36 avail, +24 count, +28 val by idx, +152 default | Data-hookable words (0x60acb0e4, 0x60acb0f4/f8, 0x60acb174) | docs/FIRMWARE_GUIDE.md §3, docs/LOOK_MENUS.md |
 | `0x60cc872f` | btn_dispatch | func | C |  | key -> sid -> value -> action, no per-key check | docs/BUTTONS.md |
 | `0x60cc87ac` | action_class | func | V | d0 action -> class | Table 0x60f384f8 (92 x {action, class, name}). Class 0 includes 75 LV_CTRL and 76 LV_CTRL_PROFILE | docs/PLUGINS.md §7 |
+| `0x60cc8edb` | keystone_btn_off | func | C | a0, a1 | Button action 32, long press: with sid 685 = 1 leaves the adjustment view if shown and clears 685 and 686 (0x60cc8e8f, 0x60cc8e83). Called at 0x60ce1374 from the second key handler's action switch (0x60ce12e2) [I: that handler is the long press's] | docs/BUTTONS.md §4e |
+| `0x60cc8f0c` | keystone_btn_toggle | func | C |  | Button action 32 (function code 686), short press: in the adjustment view leaves it (0x60cc91c7), else enters (keystone_enter). Keystone (sid 685) stays 1. Called at 0x60ce1277 | docs/BUTTONS.md §4e |
+| `0x60cc91fd` | keystone_enter | func | V |  | If sid 685 is 0: sets 685 and 686 to 1 (0x60cc8e76, 0x60cc8e69). Then keeps the view setting (28 or 452) at 0x6233b7b4 / 0x6233b7b8 and sets it to 18, the adjustment view | docs/BUTTONS.md §4e |
 | `0x60cc9a05` | ca_event_map | func | V | call entry [d2],4; reads the caller's (4,sp) = event -> d0 | Pure: reads only the stack and image tables; ends retf (MDR). Result goes to btn_dispatch | docs/PLUGINS.md §9 |
 | `0x60ccf98c` | ui_setting_set | func | V | d0 setting, d1 value; `call ..,[d2,a2],20` | The menus' setter, as the MF-clutch bracket code uses it for setting 859 | patches/focus_bkt/build.py |
 | `0x60ccf9f3` | ca_get_setting | func | V | d0 sid -> value (3200 on failure) | getSetting through interface 0x607f9062 (vtbl +8, a1 = &out). btn_dispatch reads sid 47 here | docs/PLUGINS.md §7 |
