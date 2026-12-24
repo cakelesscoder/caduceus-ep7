@@ -6810,6 +6810,26 @@
    "source": "docs/FIRMWARE_GUIDE.md §3"
   },
   {
+   "addr": "0x60829680",
+   "name": "menu_pred_keystone",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "-> d0 0 / 1",
+   "notes": "Menu grey-out predicate 27: sid 685 == 1. In the condition lists of rows 267 Multiple Exposure, 478 interval, 5011 anti-shock",
+   "source": "docs/BUTTONS.md §4e"
+  },
+  {
+   "addr": "0x6082969b",
+   "name": "menu_pred_drive_high_res",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "-> d0 0 / 1",
+   "notes": "Menu grey-out predicate 60: the drive (3281, through 0x602afa81) is 36, High Res. In the condition list of row 157 Image Stabiliser",
+   "source": "docs/BUTTONS.md §4e"
+  },
+  {
    "addr": "0x60882ec4",
    "name": "getOutputSizeForFineZoom",
    "kind": "func",
@@ -7658,6 +7678,36 @@
    "sig": "d0 action -> class",
    "notes": "Table 0x60f384f8 (92 x {action, class, name}). Class 0 includes 75 LV_CTRL and 76 LV_CTRL_PROFILE",
    "source": "docs/PLUGINS.md §7"
+  },
+  {
+   "addr": "0x60cc8edb",
+   "name": "keystone_btn_off",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0, a1",
+   "notes": "Button action 32, long press: with sid 685 = 1 leaves the adjustment view if shown and clears 685 and 686 (0x60cc8e8f, 0x60cc8e83). Called at 0x60ce1374 from the second key handler's action switch (0x60ce12e2) [I: that handler is the long press's]",
+   "source": "docs/BUTTONS.md §4e"
+  },
+  {
+   "addr": "0x60cc8f0c",
+   "name": "keystone_btn_toggle",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "",
+   "notes": "Button action 32 (function code 686), short press: in the adjustment view leaves it (0x60cc91c7), else enters (keystone_enter). Keystone (sid 685) stays 1. Called at 0x60ce1277",
+   "source": "docs/BUTTONS.md §4e"
+  },
+  {
+   "addr": "0x60cc91fd",
+   "name": "keystone_enter",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "",
+   "notes": "If sid 685 is 0: sets 685 and 686 to 1 (0x60cc8e76, 0x60cc8e69). Then keeps the view setting (28 or 452) at 0x6233b7b4 / 0x6233b7b8 and sets it to 18, the adjustment view",
+   "source": "docs/BUTTONS.md §4e"
   },
   {
    "addr": "0x60cc9a05",
