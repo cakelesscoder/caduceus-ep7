@@ -24,6 +24,7 @@ Caduceus project used during development.
 """
 import re, argparse
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -346,14 +347,18 @@ def _curl():
     return exe
 
 
-def _curl_get(url, data=None, headers=(), out=None, timeout=60):
-    """Fetch with the system curl. Returns the body (or None when written to `out`)."""
+def _curl_get(url, data=None, headers=(), out=None, timeout=60, resume=False):
+    """Fetch with the system curl. Returns the body (or None when written to `out`; `resume` continues that file)."""
     exe = _curl()
     if exe is None:
         raise Refuse('no curl on this computer to fall back on')
-    cmd = [exe, '-sS', '-f', '-L', '--retry', '3', '--connect-timeout', '30']
+    cmd = [exe, '-sS', '-f', '-L', '--connect-timeout', '30']
     if out is None:
-        cmd += ['-m', str(timeout)]
+        cmd += ['--retry', '3', '-m', str(timeout)]
+    else:  # the big file: no time limit, but give up on a stalled transfer so the caller can resume it
+        cmd += ['--speed-limit', '1', '--speed-time', str(DL_TIMEOUT)]
+        if resume:
+            cmd += ['-C', '-']
     for k, v in headers:
         cmd += ['-H', f'{k}: {v}']
     if data is not None:
@@ -384,36 +389,86 @@ def _stock_url(body):
     info = root.find('.//firmware_info')
     if info is None or info.findtext('model_id') != '1420' or info.findtext('file_name') != STOCK_NAME:
         said = (root.findtext('.//error_message') or '').strip()
+        other = info.findtext('file_name') if info is not None else None
+        if other and other != STOCK_NAME:  # OM published a newer version: the catalog only offers the latest
+            raise Refuse(f'OM server now offers {other}, not the 1.1 file {STOCK_NAME} that Caduceus is built on. '
+                         f'If you have a copy of {STOCK_NAME}, pass it with --stock FILE (see docs/INSTALL.md).')
         raise Refuse('OM server did not offer E-P7 firmware 1.1' + (f' (it said: {said})' if said else '')
                      + '. Try again in a few minutes; if it keeps happening, see docs/INSTALL.md.')
-    return info.findtext('url')
+    url = info.findtext('url')
+    if not url or not url.startswith(('https://', 'http://')):
+        raise Refuse('OM server answered without a download link. Try again in a few minutes.')
+    return url
 
 
-def _fetch_urllib():
+CAT_TIMEOUT = 60     # seconds, the catalog request
+DL_TIMEOUT = 60      # seconds without a byte before a transfer counts as stalled
+DL_TRIES = 5         # tries in a row that add nothing before giving up; a try that adds bytes starts the count again
+DL_MAX = 40          # tries in all
+FETCH_ERRORS = (OSError, ET.ParseError, http.client.HTTPException)   # what fetch_stock reports as "download failed"
+
+
+def _catalog_urllib():
     hdrs = {'User-Agent': 'Olympus', 'Content-Type': 'text/xml; Charset=UTF-8'}
     last = None
     for attempt in range(3):
         try:
-            with _urlopen(urllib.request.Request(CATALOG, _catalog_request(), hdrs), 60) as r:
-                url = _stock_url(r.read())
-            break
-        except (Refuse, ET.ParseError, OSError) as e:
-            if isinstance(e, OSError) and _is_cert_error(e):
+            with _urlopen(urllib.request.Request(CATALOG, _catalog_request(), hdrs), CAT_TIMEOUT) as r:
+                return _stock_url(r.read())
+        except (Refuse, ET.ParseError, OSError, http.client.HTTPException) as e:
+            if _is_cert_error(e):
                 raise
             last = e
             time.sleep(2 * (attempt + 1))
-    else:
-        raise last
+    raise last
+
+
+def _resume_note(have, why, idle, tries):
+    why = str(why).strip().splitlines()[0][:80] if str(why).strip() else type(why).__name__
+    print(f'\n  The download stopped at {have >> 20} of {STOCK_SIZE >> 20} MiB ({why}). '
+          + ('Picking up where it stopped ...' if have else 'Trying again ...')
+          + (f' (try {idle + 1} of {DL_TRIES})' if idle else ''))
+    time.sleep(min(2 * (idle + 1), 10))
+
+
+def _fetch_urllib():
+    url = _catalog_urllib()
     print(f'Downloading {STOCK_NAME} from {url.split("/")[2]}')
-    buf = bytearray()
-    with _urlopen(urllib.request.Request(url, headers={'User-Agent': 'Olympus'}), 120) as r:
-        while chunk := r.read(1 << 20):
-            buf += chunk
-            print(f'\r  {len(buf) >> 20} / {STOCK_SIZE >> 20} MiB', end='', flush=True)
-    print()
-    if len(buf) != STOCK_SIZE:
-        raise OSError(f'download ended early ({len(buf)} of {STOCK_SIZE} bytes)')
-    return bytes(buf)
+    buf, idle, last = bytearray(), 0, None
+    for _ in range(DL_MAX):
+        before, fresh = len(buf), False
+        try:
+            hdrs = {'User-Agent': 'Olympus'}
+            if buf:
+                hdrs['Range'] = f'bytes={len(buf)}-'
+            with _urlopen(urllib.request.Request(url, headers=hdrs), DL_TIMEOUT) as r:
+                if buf and r.status != 206:  # the server sent the whole file again: start over
+                    buf.clear()
+                    before = 0
+                while len(buf) < STOCK_SIZE and (chunk := r.read(min(1 << 20, STOCK_SIZE - len(buf)))):
+                    buf += chunk
+                    print(f'\r  {len(buf) >> 20} / {STOCK_SIZE >> 20} MiB', end='', flush=True)
+            if len(buf) == STOCK_SIZE:
+                print()
+                return bytes(buf)
+            last = OSError(f'the connection closed at {len(buf)} of {STOCK_SIZE} bytes')
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code == 416:  # our range is past the server's file: start over
+                buf.clear()
+            elif e.code in (400, 401, 403, 404, 410):  # the signed link was refused or ran out: ask for a new one
+                fresh = True
+        except (OSError, http.client.HTTPException) as e:
+            if _is_cert_error(e):
+                raise
+            last = e
+        idle = 0 if len(buf) > before else idle + 1
+        if idle >= DL_TRIES:
+            break
+        _resume_note(len(buf), last, idle, DL_TRIES)
+        if fresh:
+            url = _catalog_urllib()
+    raise OSError(f'the download kept stopping ({len(buf)} of {STOCK_SIZE} bytes; last error: {last})')
 
 
 def _fetch_curl():
@@ -423,8 +478,29 @@ def _fetch_curl():
     print(f'Downloading {STOCK_NAME} from {url.split("/")[2]}')
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / STOCK_NAME
-        _curl_get(url, headers=(('User-Agent', 'Olympus'),), out=out)
-        return out.read_bytes()
+        size = lambda: out.stat().st_size if out.is_file() else 0
+        idle, last = 0, None
+        for _ in range(DL_MAX):
+            before = size()
+            if before >= STOCK_SIZE:  # a full-size file that curl still failed on: start over
+                out.unlink()
+                before = 0
+            try:
+                _curl_get(url, headers=(('User-Agent', 'Olympus'),), out=out, resume=before > 0)
+                if size() == STOCK_SIZE:
+                    return out.read_bytes()
+                last = OSError(f'the connection closed at {size()} of {STOCK_SIZE} bytes')
+            except OSError as e:
+                last = e
+            if size() > STOCK_SIZE or 'exit 33' in str(last) or 'exit 36' in str(last):  # no resume here: start over
+                out.unlink(missing_ok=True)
+            idle = 0 if size() > before else idle + 1
+            if idle >= DL_TRIES:
+                break
+            _resume_note(size(), last, idle, DL_TRIES)
+            if 'exit 22' in str(last):  # an HTTP error: the signed link may have run out, ask for a new one
+                url = _stock_url(_curl_get(CATALOG, _catalog_request(), hdrs))
+        raise OSError(f'the download kept stopping ({size()} of {STOCK_SIZE} bytes; last error: {last})')
 
 
 def fetch_stock():
@@ -432,13 +508,13 @@ def fetch_stock():
     try:
         try:
             return _fetch_urllib()
-        except OSError as e:
+        except FETCH_ERRORS as e:
             if not _is_cert_error(e) or _curl() is None:
                 raise
             return _fetch_curl()
     except Refuse:
         raise
-    except (OSError, ET.ParseError) as e:
+    except FETCH_ERRORS as e:
         hint = ''
         if _is_cert_error(e) and sys.platform == 'darwin':
             hint = ('\nPython has no root certificates. Run "Install Certificates.command" in '
