@@ -74,6 +74,11 @@ extension after the records. Without looks_v4 (v0.34a..d), or with a v3 file, a 
   then 20..63+64n), so it covers the extension CRC too.
 - Body: the n v3 records unchanged, then n × 16-byte extension records in the same order. Extension +0 = curve (slot +53,
   0..7), +1..+6 = matrix (slot +54..+59, −64..64), +7..+15 reserved 0. File size 64 + 80 n.
+  - **+7 / +8 are taken on the E-M10 IV port** (hessius/Caduceus-EM10IV): its firmware reads split toning there
+    (+7 shadows, +8 highlights, colour | strength << 4), and the panel's E-M10 IV export target writes them
+    (`webapp/src/targets/em10iv.ts`). The E-P7 keeps split in the record's +61/+62 and requires +7..+15 = 0, so an
+    E-M10 IV file with split loads as v3 on an E-P7. Don't give +7 / +8 another meaning; the first free byte for a
+    new shared field is +9.
 - Writers (`tools/ep7_looks_bin.py --fw 0.34`, panel firmware option v0.34): v4 only for v0.34 or later and only when a
   colour look sets `curve` or `matrix`; otherwise v3 byte for byte. Mono looks get a zero extension record. Old firmware
   rejects version 4 and keeps the stock Film page.
