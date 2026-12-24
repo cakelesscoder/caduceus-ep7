@@ -1,0 +1,32 @@
+/* pro_capture: the full press in a Pro Capture H burst.
+ * .pcv (section 1, halation h2's .hlc, no longer run since h6):
+ *
+ *   pc_ev  <- the take task's search of the state's command table ({evsite}: d0 the entry's command, a2 = 0xffff,
+ *             a0 the entry; the command at (80,sp)), in place of its end test. Not the table's end: back to the
+ *             search. The end, so the state has no handler: for command 20 (the full press of a zero-time
+ *             burst) while the zero-time mode {zmode} is 1 (buffering) and the continue mode {cmode} is 3
+ *             (silent high-speed, the HsCont states, whose tables have no entry of 20) the stock handler of the
+ *             Stl / Cont states (mode 2, the trigger message to the buffering task), d2 = its result; else
+ *             d2 = 0xffff as the search leaves it. Then the search's exit.
+ */
+ .section .pcv,"ax"
+pc_ev:
+ cmp a2,d0
+ beq 1f
+ jmp ep7_evnext
+1:
+ mov (80,sp),d1
+ cmp 20,d1
+ bne 2f
+ movbu ({zmode}),d1
+ cmp 1,d1
+ bne 2f
+ movbu ({cmode}),d1
+ cmp 3,d1
+ bne 2f
+ call ep7_trig,[],4
+ mov d0,d2
+ jmp ep7_evdone
+2:
+ mov a2,d2
+ jmp ep7_evdone

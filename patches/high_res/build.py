@@ -174,8 +174,9 @@ PLD = (0x601e08d0, 0x601e0b30)                     # halation h2 `.text` (hl_pb 
 PLD_PIN = (0x601e08c2, '42048680')                 # crash_log's pinned scan hit in hl_box, below PLD: stays as it is
 PLE = (0x601e0850, 0x601e08c2)                     # halation h2 `.text` head, below the pin, above grain r2
 SECT = 0xa272e420                                  # sections-loaded word: bit n - 1 set once section n is in RAM
-PLH = (0x604af33c, 0x604af6fc)                     # the drive setting's second row table from its second row on, which
-                                                   # drive_edits leaves without a reader (main program data, 960 B)
+PLH = (0x604af3bc, 0x604af6fc)                     # the drive setting's second row table from its fourth row on, which
+                                                   # drive_edits leaves without a reader (main program data, 832 B);
+                                                   # its second and third rows stay free for two more drive rows
 H2_DEAD = ((0x601de954, 0x601dea3a), (0x601e0850, 0x601e0b34), (0x601e3ae4, 0x601e3b33))   # h2 code no longer run
 PLD_FP = (0x601e3b54, 0x601e3b58, 0x6005d0c1, 0x603db3cf, 0x608ebdcf)   # dead EVF step-table words; grain_cpu's pinned call bytes; .ple's below
 PLE_FP_PIN = (0x608ebdce, 'fab4081ea0')            # `mov (7688,sp),d0`: its d16 and the next byte read as 0xa01e08b4
@@ -473,13 +474,14 @@ DRV = ((0x604cc98c, 1, 0x604aeebc, 0x604ad224, 17), (0x604cc9a0, 0, 0x604af2fc, 
                                                    # u16 row bytes, ..}, variant, its rows (64 B each), values (u32), n
 DRV_ROW = (1, 2, 1, 0, 12, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0)  # the High Res row: value 31's (silent sequential H) with 87 = 12
 DRV_RULES, DRV_NRULES = 0x604400e4, 57             # the drive's rules (rule record 72): {conditions, n, map, 19} each
-DRV_LISTS = ((0x611671b4, 2069, 6374), (0x61175b80, 2069, 6374), (0x611672b0, 2016, 6528), (0x61175c7c, 2016, 6528))
+DRV_LISTS = ((0x611671b4, 2069, 5527), (0x61175b80, 2069, 5527), (0x611672b0, 2016, 5534), (0x61175c7c, 2016, 5534))
                                                    # the Super Control Panel's drive lists of {value, bitmap << 16 | 3,
                                                    # condition} (12 B; white, then green = selected): the empty bitmap
-                                                   # they give value 36, and the one of value 38 (first entry), a value
-                                                   # the E-P7 has no row for
-DRV_ICONS = ((6374, (50, 38), (9, 6, 32, 26, 3, 6, 4, 2), None),   # those bitmaps: id, size, the icon's frame x, y, w, h,
-             (6528, (64, 48), (10, 7, 43, 34, 4, 9, 6, 2), 2015))  # line width, cell w, h, gap; the bitmap whose rows
+                                                   # they give value 36, and the bitmap it shows instead: a T / W
+                                                   # zoom icon of the set 5527-5553 (zoom, +/-, FNo, SS, ISO, arrows),
+                                                   # which nothing in the main program refers to
+DRV_ICONS = ((5527, (50, 38), (9, 6, 32, 26, 3, 6, 4, 2), None),   # those bitmaps: id, size, the icon's frame x, y, w, h,
+             (5534, (64, 48), (10, 7, 43, 34, 4, 9, 6, 2), 2015))  # line width, cell w, h, gap; the bitmap whose rows
                                                    # give the green fill (None: white, index 4)
 
 
@@ -508,7 +510,7 @@ def drive_icon(size, geo, fill):
 
 
 def drive_icon_edits(spec, stock):
-    """The two bitmaps of DRV_ICONS (value 38's in the Super Control Panel's drive lists, never shown on the E-P7)
+    """The two bitmaps of DRV_ICONS (T / W zoom icons, which the main program has no reference to)
     redrawn in place as the High Res icon: the new stream over the stock one (zero-padded to its length), the
     descriptor's encoded size, and its last word 0 as the stock drive icons have it. The green one's fill is, row by
     row, the most frequent fill index of a stock selected icon's row. Returns kind-0x101 edits."""
@@ -520,9 +522,8 @@ def drive_icon_edits(spec, stock):
     for i, size, geo, like in DRV_ICONS:
         pat, hits, k = struct.pack('<I', i << 16 | 3), [], -1
         while (k := stock.find(pat, k + 1)) >= 0:
-            if k + BASE >= 0x61100000:
-                hits.append(BASE + k)
-        if sorted(hits) != sorted(lst + 4 for lst, _, j in DRV_LISTS if j == i):
+            hits.append(BASE + k)
+        if hits:
             raise SystemExit(f'bitmap {i}: used at {[hex(x) for x in hits]}')
         r = o.descriptor(i)
         if r['kind'] != 'rle' or r['fmt'] != 14 or r['field6'] != 8 or (r['width'], r['height']) != size:
@@ -541,7 +542,7 @@ def drive_icon_edits(spec, stock):
             raise SystemExit(f'bitmap {i}: stream of {len(st)} B')
         cap, po, dp = r['encoded_bytes'], r['payload_offset'], r['descriptor_offset']
         new = [(po, o.data[po:po + cap], st + bytes(cap - len(st)),
-                f'bitmap {i} ({size[0]}x{size[1]}, value 38 in the drive lists) -> the High Res icon, in place, {len(st)}/{cap} B'),
+                f'bitmap {i} ({size[0]}x{size[1]}, a T / W zoom icon) -> the High Res icon, in place, {len(st)}/{cap} B'),
                (dp + 12, o.data[dp + 12:dp + 16], struct.pack('<I', len(st)), f'bitmap {i} descriptor encoded size {cap} -> {len(st)}')]
         if r['extra']:
             new.append((dp + 20, o.data[dp + 20:dp + 24], bytes(4), f'bitmap {i} descriptor last word {r["extra"]} -> 0 (as the stock drive icons)'))
@@ -583,7 +584,7 @@ def drive_edits(stock):
     at 12, which no other row has; the stored High Res property (758) stays 0 (with 1 the stock record layer runs
     its own High Res pass). Rules: in each of the drive rules' maps the entry of value 38, which has no row,
     becomes value 36's: 36 where 25 maps to itself (rules 55 / 56, stills), else what 31 maps to. Lists: value 36's
-    entry in the Super Control Panel's four drive lists shows value 38's bitmap (drive_icon_edits redraws it).
+    entry in the Super Control Panel's four drive lists shows a zoom icon's bitmap (drive_icon_edits redraws it).
     Returns [(address, old, new, why)]."""
     def u32(a):
         return struct.unpack_from('<I', stock, a - BASE)[0]
@@ -591,7 +592,7 @@ def drive_edits(stock):
     row = struct.pack('<16I', *DRV_ROW)
     if n0 != n1 - 1 or r0 != r1 + 64 * n1 or v0 != v1 + 4 * n1 or stock[r1 + 64 - BASE:r0 - BASE] != stock[r0 - BASE:r0 + 64 * n0 - BASE] or \
             stock[v1 + 4 - BASE:v0 - BASE] != stock[v0 - BASE:v0 + 4 * n0 - BASE] or u32(v1 + 4 * (n1 - 1)) != 35 or \
-            any(stock[r1 + 64 * i - BASE:r1 + 64 * i - BASE + 64] == row for i in range(n1)) or PLH != (r0 + 64, r0 + 64 * n0):
+            any(stock[r1 + 64 * i - BASE:r1 + 64 * i - BASE + 64] == row for i in range(n1)) or PLH != (r0 + 192, r0 + 64 * n0):
         raise SystemExit('drive tables: not as studied')
     for d, var, r, v, n in DRV:
         if stock[d - BASE:d - BASE + 16] != struct.pack('<HHIIHH', 3281, var, r, v, 64 * n, 64):
@@ -616,7 +617,7 @@ def drive_edits(stock):
                     f'drive rule map {m:#x} (rules {", ".join(map(str, rules))}): the entry of 38 becomes 36 -> {rn}'))
     for lst, old, new in DRV_LISTS:
         ks = [k for k in range(21) if u32(lst + 12 * k) == 36]
-        if len(ks) != 1 or u32(lst + 12 * ks[0] + 4) != old << 16 | 3 or (u32(lst), u32(lst + 4)) != (38, new << 16 | 3):
+        if len(ks) != 1 or u32(lst + 12 * ks[0] + 4) != old << 16 | 3 or u32(lst) != 38:
             raise SystemExit(f'drive list {lst:#x}: not as studied')
         a = lst + 12 * ks[0] + 4
         out.append((a, stock[a - BASE:a - BASE + 4], struct.pack('<I', new << 16 | 3),
