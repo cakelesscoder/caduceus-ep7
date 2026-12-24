@@ -54,7 +54,7 @@ ND · What does not work · Sites · Firmware facts.
    (not across a power-off in the High Res drive).
 4. One press. The display shows the start delay's seconds, then "BUSY n/8" during the exposures, then
    "MERGING IMAGES" with a progress bar. The 80 MP file is written beside the burst's 20 MP ORF, with `H` for the
-   name's first character (`HC040088.ORF` beside `PC040088.ORF`).
+   name's first character and the next file number (`HC040089.ORF` beside `PC040088.ORF`).
 5. With the hr_mode layer (built after spot_af): Custom Menu C2 → Computational Mode chooses High Res, ND2 / ND4 /
    ND8 or their 14-bit forms (see ND); the row is greyed while High Res Shot is Off. Without that layer the mode is
    High Res.
@@ -72,9 +72,12 @@ Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
   green by 5 .. 30 % depending on the place. Indoors under artificial light the mode is of limited use; daylight and
   a steady lamp are fine.
 - Quality RAW only. The merged file has the 20 MP file's header with the main image's size fields changed.
-- **Playback does not list the merged file** [V]: it has the same file number as the burst's 20 MP file, and playback
-  shows one picture a number. Copied to a free number under a `P` name it plays, with frame 1's embedded preview and
-  the 20 MP dimensions in the info display. Rec View shows the 20 MP frame between the burst and the merge.
+- **File number** [V]: the merged file takes the number after the burst's 20 MP file, when that is the card's next
+  file number (drive states + 6, 0xa278707e), and raises the next number by one, so the next shot takes the one after. Playback and All Erase know a
+  file from the card's file list, which is built when the card is mounted: they see the merged file after the next
+  power-on, then show it (frame 1's embedded preview, the 20 MP dimensions in the info display) and erase it. With the
+  same number as the 20 MP file (when another file took the next number, or at 9999), playback shows one picture
+  that number and All Erase leaves both files. Rec View shows the 20 MP frame between the burst and the merge.
 - No hand-held mode, no JPEG, no motion handling.
 
 ## Times [V]
@@ -172,7 +175,7 @@ Another blob with the same contract can be loaded in place of this one; `blob.py
    stock in-place pixel correction) and cancels them the way the stock cancel does.
 6. **Merge**: hot pixels, brightness measure, merge on three CPUs into the output buffer (below).
 7. **File.** The stock raw compressor packs the output; the blob writes header and stream to the stock file's name
-   with `H` for its first character, opened with mode `"wd"` (whole sectors straight from the caller's buffer; with
+   with `H` for its first character and the next number (above), opened with mode `"wd"` (whole sectors straight from the caller's buffer; with
    `"w"` the file system copies 16 KB at a time). Without that path it writes `EP7MOD/HRnnnnnn.ORF`, the first
    number not on the card.
 8. **End.** The "recording done" handler would call a release through a null controller; `hr_cl` has it go on as
@@ -341,7 +344,8 @@ without that layer the setting stays 0. Menu item and drive are used as for High
     its value 12 first) is set to 14. LibRaw 0.22 takes the white level and the black levels' scale from it.
   - Readers: LibRaw 0.22 or later (LibRaw-based programs; darktable with LibRaw chosen for the file). Readers that
     take an E-P7 ORF as 12 bit read it wrongly.
-- **File.** Beside the burst's first frame (`P...ORF`), with `N` for the name's first character.
+- **File.** Beside the burst's first frame (`P...ORF`), with `N` for the name's first character and the next number
+  (as High Res).
 - **Limits.** The exposures are separate, with the burst's gaps between them, so fast motion can show steps where
   a real filter gives a smooth blur. No live preview. At most eight frames, 3 stops.
 

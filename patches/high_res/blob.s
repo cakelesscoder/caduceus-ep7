@@ -334,6 +334,16 @@ r_out:
  movm (sp),[d2,d3,a2,a3]
  rets
 
+.macro dg o                           /* d1 = 10 d1 + the decimal digit at \o of a0. Uses d0, a1 */
+ mov d1,a1
+ asl 2,d1
+ add a1,d1
+ add d1,d1
+ movbu (\o,a0),d0
+ add -48,d0
+ add d0,d1
+.endm
+
 orf:                                  /* call orf,[d2,d3,a2,a3],28 (a3 = B): the 80 MP ORF from the 8 frames and
                                          frame 0's ORF in its file buffer (B+15740, starting 'IIRO'): the raw
                                          strip's offset from IFD0 tag 273; a pool-3 buffer for `mrg` and, behind
@@ -573,6 +583,33 @@ o_vb:
  mov 78,d0
 o_nam:
  movbu d0,(-13,a0)
+ clr d1                               /* the name's number n (its digits at -9 .. -6) */
+ dg -9
+ dg -8
+ dg -7
+ dg -6
+ cmp 9999,d1
+ bcc 2f
+ inc d1
+ movhu (0xa278707e),d0                /* the card's next file number (drive states + 6) */
+ cmp d0,d1
+ bne 2f
+ inc d0                               /* n + 1 is the next: the merged file takes it, the next becomes n + 2 */
+ movhu d0,(0xa278707e)
+ mov a0,a1
+ add -6,a1
+1:
+ movbu (a1),d0
+ inc d0
+ cmp 58,d0
+ bne 3f
+ mov 48,d0
+ movbu d0,(a1)
+ add -1,a1
+ bra 1b
+3:
+ movbu d0,(a1)
+2:
  mov 1,d1
 3:
  cmp 0,d1

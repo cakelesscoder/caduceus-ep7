@@ -1750,6 +1750,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x600f81d5",
+   "name": "lens_fn_key_post",
+   "kind": "code",
+   "subsystem": "lens",
+   "confidence": "C",
+   "sig": "mov 0x02001516,d0",
+   "notes": "In the lens status handler: bit 29 of the status word (4,a2) set and lens_fn_pressed 0 -> posts 0x02001516; cleared and lens_fn_pressed 1 -> posts 0x02011516 (0x600f81ee). Camera (8-25mm PRO, app dbglvl ffffffff): each press logs 02001516 then application key 02002202, each release 02011516 / 02012202",
+   "source": "docs/LENS_BUTTONS.md"
+  },
+  {
    "addr": "0x600fa223",
    "name": "dbgring_save_card",
    "kind": "func",
@@ -1938,6 +1948,16 @@
    "sig": "task 94 entry",
    "notes": "prio 36, stack 0x1000",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x6018fabd",
+   "name": "saf_ae_timing_by_rls_priority",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "",
+   "notes": "Picks the S-AF AE timing (texts SAF_AE0 .. SAF_AE2): in AF mode 0 / 3 (S-AF, S-AF+MF) by key 0x8df1 (setting 79, Rls Priority S), in 1 / 4 (C-AF, C-AF+TR) by 0x8e01 (setting 80, Rls Priority C) [camera: 79 On releases without focus in S-AF; 80 Off holds the release in C-AF]",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x60190df7",
@@ -2376,7 +2396,7 @@
    "subsystem": "lens",
    "confidence": "V",
    "sig": "`call ..,[d2,a2],28`, a0 a 24-B request {u8 channel, u16 code (+2), u16 pulse (+4), u8 1 (+8), u16 speed (+10), u8 20 (+12)}",
-   "notes": "Posts a focus drive request: interrupts masked, the channel's busy byte 0x621d083c + channel set, the request copied to the channel's slot, 0x621d043e = 1; an error log and no copy while the channel is busy (0x601ffcb8). The stock bracket drive 0x6065fbd6 (from TAKE_FOCUS 0x603) and focus_bkt's fb_dx post with channel 0, code 10 and an absolute pulse (camera: the lens steps)",
+   "notes": "Posts a focus drive request: interrupts masked, the channel's busy byte 0x621d083c + channel set, the request copied to the channel's slot, 0x621d043e = 1; an error log and no copy while the channel is busy (0x601ffcb8). The stock bracket drive 0x6065fbd6 posts with channel 0, code 10 and an absolute pulse (camera: the lens steps)",
    "source": "patches/focus_bkt"
   },
   {
@@ -2458,6 +2478,16 @@
    "sig": "task 115 entry",
    "notes": "prio 25, stack 0x1000",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x60289a3b",
+   "name": "take_command_search",
+   "kind": "code",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "state table +12, command at (80,sp)",
+   "notes": "Take task 0x60289852: a command from the API queue (0x60040d98) is searched in the current state's command table and its handler called (`calls`, a0 the message); no entry: dropped. 0x60289908: the same for the internal events (table +16, event at (48,sp))",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x6028a23b",
@@ -2618,6 +2648,16 @@
    "sig": "capture command builder",
    "notes": "Calls 0x6055545e, stores cap+0x1326 / +0x13b0 / +0x15f0 / +0x1650 / +0x384a / +0x13b8 / +0x5da0 pointers at cmd+0x1bc..0x1d8",
    "source": "docs/VIGNETTE_FIX.md"
+  },
+  {
+   "addr": "0x602a623d",
+   "name": "take_seq_fps_key",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "d0 H, d1 silent, a0 Pro Capture -> d0 value",
+   "notes": "The sequential frame rate's property: Pro Capture 0x5412 (H) / 0x5402 (L), silent 0xf152 / 0xf142, else 0x77d2 / 0x77c2. Pre-shutter frames are read at 0x60299028 (0x5472) and 0x6029906c (0x5462)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x602a79ef",
@@ -2808,6 +2848,16 @@
    "sig": "d0 sid -> a0 descriptor",
    "notes": "Hash sid & 63 at 0x62247d48 (built by 0x602b16f7 over the 439 records)",
    "source": "docs/RE_SETTINGS.md §1"
+  },
+  {
+   "addr": "0x602b2d60",
+   "name": "rule_map_lookup",
+   "kind": "code",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "value -> target",
+   "notes": "In the rule routine 0x602b2961: the matching rule's map {u16 value, s16 target} is searched for the value; a value without an entry maps to itself. 0x602b2d29: a value can be chosen while an entry has it as its target. 0x602b2da2: a map whose entries all have the target of the first locks the setting (256)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x602b2fad",
@@ -3220,6 +3270,16 @@
    "source": "static read of 1.1; console where marked (camera)"
   },
   {
+   "addr": "0x602f2aad",
+   "name": "take_api_zero_lag_trigger",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "-> d0",
+   "notes": "Take API \"Take_Start_Take_Picture_Zero_Time_Lag\" (wrapper 0x60876aee, called from executeTakePictureForZeroLag 0x60971a51): posts command 20 to the take task. Handlers 0x602a33cb / 0x602a33df (mode byte := 2) in event tables of the Stl and Cont states (the eight words at 0x6042bf80-0x6042cb78); the tables of HsContTake / Wait / Rdy / End (0x6042cd0c-) have none [camera: a Pro Capture H burst writes no file]",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x602fcb69",
    "name": "key_filter",
    "kind": "func",
@@ -3590,6 +3650,16 @@
    "source": "docs/VIGNETTE_FIX.md"
   },
   {
+   "addr": "0x6034442b",
+   "name": "imgpro_callback",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "d0 event, a0 callback {function, argument}, a1 data; d0 the answer",
+   "notes": "Calls the function (d0 event, a0 data, a1 argument); no function: answers 1. The record layer's function is 0x603e7b83 (events 2, 12, 13 cancel poll, 14, 16, 19 buffer, 20 release, 32, 34)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x6034667e",
    "name": "isp_desc_write",
    "kind": "func",
@@ -3680,6 +3750,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §7"
   },
   {
+   "addr": "0x60350a3a",
+   "name": "imgpro_work_alloc",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 callback, a1 data",
+   "notes": "Event 19 to the callback with the data: +72 the bytes wanted, +81 the kind (3); the buffer comes back at +64. No buffer or answer 0: error 40643 / 40449. Released by 0x60350a1b (event 20)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x603510af",
    "name": "job_req_slot_get",
    "kind": "func",
@@ -3697,6 +3777,26 @@
    "confidence": "C",
    "sig": "d0 size, a0 destination, a1 source",
    "notes": "Queues a DMA copy and returns at once (the source must stay as it is until the copy ran). Hardware masters see RAM at bus 0xc0000000..; the CPUs cannot address all of it",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x603523db",
+   "name": "imgpro_bayer_combine",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 request, a1 callback {function, argument}; call ..,[d2,d3,a2,a3],16; d0 status (0 ok)",
+   "notes": "Output = A x gain + B x gain on raw buffers (gain u16, 2048 = 1). Request: input A +0, input B +88 (each {address, 0, u16 format (263 12 bit, 266 14 bit), row, width, height, used w, used h, 0, 0, centre x, centre y, u8 flags}, +64 4 x u16 white balance (1024 none), +72 4 x u16 (128 neutral), +80 u16 level, +82 u16 gain, +84 u8), output +176, +232 u16 the output's white balance (1024). The output may be input A's buffer. Called by the Multiple Exposure combine loop 0x603edeec. Camera-tested from the High Res blob (`ndh`)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60353408",
+   "name": "imgpro_bayer_input",
+   "kind": "code",
+   "subsystem": "imgproc",
+   "confidence": "V",
+   "sig": "a0 input description, a1 callback, d0 level, d1 byte, stack: the +72 and +64 groups",
+   "notes": "An input of 0x603523db: asks for a buffer of a whole frame (0x60350a3a, event 19) and DMA-copies the input into it (0x6035175e) when the white balance is 4 x 1024 and the other group 4 x 128; else applies them on the way. Sets the copy's used area and its centre x (row / 2); the centre y stays the caller's",
    "source": "docs/HIGH_RES.md"
   },
   {
@@ -5050,6 +5150,16 @@
    "source": "docs/RE_AE.md §2, §5"
   },
   {
+   "addr": "0x6042d570",
+   "name": "take_state_table",
+   "kind": "table",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "20 B {u32, char* name, entry, commands, events}",
+   "notes": "Take sequencer states, record = base + 20 x state: Idle 1 .. HsContTake 26 (name word 0x6042d768, entry word 0x6042d76c), HsContWait 27, HsContRdy 28, HsContEnd 29 .. SwgPanoramaEnd. Tables of 8 B {id, handler}, end 0xffff: +12 the commands of the take API's queue, +16 the internal events",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x6042d678",
    "name": "seq_state_table",
    "kind": "table",
@@ -5058,6 +5168,16 @@
    "sig": "records of 20 B: name, entry function, two tables, id",
    "notes": "The take sequencer's states. HsContTake's entry word is at 0x6042d76c; replacing a state's entry word is a data-only hook for \"this state begins\"",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60430426",
+   "name": "drive_column_sids",
+   "kind": "table",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "16 x u16",
+   "notes": "Sub-settings of the drive rows' columns: 1487 sequential, 1493 speed (0 L, 2 H), 1555, -, 87 self-timer seconds, 1503, 166 anti-shock, 758 High Res, 764 silent, 1158 Pro Capture, 3200 = none. Record of id 3281 (34 B records from 0x60430424, lookup 0x602b15f2)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x604317ac",
@@ -5140,6 +5260,26 @@
    "source": "docs/RE_SETTINGS.md §1"
   },
   {
+   "addr": "0x604caf64",
+   "name": "lens_btn_codes_54",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "u16 x 28",
+   "notes": "Function codes of sid 54 (validator record 0x604cda94); 0x604caf9c holds the same 28 for sid 55 (record 0x604cdaa8)",
+   "source": "docs/LENS_BUTTONS.md"
+  },
+  {
+   "addr": "0x604cafd4",
+   "name": "lens_btn_codes_56",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "u16 x 29, 58 B",
+   "notes": "Function codes of sid 56, the L-Fn key (validator record 0x604cdabc; its fourth field's low u16 is the list size in bytes): 3209 AF Stop, then the 28 of sids 54 / 55, among them 1149 AF Limiter, 605 BKT, 3200 Off. The picker shows this list",
+   "source": "docs/LENS_BUTTONS.md"
+  },
+  {
    "addr": "0x604cc98c",
    "name": "validator_table",
    "kind": "table",
@@ -5150,6 +5290,16 @@
    "source": "docs/FIRMWARE_GUIDE.md §3"
   },
   {
+   "addr": "0x604cc98c",
+   "name": "setting_validator_records",
+   "kind": "table",
+   "subsystem": "settings",
+   "confidence": "C",
+   "sig": "20 B: {u16 setting, u16 0x80, u32 list, u32 0, u16 bytes, u16 element size, ..}",
+   "notes": "The values a setting takes. Records 1065 / 1066: Max fps of Pro Capture L / H, lists 0x604cc3c2 (100, 150, 180) and 0x604cc3c8 (150, 200, 300, 600), in tenths of a frame per second [camera: a menu list entry whose value the list lacks is drawn empty]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x604cda94",
    "name": "lens_btn_lists",
    "kind": "table",
@@ -5158,6 +5308,26 @@
    "sig": "",
    "notes": "L-Fn validator lists 0x604cda94/a8/bc (28/28/29 codes)",
    "source": "docs/LENS_BUTTONS.md"
+  },
+  {
+   "addr": "0x604d1c84",
+   "name": "af_limiter_validator",
+   "kind": "struct",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "{0x80047d, list, 0, 0x10002, 0x100}",
+   "notes": "Sid 1149 AF Limiter, values 0 Off, 1 On (key 0x5391). Next record 0x604d1c98: sid 1150, the distance set in use, values 0-2 (key 0x53a1). Near distances sids 1151 / 1153 / 1155 (key 0x53b2 index 0-2), far 1152 / 1154 / 1156 (key 0x53c2), unit sid 1274 (key 0x5651): no validator record for the distances",
+   "source": "docs/AF_LIMITER.md"
+  },
+  {
+   "addr": "0x604d1cc0",
+   "name": "pro_capture_validators",
+   "kind": "struct",
+   "subsystem": "settings",
+   "confidence": "V",
+   "sig": "{0x800487, list, 0, 0x20006, 0x500}",
+   "notes": "Validator record of sid 1159 (0x604d1ce8: 1161). Pro Capture settings: 1159 / 1160 max fps L / H (keys 0x5402 / 0x5412; this body's values 50 / 110), 1161 / 1163 frame limiter on, 1162 / 1164 its count (25), 1165 / 1166 pre-shutter frames (0x5462 / 0x5472; 6), 1408 lens condition as the UI stores it (0x53d1, set at 0x60cd43f1 from checkZeroLagLensCondition), 1592 (0x28a1) the drive rules' condition that maps 38 / 39 to 0",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x604d33db",
@@ -5650,6 +5820,16 @@
    "source": "docs/SD_V2_CRASH.md"
   },
   {
+   "addr": "0x60618907",
+   "name": "dcf_request",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "a0 parameters (u16 +0 = 0x2000 | sub-code); `call ..,[d2,d3,a2,a3],36`",
+   "notes": "Dispatches the sub-code (0..10) through dcf_request_table; FILECLBK's class-0 handler 0x6062fe7c maps codes 0x30..0x3a to sub-codes (0x32 -> 1, 0x33 -> 2, 0x34 -> 3, 0x35 -> 5, 0x36 -> 6, 0x37 -> 7, 0x38..0x3a -> 8..10)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x60618b53",
    "name": "card_mount_dcf_init",
    "kind": "func",
@@ -5670,6 +5850,16 @@
    "source": "docs/RE_SETTINGS.md §6"
   },
   {
+   "addr": "0x6061975f",
+   "name": "dcf_new_file",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "C",
+   "sig": "a0 the request's parameters, d0 1, a1 0",
+   "notes": "DCF request sub-code 1 (FILECLBK code 0x32 \"new file\"): the next folder / file number (dcf_next_file_number), a folder above 999 refused (2562), the new node to the parameters' +24 with the folder / number at its +36 / +38",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x6061a71e",
    "name": "fs_appevent_qid",
    "kind": "data",
@@ -5678,6 +5868,56 @@
    "sig": "",
    "notes": "FS library holds appevent queue id (+28); posts via 0x6061aace/0x6061aaeb -> 0x6061aa93 -> 0x600514b6(-1)",
    "source": "docs/REVIEW_SD_V2.md"
+  },
+  {
+   "addr": "0x6061a9de",
+   "name": "prm_dcfnum_folder_get",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "Property 0xA142 (PRM_DCFNUM_FOLDER) through 0x6061a9b0 (the largest of n indices of a key)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061a9ef",
+   "name": "prm_dcfnum_file_get",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "`call ..,[],4` -> d0",
+   "notes": "Property 0xA152 (PRM_DCFNUM_FILE). Console: 100 / 1 across shots while the files counted on (not the numbering source there)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061aa00",
+   "name": "prm_dcfnum_folder_set",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "d0 index, d1 value; `call ..,[d2],8`",
+   "notes": "prop_set of 0xA142",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061aa17",
+   "name": "prm_dcfnum_file_set",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "d0 index, d1 value; `call ..,[d2],8`",
+   "notes": "prop_set of 0xA152; 0x6061a852 resets both to 100 / 1",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6061b540",
+   "name": "dcf_next_file_number",
+   "kind": "func",
+   "subsystem": "fileio",
+   "confidence": "C",
+   "sig": "d0 card, d1, a0 / a1 outs (folder, file)",
+   "notes": "Called from dcf_new_file: the larger of the current folder's highest number + 1 (the card's file list, 0x6061ab89) and, in one mode, PRM_DCFNUM_FILE + 1; checks the folder's maximum 0x60618748",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0x6061d46c",
@@ -5727,6 +5967,26 @@
    "confidence": "C",
    "sig": "`mov (12,sp),d0; and -65536,d0`",
    "notes": "FILECLBK after a request is received: (12,sp) its code, (16,sp) its parameters. Class 0 codes 0x30..0x3a go through the table 0x6070a364; 0x32 is \"new file\" (the parameters' +24 is the new file's node by the next request), 0x33 ends a file's saving",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6063046d",
+   "name": "con_file",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "d0 argc, a0 argv",
+   "notes": "Console command `file`: mount, umount, format, pwd, cd, ls, rm, rmdir, mkdir, chmod, cat, ..., formatex, filetest, ...; unknown sub-commands go to fileif_test_main. Destructive sub-commands among them",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x60633979",
+   "name": "con_file_filetest",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "",
+   "notes": "`file filetest`: creates C:\\TESTFILE.BIN (16384 B), reads it, sets its attribute, deletes it (camera)",
    "source": "docs/HIGH_RES.md"
   },
   {
@@ -5810,6 +6070,16 @@
    "source": "docs/SD_BUNDLES.md"
   },
   {
+   "addr": "0x606367b4",
+   "name": "fileif_test_main",
+   "kind": "func",
+   "subsystem": "console",
+   "confidence": "V",
+   "sig": "d0 argc, a0 argv",
+   "notes": "`file if <sub>`: status, mount, umount, format, size, attr, read, write, path, del, mkdir, cp, ..., remain, dump, ... `file if remain 0` prints PRM_DCFNUM_FOLDER / PRM_DCFNUM_FILE (read-only, camera)",
+   "source": "docs/HIGH_RES.md"
+  },
+  {
    "addr": "0x60643765",
    "name": "fileif_classify",
    "kind": "func",
@@ -5870,6 +6140,16 @@
    "source": "docs/STARRY_SKY_AF.md"
   },
   {
+   "addr": "0x6065fbd6",
+   "name": "fcs_bracket_drive",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "`ret [d2,a2,a3],120`",
+   "notes": "One bracket step, before the frame's planner call. Nothing while the done flag 0x622beb30 is set; keeps the first pulse in 0x622beb32. Label 0 (0x622beb00) not 0: goes to the table target of the frames planned (0x622beb10 + 2 x 0x622beafe). Label 0 = 0: the lens pulse (rec+40) minus the step 0x622beb2e, not below the lens's end stop (rec+22), where it sets 0x622beafd. Posts through fcs_drive_request. Camera: with the tables, frame 2 of a 15-frame plan from 4061 went to the plan's moved start; without them 4171 went down in 85s to 3321 and then 3260, 172 pulses past FocusStepInfinity 3432, and the burst ended there. It ran before every frame in silent sequential H; in sequential L the lens stayed at the focus point",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x6065fefa",
    "name": "fcs_focus_bracket_reset",
    "kind": "func",
@@ -5900,6 +6180,36 @@
    "source": "static read of 1.1; console where marked (camera)"
   },
   {
+   "addr": "0x60660098",
+   "name": "fcs_bracket_count_invalid",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "count below 3 or above 15",
+   "notes": "Logs (line 457), takes 15 and builds. The count is the low byte of key 0x96e2's value (0x6066008f)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x606600e3",
+   "name": "fcs_bracket_build_targets",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "C",
+   "sig": "in fcs_calc_focus_bracket_info, frame 0, count 3..15",
+   "notes": "Writes the labels and targets: target 0 = the lens pulse (rec+36), then the frames before the focus point from the far-near side down, then the frames after it one step apart. If the last target would pass the limit rec+18 (or the first the limit rec+32) the whole series moves so that it ends at the limit (0x6066012a, 0x6066013c, layout 0x606601d3). Camera: 15 frames of 85 from 4061 with infinity 3432: second frame near 4537, the last at infinity",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x6066029f",
+   "name": "fcs_bracket_out",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "the planner's output tail",
+   "notes": "Every frame: the step to the first out, label[frames planned] to the second (read without a bound), frames planned + 1; then a debug dump of the 15 slots. Frames after the first come here straight from 0x6065ff9f",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x60684671",
    "name": "fcs_engine_idle_check",
    "kind": "func",
@@ -5908,6 +6218,16 @@
    "sig": "-> d0",
    "notes": "Called at the head of the start commands (table 0x607166d0: 0x1101, 0x1201, 0x1401, 0x1601, 0x1701, 0x1801, 0x1b01, 0x1b04 ..). Engine state 0x622c1650 not 0, 3 or 4 (0x60688ce0): warning `IF 0F802005`, line 495",
    "source": "docs/STARRY_SKY_AF.md"
+  },
+  {
+   "addr": "0x606912fa",
+   "name": "fcs_limit_enable",
+   "kind": "func",
+   "subsystem": "af",
+   "confidence": "I",
+   "sig": "-> d0 0 / 1",
+   "notes": "Result printed as \"focus_limit_enable\" (0x6069135a): 1 when the lens record exists and the range checks on its (22..36) u16 fields pass [I for the meaning of the fields]",
+   "source": "docs/AF_LIMITER.md"
   },
   {
    "addr": "0x6069166d",
@@ -5950,6 +6270,16 @@
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
   },
   {
+   "addr": "0x606bc8a5",
+   "name": "fcs_param_print_focus_limit",
+   "kind": "code",
+   "subsystem": "af",
+   "confidence": "V",
+   "sig": "prop_get(0x5391) and the module's copy -> print",
+   "notes": "In the focus module's parameter print: focus_limit 0x5391, then select_mode 0x53a1 (0x606bc8c8), unit 0x5651 (0x606bc8f7), far_distance 0x53c2 (0x606bc92a), near_distance 0x53b2 (0x606bc960); names in the list at 0x607279b4. The module's copies are reached through pointers at 0xa2788e98 .. 0xa2788ea8",
+   "source": "docs/AF_LIMITER.md"
+  },
+  {
    "addr": "0x606bd969",
    "name": "fcs_start_astro_branch",
    "kind": "code",
@@ -5966,8 +6296,18 @@
    "subsystem": "lens",
    "confidence": "V",
    "sig": "TAKE_FOCUS 0x603 worker",
-   "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. In P/A/S/M Focus BKT bursts never reach it (v0.37.1 test5 log: no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6)",
+   "notes": "Drives one bracket step (0x6065fbd6) only with mode_focus 0/1 and state 5/21; the take sequencer sends 0x603 (0x602a159e) only for its focus bracket flag. v0.37.1 test5 log (P/A/S/M Focus BKT): no 0x603, the planner read 0x6065ff72 runs once a frame at TAKE_FOCUS state 6. In silent sequential H the drive 0x6065fbd6 does run before every frame of a P/A/S/M Focus BKT burst (camera, 2026-12-13, 8-25mm PRO: with no other drive request the lens went down by the planner's step each frame, to the end stop)",
    "source": "patches/focus_bkt"
+  },
+  {
+   "addr": "0x606d35e1",
+   "name": "release_reads_rls_priority",
+   "kind": "func",
+   "subsystem": "shoot",
+   "confidence": "C",
+   "sig": "",
+   "notes": "The release sequence reads keys 0x8df1 and 0x8e01 into a pair of bytes; under a condition before it (0x606d35cf) both become 1",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x606d4880",
@@ -6028,6 +6368,16 @@
    "sig": "task 37 entry",
    "notes": "prio 55, stack 0x800",
    "source": "docs/ATLAS.md §2.1 (descriptor 0x600389d0)"
+  },
+  {
+   "addr": "0x607084cc",
+   "name": "dcf_request_table",
+   "kind": "table",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "11 x handler",
+   "notes": "dcf_request's sub-codes 0..10; 1 -> 0x606189d1 (dcf_new_file)",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0x6070a364",
@@ -6910,6 +7260,16 @@
    "source": "docs/BUTTONS.md §4e"
   },
   {
+   "addr": "0x60875a08",
+   "name": "take_picture_zero_lag_state",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "`mov 1158,d0; call sid_get; cmp 1,d0`",
+   "notes": "In the takePicture wrapper: with sid 1158 == 1 the take request's zero-lag field is 1 (buffering) or 2 (state 0, 0x6076b81f); log \"### takePicture getZeroLagState\"",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x60882ec4",
    "name": "getOutputSizeForFineZoom",
    "kind": "func",
@@ -7000,6 +7360,16 @@
    "source": "docs/HIGH_RES.md"
   },
   {
+   "addr": "0x609353c2",
+   "name": "judgeseqatt_zero_lag",
+   "kind": "site",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "`mov 1158,d0; call sid_get; cmp 1,d0 .. mov 764,d0 .. or 131072,d2`",
+   "notes": "In JudgeSeqAtt: sid 1158 == 1 and sid 764 (silent) == 1, reached with sid 1493 (speed) 0 or 2, sets the sequence attribute 0x20000 (\"Zero Lag\"). 764 == 1 with 1158 == 0 sets 0x10000 (\"Silent H/L\", 0x6093536a)",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x60942536",
    "name": "rcvRecordingDoneIn_active",
    "kind": "func",
@@ -7010,6 +7380,26 @@
    "source": "docs/HIGH_RES.md"
   },
   {
+   "addr": "0x609447e5",
+   "name": "capture_bracket_count_step",
+   "kind": "func",
+   "subsystem": "seq",
+   "confidence": "V",
+   "sig": "a0 the capture object",
+   "notes": "After a frame, with flag 0x8000: the object's counter (+498) + 1, and at or above bracket_max_shoot_count the sequence's end 0x6094f064. With flag 8 the counter goes up again and the count's low byte is shown (0x60944855)",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
+   "addr": "0x6095057d",
+   "name": "capture_bracket_count_set",
+   "kind": "func",
+   "subsystem": "seq",
+   "confidence": "V",
+   "sig": "a0 the capture object; `ret [d2,d3,a2],24`",
+   "notes": "Sets bracket_max_shoot_count: flag 128 of 0x61facd64: 8 - setting 15000 (log \"R_NIGHT_SHOT\"); else setting 5 > 0: its value - setting 15000 (\"AE or HDR BKT\"); else setting 140 > 0: its value - setting 15001 (\"FL-BKT\"); else 8, or 1 without flag 0x8000 (\"Not-BKT\"). 7 callers",
+   "source": "patches/focus_bkt/build.py"
+  },
+  {
    "addr": "0x6096b73c",
    "name": "sendTakePictureContinue",
    "kind": "func",
@@ -7018,6 +7408,26 @@
    "sig": "",
    "notes": "ME parts; entryTAKE_PICTURE_CONT 0x6096a1c7; frame array malloc(20) 0x6091b038 (5-frame hard limit)",
    "source": "docs/LIVE_ND.md"
+  },
+  {
+   "addr": "0x60974737",
+   "name": "seq_start_zero_lag_buffering",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "a0 sequence part",
+   "notes": "CmpSqp_SequencePartsZeroLag startZeroLagBuffering: with attribute 0x20000 it reads the frame limit (0x6097498b) and starts a take through 0x608753e5; sets the zero-lag state 1 (0x6076b816). Runs on the half-press [camera: frames from 0.2 s after the half-press]",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
+   "addr": "0x6097498b",
+   "name": "seq_zero_lag_frame_limit",
+   "kind": "func",
+   "subsystem": "capture",
+   "confidence": "V",
+   "sig": "a0 part -> d0",
+   "notes": "getZeroLagBuffrLimit: speed L (1493 == 0) with sid 1161 == 1 -> sid 1162; speed H (1493 == 2) with sid 1163 == 1 -> sid 1164; capped by the buffer's own limit",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x60a9a918",
@@ -7860,6 +8270,16 @@
    "source": "docs/PLUGINS.md §13"
   },
   {
+   "addr": "0x60ce026a",
+   "name": "ca_key_action_class2",
+   "kind": "code",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "frame [d2,d3,a2,a3],60; d2 action, a2 CA module, a3 event record",
+   "notes": "Class-2 (one-shot) button actions from ca_key_generic: kmap, a CANEXEC check (0x60cce3dc), then `jmp` through 0x60f48ed4 by action - 1; every case calls 0x60cd423b first and returns with `ret [d2,d3,a2,a3],60`",
+   "source": "docs/ETTR.md"
+  },
+  {
    "addr": "0x60ce05ab",
    "name": "ca_key_release",
    "kind": "func",
@@ -7888,6 +8308,26 @@
    "sig": "state 0x590d handler for Fn release 0x0100002f",
    "notes": "Sub-function action = 0x60cc8929 (sid 437 -> table 0x60f38d8c: 6 -> 49 colour/mono profile, 3 -> 50 aspect); 49 -> call 0x60ceb5b6 -> state 0x5800",
    "source": "docs/PLUGINS.md §12"
+  },
+  {
+   "addr": "0x60ce3260",
+   "name": "btn_action_af_limiter",
+   "kind": "code",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "action 38",
+   "notes": "Button action 38 (function code 1149): reads sid 1149 (0x60ccf9f3) and writes the other value (0x60ccf98c)",
+   "source": "docs/AF_LIMITER.md"
+  },
+  {
+   "addr": "0x60ce3739",
+   "name": "myset_button_fn",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "d0 action 3 .. 6",
+   "notes": "Handler of the button functions MYSET_1 .. MYSET_4 (codes 3470 .. 3473 in the function table 0x60f38af8): slot = action - 2; with no slot noted in 0x61fb0be8 (or another one) it starts the slot (0x60ce3772: asks its validity, changes to mode 16 + slot - 1), with the same slot noted it ends it (0x60ce3885) [camera: a press recalls the custom mode assigned from the menu]",
+   "source": "docs/CUSTOM_MODES.md"
   },
   {
    "addr": "0x60ceb5b6",
@@ -8750,6 +9190,16 @@
    "source": "docs/RE_UI.md §4.2"
   },
   {
+   "addr": "0x60ddc3c1",
+   "name": "custom_menu_page_open_fn",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "a0 2CNL actuator -> d0 4 (open) / 0",
+   "notes": "Pre function of the Custom Menu tab's transitions: page id 3324 .. 5076 -> column mode by the cases 0x6114d128, then 4 when one of the mode's rows (0x60de2ef0) passes CANEXEC",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x60de3540",
    "name": "CursorMove_Init",
    "kind": "func",
@@ -9200,6 +9650,16 @@
    "source": "docs/RE_UI.md §5.1"
   },
   {
+   "addr": "0x60e8a975",
+   "name": "pro_capture_value_drawer",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 viewer, a1, d0 row, d1",
+   "notes": "Value drawer of item keys 26 / 27 (Pro Capture L / H pages): by the key at +1802 it writes the numbers of settings 1165 / 1162 (key 26) or 1166 / 1164 (key 27, block 0x60e8aa1d), then draws by the row: 1159 / 1165 / 1163 the plain value (0x60e8aba0), 1161 / 1160 at 0x60e8ab39, 1166 at 0x60e8ab5b; any other row returns with no value [camera: on a page of another key the two modes' Pre-shutter Frames and limiter rows show no value]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x60e8af1c",
    "name": "menu_value_column",
    "kind": "func",
@@ -9218,6 +9678,26 @@
    "sig": "`cmp 5054,d3 .. cmp 5057,d3`",
    "notes": "menu_value_column's cases of rows 5054..5057: the lens's values from the GUI data block 172 (1556 B, gui_db_get), 84 B a lens: the name (u16 characters) at +716, the focal length at +784, the aperture at +788; a name over 8 characters is cut to 8 and `...`",
    "source": "patches/lens_info/build.py"
+  },
+  {
+   "addr": "0x60e9c1ca",
+   "name": "limiter_viewer_new",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 parameters -> a0 viewer (1192 B)",
+   "notes": "Constructor of viewer kind 0x61: parameter 2, 4, 5 or 6 by the table 0x611e1788 (4 x 12 B); shows layout 89 [camera: draws and edits the number of the Pro Capture limiters too]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
+   "addr": "0x60e9cacf",
+   "name": "limiter_viewer_pro_capture_new",
+   "kind": "func",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "a0 parameters -> a0 viewer (5640 B)",
+   "notes": "Constructor of viewer kinds 0x56 / 0x57: parameter 3 / 7 by the table 0x611e3280 (2 x 12 B); shows layout 219 (0x60e9cbab); reads settings 1165 / 1162 and 1166 / 1164 [camera: draws the title and no number on this body]",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x60e9e771",
@@ -9370,6 +9850,16 @@
    "source": "docs/PLUGINS.md §7"
   },
   {
+   "addr": "0x60f48ed4",
+   "name": "ca_action_class2_jump",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "u32 per action, index action - 1 (actions 1 .. 90)",
+   "notes": "Cases of 0x60ce026a. Actions 3 .. 6 (MYSET_1 .. 4) -> 0x60ce036c (custom mode handler 0x60ce3739), 38 (FOCUS_LIMIT_CHANGE) -> 0x60ce0589",
+   "source": "docs/ETTR.md"
+  },
+  {
    "addr": "0x60f4d230",
    "name": "select_action_state",
    "kind": "table",
@@ -9378,6 +9868,16 @@
    "sig": "25 x {u32 action, u32 CA state}",
    "notes": "Read by 0x60ceb5b6; 49 and 50 -> 0x5800",
    "source": "docs/PLUGINS.md §12"
+  },
+  {
+   "addr": "0x60f7791c",
+   "name": "send_key_name_table",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "251 x {u32 name, u32 id}, to 0x60f780f4",
+   "notes": "SEND_KEY names by id. SEND_KEY_LENS_FN2_ON 0x37, _OFF 0x39, _LONG_ON 0x38: the ids of events 0x01000058 / 59 / 5a in the event table 0x60f3928c, keycode 0x1e = sid 56. Keycodes 0x1c (ids 0x31-0x33) and 0x1d (0x34-0x36) are sids 54 and 55",
+   "source": "docs/LENS_BUTTONS.md"
   },
   {
    "addr": "0x60f9477c",
@@ -9440,6 +9940,16 @@
    "source": "docs/EXTRAS_OVERLAY.md"
   },
   {
+   "addr": "0x60fd9dc8",
+   "name": "custom_menu_icon_strip_lists",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "8 x 200 B: 11 x {0xffff, 7, 7, u32 bitmap}, 24 B",
+   "notes": "The strip's 8 places, bitmaps of the open page: 7256 A, 4776 B, 4777 C1, 4778 C2, 4779 D1, 4780 D2, 7257 E, 4786 F, 6587 G, 7258 H, 4791 (placeholder). The other pages' lists follow at 0x60fda408 (7234, 4755 .., 4770 placeholder); a second layout has both at 0x6100ec8c / 0x6100e64c",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x610a3c38",
    "name": "scp_aspect_cell",
    "kind": "struct",
@@ -9448,6 +9958,16 @@
    "sig": "+0x34 u8 2, u8 count; +0x38 parts; +0x3c u16[count]",
    "notes": "SCP current-value widget; parts 0x610a0798 {0xffff,7,7,bitmap}",
    "source": "docs/ASPECT.md"
+  },
+  {
+   "addr": "0x610dc1f4",
+   "name": "value_scale5_layout",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "{0xffff, 7, 7, u32 bitmap}, then 5 x 20 B with bitmap 4804",
+   "notes": "Layout of the Custom Menu value column of type 2 (rows 598 C-AF Lock, 277 Battery Warning Level; table 0x61161198): data item 0x12a0 the scale, 0x12a1 .. the marker's five places (531, 152 .. 320). This copy names the placeholder 1712, the copy at 0x610fe8a4 bitmap 631 (\"+2 .. -2\") [camera: with 1712 the marker and no scale, with 631 the scale and its \"Hi\" / \"Lo\" badges, the marker on the ticks]. Scales of other columns: 7118 (0x61108a4c, 19 places), 2994 (0x610d7d6c, 21)",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61110a74",
@@ -9510,6 +10030,16 @@
    "source": "docs/RE_UI.md §3.2"
   },
   {
+   "addr": "0x6114768c",
+   "name": "shooting_menu1_reset_transition",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "{1, 10003, 0, 0, 8, 133}",
+   "notes": "Shooting Menu 1's Reset row in list B of 2CNL kind 62 (list C: 0x6114771c): the reset dialog (8, 133), actuator 4 with parameter 0x3b",
+   "source": "docs/CUSTOM_MODES.md"
+  },
+  {
    "addr": "0x61148094",
    "name": "custom_menu_a_transitions",
    "kind": "table",
@@ -9528,6 +10058,36 @@
    "sig": "156 x 36 B {kind, column kind, column mode, listA, nA, listB, nB, listC, nC}",
    "notes": "Bound 0x9c hard-coded (0x60dda6a0, 0x60dda760). listA 12 B inline column; listB (Right) / listC (OK) 24 B transitions",
    "source": "docs/RE_UI.md §4.2"
+  },
+  {
+   "addr": "0x6114b370",
+   "name": "pro_capture_l_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {39, 3, mode 112, A 0x6114b298 (3), B 0x61147a64 (2)}",
+   "notes": "Screen (14, 39): Max fps 1159, Pre-shutter Frames 1165, Frame Count Limiter 1161 (item records of key 26). Kind 40 at 0x6114b394 (mode 113, key 27): 1160, 1166, 1163. Kinds 35 .. 38: the frame rate pages of the sequential modes. No list of this body opens any of the six [camera: both pages work once a row opens them]",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
+   "addr": "0x6114bf40",
+   "name": "grid_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {127, 3, mode 120, A 0x6114ab00 (2), B 0x61146cb4 (3)}",
+   "notes": "Screen (14, 56): Display Color 1118 (presets 0 / 1 -> editors (8, 432) / (8, 433), actuator 13, viewer 0x7f), Displayed Grid 155, Apply Settings to EVF 1120 -> (8, 104). Column mode 120 at 0x6115067c. No list of this body opens it [camera: the page opens, the colour changes the grid and holds over a restart; a basic reset leaves it]",
+   "source": "docs/GRID_PAGE.md"
+  },
+  {
+   "addr": "0x6114c330",
+   "name": "custom_menu_evf_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {85, 4, mode 102, A 0, B 0x61148d24 (6), C 0x61148db4 (6)}",
+   "notes": "Page 5076 \"H. EVF\": every table of a Custom Menu page has it, the tab's list does not. Rows of mode 102 (record 0x61150ba4, list RAM 0x61fc2514): 591, 3565",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x6114c4e0",
@@ -9550,6 +10110,16 @@
    "source": "patches/lens_info/build.py"
   },
   {
+   "addr": "0x6114c54c",
+   "name": "custom_mode_page_2cnl",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "2CNL {128, 3, mode 121, B 0x61145cac (3), C 0x6114762c (3)}",
+   "notes": "Screen (14, 2): Reset 10003 -> (8, 7) / (8, 12), Assign to Custom Mode 5093 -> (14, 3), Recall from Custom Mode 5094 -> (14, 4). 2CNL kinds 2 / 3 (screens (14, 3) / (14, 4)) list Custom Mode C1 - C3, rows 3000 - 3002, with the confirm screens (8, 8) - (8, 10) and (8, 14) - (8, 16). No list of this body opens (14, 2) [camera: assign and recall work once a row opens it]",
+   "source": "docs/CUSTOM_MODES.md"
+  },
+  {
    "addr": "0x6114c594",
    "name": "peaking_page_2cnl",
    "kind": "data",
@@ -9570,6 +10140,16 @@
    "source": "patches/focus_bkt/build.py"
   },
   {
+   "addr": "0x6114d128",
+   "name": "custom_menu_page_cases",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "16 x {u32 page id - 3323, u32 target}",
+   "notes": "Hashed by the low 4 bits, linear probe, key 0 ends. Targets 0x60ddc41c .. 0x60ddc444 load column mode 87, 90, 91, 92, 93, 94, 97, 100, 101, 102, 104",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x6114d1a8",
    "name": "cursor_2cnl_vtable",
    "kind": "table",
@@ -9578,6 +10158,26 @@
    "sig": "Cursor_2CNL_Actuator (0x88 B)",
    "notes": "+0x30..+0x48 handler words, +0x4c kind, +0x50 depth, +0x58/+0x5c columns, +0x60.. lists A/B/C. Create 0x60dda3fd, ctor 0x60dda522/0x60dda561",
    "source": "docs/RE_UI.md §4.2"
+  },
+  {
+   "addr": "0x6114efd0",
+   "name": "menu_row_actuators",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "110 x {u32 cursor mode, u32 init}",
+   "notes": "Init of the cursor object by mode (read at 0x60dde6dc, default 0x60dde754). Modes are screens' column modes and the numbers of rows with a list. 79 -> 0x60ddef14 and 80 -> 0x60ddef3c (the Elec. Zoom Speed page and the Shooting Menu 1 tab); 169 -> 0x60de10f8 (31 Off / On rows) [camera: a Custom Menu row 79 or 80 opens no list]",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
+   "addr": "0x61150302",
+   "name": "drive_pages_row_lists",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "14 x u16",
+   "notes": "The row lists of column modes 108 .. 113 one after another: 429, 1171 (Sequential L), 430, 1173 (Sequential H), 768, 1167 (silent L), 769, 1169 (silent H), 1159, 1165, 1161 (Pro Capture L), 1160, 1166, 1163 (Pro Capture H). Their list A entries (0x6114b238, 12 B each) and item records (0x611bd6bc and 0x611cae28, 36 B each) lie one after another too [camera: one page with all 14 rows draws and scrolls]",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x61150328",
@@ -9598,6 +10198,26 @@
    "sig": "{42, 0x611500f2, 2} = [47, 48]",
    "notes": "Button Function rows (Cursor_Move mode 42)",
    "source": "docs/BUTTONS.md"
+  },
+  {
+   "addr": "0x61150a28",
+   "name": "af_limiter_mode_rows",
+   "kind": "struct",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "{180, 0x6114fc7e, 2} = [1150, 1157]",
+   "notes": "Cursor_Move mode 180: rows of the AF Limiter distance screen. Initialize_focus_limiter 0x60e200f2 (Plural_Cursor_Move_Set_Mode_Actuator), panel GCPanel_FOCUS_LIMITER OnCreate 0x60d6b94f",
+   "source": "docs/AF_LIMITER.md"
+  },
+  {
+   "addr": "0x61150a64",
+   "name": "custom_menu_tab_pages",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "10 x u16 page id",
+   "notes": "The pages on the Custom Menu tab (column mode 84, key-0 record 0x61150ad4): 3324, 3325, 3326, 5067, 3327, 5068, 3328, 3329, 3330, 3332. The key-11 record 0x61150adc (20 ids from 0x61150a78) is not read: 0x60de2628 takes key 0",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61150ab4",
@@ -9660,6 +10280,26 @@
    "source": "docs/RE_UI.md §4.3"
   },
   {
+   "addr": "0x61151474",
+   "name": "menu_cursor_inits",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "314 x {u16 mode, u16, u32 init}",
+   "notes": "Cursor set-up by mode; default 0x60de3670 (count, value and entries through the settings facade). 1427 (AF Targeting Pad) -> 0x60dec00b: the default and a key method whose own case is row 1427",
+   "source": "docs/RLS_PRIORITY.md"
+  },
+  {
+   "addr": "0x61153648",
+   "name": "drive_show_table",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "20 x {u32 value, u32 sid, u32 sid}",
+   "notes": "Drive list (0x60de509c): a value is left out when its second sid (167 anti-shock, 765 silent, 775 High Res) reads 0 or its third (1191-1209 = property 0x5531 index 0-18) reads 0; 0 = no test. 38 -> 1195, 39 -> 1199, stored 0. Copy in the .data image 0x60242ed8; a third list in row order at 0x6115af48",
+   "source": "docs/PRO_CAPTURE.md"
+  },
+  {
    "addr": "0x61155a7c",
    "name": "prop_child_vtable",
    "kind": "table",
@@ -9690,6 +10330,16 @@
    "source": "docs/EXTRAS_OVERLAY.md"
   },
   {
+   "addr": "0x61158180",
+   "name": "custom_menu_page_kinds",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "15 x {u32 page id, u32 2CNL kind, fn}",
+   "notes": "Read at 0x60ded6ff (bound 15). 3324 -> 69, 3325 -> 72, 3326 / 5067 -> 73 / 74, 3327 / 5068 -> 75 / 76, 3328 -> 79, 3329 -> 82, 3330 -> 83, 5076 -> 85, 3332 -> 87, 3333 -> 88",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x61159f08",
    "name": "scp_cell_table",
    "kind": "table",
@@ -9698,6 +10348,16 @@
    "sig": "39 x 14 B {u16 sid, 6 x u16}",
    "notes": "Copied by Func_Scp_Actuator::initActModeDetail 0x60df1429 to actuator +0x5c; per-mode swaps in 0x60df149c",
    "source": "docs/RE_UI.md §6"
+  },
+  {
+   "addr": "0x6115b7f0",
+   "name": "menu_row_ok_handlers",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "64 x {u32 row - 5, u32 handler}",
+   "notes": "OK on a row by its number (0x60df0ce1, rows 6 .. 5138); 80 -> 0x60df1ce8, 1427 and 8 others -> 0x60df0d1d; rows without an entry set the value through the facade (0x60df0d61)",
+   "source": "docs/RLS_PRIORITY.md"
   },
   {
    "addr": "0x6115ba70",
@@ -9710,6 +10370,16 @@
    "source": "docs/RE_UI.md §3.2, §6"
   },
   {
+   "addr": "0x6115c724",
+   "name": "viewer_constructors",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "126 x {u32 viewer kind, u32 constructor}",
+   "notes": "Searched by kind; 57 -> 0x60e0f9e3 (Menu_Viewer)",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
    "addr": "0x61160efc",
    "name": "custom_menu_pages_2",
    "kind": "table",
@@ -9718,6 +10388,16 @@
    "sig": "24 x 20 B, as custom_menu_pages",
    "notes": "The second menu tree: the same pages with their own records (A 0x6115fd28, C 0x61160184, D 0x61160430) and string source 0x6115d8b8. A change to a row's record belongs in both trees",
    "source": "docs/EV_ISO_STEP.md"
+  },
+  {
+   "addr": "0x611610d8",
+   "name": "custom_menu_page_icons",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "14 x {u16 page id, u16 icon of the open page, u16 icon, u16 letter}",
+   "notes": "Read at 0x60df5db6 / 0x60df5fcf (bound 14): the strip of page icons, eight pages of the tab at a time; numbers 1 .. 10 and 15 .. 24 [camera: 2 / 16 show \"B\", 11 / 25 show \"A\"]. Second table 0x6117eba6, 11 x {page id, icon, icon}, read at 0x60e107be",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x61161148",
@@ -9800,6 +10480,16 @@
    "source": "docs/LOOK_MENUS.md"
   },
   {
+   "addr": "0x6117b278",
+   "name": "custom_menu_page_titles",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "12 x {u16 page id, u16 0, label}",
+   "notes": "The titles this body shows (\"A. AF/MF\" .. \"H. Utility\"; 5076 \"H. EVF\", 3333). Table 0x6117a240 has the lineage's titles (A1 / A2 / A3 ..)",
+   "source": "docs/MENU_A2.md"
+  },
+  {
    "addr": "0x6117b410",
    "name": "main_menu_root",
    "kind": "table",
@@ -9808,6 +10498,26 @@
    "sig": "7 tabs",
    "notes": "Read by 0x60e0fa45; page array 0x6117b1b4 of 28-B pages {u16 tab, u16 n, items, helps, ndesc, desc[], n2, x}; item 12 B {u32 sid, label src}; desc 8 B {u16 id, u16 count, list}",
    "source": "docs/LOOK_MENUS.md"
+  },
+  {
+   "addr": "0x6117d9f8",
+   "name": "af_limiter_row_record",
+   "kind": "struct",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "36 B {u16 1149, u16 2 values, ..}",
+   "notes": "Custom Menu A row record of sid 1149, tree 1 (tree 2: 0x6115fefc); values Off / On at 0x6117b808. List A entry and value-column type 1 exist; the page's row list leaves the row out",
+   "source": "docs/AF_LIMITER.md"
+  },
+  {
+   "addr": "0x6117dc80",
+   "name": "custom_menu_c_row_records",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "19 x 36 B row records",
+   "notes": "Page C (C1 / C2; second tree 0x61160184): 3452, 3390, 3477, 5101, 5034 Multi Function Settings, 36, 386, 605, 5111, 5112, 460, 155, 566, 1076, 1077, 828, 1043, 3447, 82. Lists B / C of 2CNL kinds 73 / 74: 0x611484fc / 0x61148694 (17 each)",
+   "source": "docs/GRID_PAGE.md"
   },
   {
    "addr": "0x6117e3d0",
@@ -9828,6 +10538,26 @@
    "sig": "23 x 20 B {label {u16 kind, u16 string, u32 ptr}, u32 records, u32 guide labels, u16 page id, u16 count}",
    "notes": "The Custom Menu letter pages of the first menu tree (A, A2, .. J1). A page's records are 36 B: {u16 row id, u16 values, u16 values of the second list, u16 0, label, help (8 B each: u16 kind, u16 string, u32 ptr), u32 value list, u32 0, u32 second value list}; value entries 12 B {u32 value, u16 kind, u16 string, u32 ptr}: kind 4 = string id (ptr = the tree's string source, 0x611799dc), 5 = literal text at ptr. The records are a superset shared with other bodies: page A (0x6117d824, 20 records), C (0x6117dc80, 19) and D (0x6117df2c, 7) hold rows the E-P7 does not list (AF Scanner, Focus Ring, AF Focus Adj., C-AF Lock, AF Limiter, Preset MF distance; Art LV Mode, Frame Rate, Histogram Settings, Mode Guide; EV Step, ISO Step). The rows shown are those of the page's row list (custom_menu_row_lists); a listed row with a record works (camera: EV Step, ISO Step, Focus Ring)",
    "source": "docs/EV_ISO_STEP.md"
+  },
+  {
+   "addr": "0x6117e9e4",
+   "name": "custom_menu_a2_node",
+   "kind": "data",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "{u16 5072, u16 20, title \"A2. AF/MF\", .., row records 0x6117d824, ..}",
+   "notes": "Menu tree node of page A2 with page A's 20 row records (second tree 0x61160f48, records 0x6115fd28). 5073 \"A3. AF/MF\" follows. No other table of this body has 5072",
+   "source": "docs/MENU_A2.md"
+  },
+  {
+   "addr": "0x6117eb7a",
+   "name": "custom_menu_page_modes",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "11 x {u16 page id, u16 column mode}",
+   "notes": "Read at 0x60e105e9 (bound 11): the rows the page viewer draws, with the row records of the page's node in the menu tree 0x6117e994 (24 x 20 B)",
+   "source": "docs/MENU_A2.md"
   },
   {
    "addr": "0x6117ed0e",
@@ -9928,6 +10658,16 @@
    "sig": "45 x 12 B {layout, actuator kind, viewer kind}",
    "notes": "Layout 13 = SCP (act 8, view 15), 14 = RC SCP (act 9, view 16)",
    "source": "docs/RE_UI.md §3.1"
+  },
+  {
+   "addr": "0x6119a31c",
+   "name": "screens_group8",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "429 x 24 B {u32 key, u32 actuator, u32 its parameter, u32 viewer kind, u32 its parameter, 0}",
+   "notes": "Group 8's screens (pickers and editors); the groups' table has {u32 group, ptr, n} (group 8 at 0x6119fadc, group 14 after it: 0x6119cb54, 132). Keys 48 .. 51: the frame count limiters of the sequential modes (actuator 13, viewer 0x61); 444 / 445: Pro Capture L / H (actuator 13, viewers 0x56 / 0x57)",
+   "source": "docs/DRIVE_MENU.md"
   },
   {
    "addr": "0x6119a31c",
@@ -10060,6 +10800,26 @@
    "source": "docs/RE_UI.md §2.2"
   },
   {
+   "addr": "0x611baf8c",
+   "name": "btn_value_labels",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "44 x {u32 code, u16 kind, u16 string, u32}",
+   "notes": "Function code -> label, shared by every button sid's item record (tree 1; tree 2 has its own copy)",
+   "source": "docs/BUTTONS.md"
+  },
+  {
+   "addr": "0x611bf908",
+   "name": "lens_btn_item_56",
+   "kind": "struct",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "{u32 56, u16 kind 4, u16 string 1418, u32 labels}",
+   "notes": "Item record of sid 56 in menu tree 1; tree 2: 0x611cd074. Sids 54 / 55: 0x611bf830 / 0x611bf854 (strings 1465 / 1466), tree 2 0x611ccf9c / 0x611ccfc0. Kind 4 = string id, kind 5 = text pointer in the last field's place [C, patches/btn_arrows]",
+   "source": "docs/LENS_BUTTONS.md"
+  },
+  {
    "addr": "0x611c2c78",
    "name": "item_info_index",
    "kind": "table",
@@ -10068,6 +10828,26 @@
    "sig": "129 x 24 B {key = viewer param, records, n, 0, ., .}",
    "notes": "Read by the 2CNL viewer at 0x60e89a28 (bound 129). Record 36 B {id, title label, value list, n, 0, text, popup list, n}. Second tree 0x611cce58..",
    "source": "docs/RE_UI.md §4.4"
+  },
+  {
+   "addr": "0x611c3ec4",
+   "name": "value_drawers_by_item_key",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "C",
+   "sig": "8 x {u32 item key, u32 drawer, u32 0}",
+   "notes": "Searched at 0x60e89a92. Keys 26 and 27 -> 0x60e8a975; 126, 38, 21, 72, 40, 29 -> others. Before it 0x611c3d14: 54 x {u16 item key, u16 row, u32 setting} (read at 0x60e8a642), with (26, 1165) and (27, 1166); the second menu tree has a copy (row 1166 at 0x611d1710)",
+   "source": "docs/DRIVE_MENU.md"
+  },
+  {
+   "addr": "0x611d78cc",
+   "name": "button_function_picker_labels",
+   "kind": "table",
+   "subsystem": "ui",
+   "confidence": "V",
+   "sig": "43 x {u32 code, label}",
+   "notes": "The Button Function picker's label per function code; helps 0x611d7b9c (43), icons 0x611d7ad0. The rows' value labels: 0x611baf8c and 0x611c86f8 (44 each, one a menu tree). None has the codes 3470 .. 3473 [camera: a code with a picker label and no value label can be assigned and leaves the row's value empty; a kind-5 text label is drawn there]",
+   "source": "docs/CUSTOM_MODES.md"
   },
   {
    "addr": "0x611f0c5c",
@@ -10278,6 +11058,16 @@
    "sig": "u32 (1 open)",
    "notes": "drawOsdStart/End batch flag",
    "source": "docs/RE_DRAW_PLUGIN.md §2.2"
+  },
+  {
+   "addr": "0x61facce8",
+   "name": "bracket_max_shoot_count",
+   "kind": "data",
+   "subsystem": "seq",
+   "confidence": "C",
+   "sig": "u16",
+   "notes": "_bracketMaxShootCount: the frames after which the capture sequence ends a bracket. Camera: 8 after a P/A/S/M Focus BKT burst of 6 shots (which took 7 frames); written as 20 on the first frame, the burst took 20 and ended through HsContWait -> HsContEnd",
+   "source": "patches/focus_bkt/build.py"
   },
   {
    "addr": "0x61facd64",
@@ -10508,6 +11298,16 @@
    "sig": "u8",
    "notes": "1 sequential, 3 silent high-speed, 4 High Res",
    "source": "docs/HIGH_RES.md"
+  },
+  {
+   "addr": "0x6223e014",
+   "name": "take_zero_time_mode",
+   "kind": "data",
+   "subsystem": "capture",
+   "confidence": "C",
+   "sig": "u8",
+   "notes": "Take module: 0 off, 1 from the take request's flag 0x4000, 2 from flag 0x8000 or the trigger command (set at 0x602a47a1, 0x602a33d0). Read in the Stl and Cont states only. With it: limit buffer id 0x6223e018, hold flag 0x6223e020, buffering queue 0x6223ceec (state print 0x602a7885)",
+   "source": "docs/PRO_CAPTURE.md"
   },
   {
    "addr": "0x62245800",
@@ -10960,6 +11760,16 @@
    "source": "static read of 1.1; console where marked (camera)"
   },
   {
+   "addr": "0xa2726b64",
+   "name": "lens_fn_pressed",
+   "kind": "data",
+   "subsystem": "lens",
+   "confidence": "V",
+   "sig": "u16",
+   "notes": "1 while the lens reports L-Fn pressed; makes lens_fn_key_post send one event per edge",
+   "source": "docs/LENS_BUTTONS.md"
+  },
+  {
    "addr": "0xa2726c90",
    "name": "dbgring_buf",
    "kind": "data",
@@ -10998,6 +11808,16 @@
    "sig": "u8 index, busy bytes +1.., keys 0xa27409ec+8n, records 0xa27409fc+300n",
    "notes": "CPU0 <-> CPU2 REC messages",
    "source": "docs/RE_CAPTURE.md §1"
+  },
+  {
+   "addr": "0xa2787078",
+   "name": "dcf_drive_states",
+   "kind": "data",
+   "subsystem": "fileio",
+   "confidence": "V",
+   "sig": "1496 B a card",
+   "notes": "+4 u16 the current folder number (100 for 100OLYMP), +6 u16 the next file number the camera gives a file: a normal shot raises it by one (console: 0x333 -> 0x334 -> 0x335 over three shots); 1 for an empty folder (set at 0x60618777, 0x6061970f). The blob's merged High Res / ND file takes it and raises it by one",
+   "source": "docs/HIGH_RES.md"
   },
   {
    "addr": "0xa2788cb0",
