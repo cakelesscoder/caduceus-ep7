@@ -88,6 +88,11 @@ Without `EP7MOD/HIGHRES.BIN` every hook runs stock code.
   plain frame inside a High Res sequence. v0.37's blob answers the same way. A guard tried on 2026-12-25 (the
   blob's busy word or a frame-table entry holding a handle 0x4f02..0x4f08, taken at the half-press) did not stop it
   on the camera; not in the release.
+  A CRASH.BIN of this kind (a user's, v0.37): EXT_NMI in HIGHLEVEL_MAIN, PC 0x60916896, a0 = 0, a1 = 0xe4, the
+  capture history ending at REC_IMAGE begin with kind 0x1001. 0x60916885 reads its controller's +228; its only
+  call, 0x60932f85 in the sequence object's method +4964, passes the object's +716, which is 0 on this body. The
+  method runs from 0x60930b1e for a sequence with the attributes 0x4200. `patches/hr_seq_guard` points that call
+  at `hg_add`, which returns when a0 is 0 (static checks only; not tried on a camera, not in the release).
 - **Super Control Panel open [camera].** A press in the High Res drive with the SCP open restarted the camera
   twice; no crash record was kept, cause not found. The layer parts involved are unchanged since v0.37.
 - No hand-held mode, no JPEG, no motion handling.
