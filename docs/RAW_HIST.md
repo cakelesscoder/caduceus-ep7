@@ -64,8 +64,8 @@ blob draws the raw histogram with its marks whenever the file is on the card. St
 
 | Part | Where | Size | What it does |
 |---|---|---|---|
-| `rh.s.in`, drawing | 0x607e4570 (section 5, dead `sdk api` handlers) | 56 B | `rh_hg`: the stock data fetch, then `rh_do`; `rh_do`: with the card table P and a block at P+792, calls the blob with the bar buffer. No file call, no malloc / free, no CRC |
-| `rh.s.in`, loader | 0x607e45a8 | 198 B | `rh_ap`: the call ap_post made (ap_load, or high_res's hr_ap), then `rh_ld`; `rh_ld`: opens the file, reads it into a 4096-B block, checks the header (magic, build ID, size, CRC-32), stores the block at P+792 or frees it |
+| `rh.s.in`, drawing | 0x607e4570 (section 5, dead `sdk api` handlers) | 56 B | `rh_hg`: the stock data fetch, then `rh_do`; `rh_do`: with the card table P and a block at P+880, calls the blob with the bar buffer. No file call, no malloc / free, no CRC |
+| `rh.s.in`, loader | 0x607e45a8 | 198 B | `rh_ap`: the call ap_post made (ap_load, or high_res's hr_ap), then `rh_ld`; `rh_ld`: opens the file, reads it into a 4096-B block, checks the header (magic, build ID, size, CRC-32), stores the block at P+880 or frees it |
 | site | 0x60e9edca | 7 B | the fetch in guiDrawHistogram::draw_shooting -> `jmp rh_hg` |
 | site | 0x601df730 | 5 B | ap_post's once-per-power-on call (first half-press, HLS_EVENT) -> `jmp rh_ap` |
 | `blob.s` -> `EP7MOD/RAWHIST.BIN` | a 4096-B heap block | 288 B | fills the bars |
@@ -84,12 +84,14 @@ contract can be built with `blob.py` and loaded in its place.
 Two contexts. The card is read in HLS_EVENT only, on the first half-press of a power-on, as every other card file of
 this firmware: ap_post (ap_custom) runs its loader call once per power-on with the card table P valid (so all nine
 sections are loaded); the layer puts `jmp rh_ap` over that call, and `rh_ap` makes the call as it was (AP.BIN and,
-with high_res, HIGHRES.BIN, in that order and unchanged), then `rh_ld`, then goes on with ap_post's tail. P+792 is 0
+with high_res, HIGHRES.BIN, in that order and unchanged), then `rh_ld`, then goes on with ap_post's tail. P+880 is 0
 until then, 1 when there is no usable file (one failed `fopen` when there is none), else the block, written in one
 word store after the last check. The histogram's task only reads that word: 0 or 1 is the stock histogram. v0.38
 read the file from the histogram's task at the first histogram after P was valid, which could fall right after a
 capture, while the record task and FILECLBK were busy (file calls are synchronous requests to FILECLBK with no
 timeout, docs/FIRMWARE_GUIDE.md section 8).
+P+880 is outside P+0..815, which the looks loader writes: BUNDLES.BIN at +0..679 and the eight look names'
+staging copy at +688..815, which stays after the load (a build check).
 
 ## Firmware facts
 
