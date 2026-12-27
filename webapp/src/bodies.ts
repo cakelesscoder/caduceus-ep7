@@ -13,7 +13,7 @@ export const BODIES: Body[] = [
   { body: 'PEN E-P7', project: 'Caduceus', repo: 'https://github.com/cakelesscoder/caduceus-ep7', by: 'cakelesscoder', status: 'Released, camera-tested. The original port.', panel: true },
   { body: 'OM-3', project: 'Caduceus for OM-3', repo: 'https://github.com/androidfanman/caduceus-om3', by: 'androidfanman', status: 'Released, camera-tested.', panel: true },
   { body: 'OM-3', project: 'Nostalgia-OM', repo: 'https://github.com/SengokuCola/Nostalgia-OM', by: 'SengokuCola', status: 'Pre-release, built on Caduceus for OM-3. Reads the OM-3 card file.', panel: true },
-  { body: 'E-M5 Mark II', project: 'Olympus-EM5ii-Firmware', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', by: 'yogihybo', status: 'Flashed and tested by its owner.', panel: true },
+  { body: 'E-M5 Mark II', project: 'Olympus-EM5ii-Firmware', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', by: 'yogihybo', status: 'Released, camera-tested (v1.2). Reads the shared LOOKS.BIN in E118MOD/.', panel: true },
   { body: 'E-M10 Mark IV', project: 'Caduceus-EM10IV', repo: 'https://github.com/hessius/Caduceus-EM10IV', by: 'hessius', status: 'Released, camera-tested (v0.3). Reads the shared LOOKS.BIN in EM10MOD/.', panel: true },
   { body: 'E-M10 Mark II', project: 'Caduceus-EM10II', repo: 'https://github.com/jbierling/Caduceus-EM10II', by: 'jbierling', status: 'Experimental (v0.3.0), runs on its owner\'s camera. Its guide: use the E-P7 export, saved as EM10MOD/LOOKS.BIN.' },
   { body: 'E-M10 Mark I', project: 'om10mi-mods', repo: 'https://github.com/Meghnus/om10mi-mods', by: 'Meghnus', status: 'Released, tested by its owner. Looks are built into the firmware.' },
