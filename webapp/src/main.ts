@@ -3,7 +3,7 @@ import { decodeLooksBin, encodeBundlesBin, hasTone, nameProblem, PackError, vali
 import {
   ARTS, HALO_CHOICES, MAX_LOOKS, MONO_FILTERS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SECTORS, SLOT_NAMES, TONE_KEYS, blankLook, cloneLook, haloChoice, haloLabel, setHaloChoice, profileHalo, setProfileHalo,
   exportable, defaultProfile, parsePack, toneIsZero, toneLimit, profileOf, type FilmGrain, type Grain, type Look, type Pack, type Sharp, type SlotName, type Tone,
-  CURVES, CURVE_LABEL, MATRIX_MAX, matrixIsZero, NAMED_MIXES, type Curve,
+  CURVES, CURVE_LABEL, MATRIX_MAX, matrixIsZero, NAMED_MIXES, SWAP_MIXES, type Curve,
 } from './pack';
 import { History } from './history';
 import { fromLibrary, libraryOrigin, migratePack, originRef, replaceRetiredLooks, resetLook, standardPack } from './reset';
@@ -1149,6 +1149,8 @@ const mixPick = new WeakMap<Look, string>();
 function colourMixPanel(l: Look, changed: () => void): HTMLElement {
   const set = (m: number[] | undefined) => { if (m) l.matrix = m; else delete l.matrix; };
   const sliders: { inp: HTMLInputElement; out: HTMLOutputElement; i: number }[] = [];
+  const max = cam().mixMax ?? MATRIX_MAX, swaps = max >= 128 ? SWAP_MIXES : [];
+  const swapOf = () => swaps.find((s) => s.m.every((v, i) => v === l.matrix?.[i]));
   const selfs: HTMLElement[] = [];
   const rows = MIX_ROWS.map((r) => {
     const self = h('span', { class: 'mx-self', title: `${r.out}'s own amount: 128 minus the two values below, so the row sums to 1.0` });
@@ -1156,8 +1158,8 @@ function colourMixPanel(l: Look, changed: () => void): HTMLElement {
     return h('div', { class: `mx-row mx-${r.key}`, role: 'group', 'aria-label': `${r.out} output` },
       h('div', { class: 'mx-t' }, h('span', { class: 'mx-dot' }), h('span', {}, r.out), self),
       ...r.from.map(([src, i]) => {
-        const { inp, out } = slider(-MATRIX_MAX, MATRIX_MAX, l.matrix?.[i] ?? 0, (v) => {
-          set(setMixEntry(l.matrix, i, v)); mixPick.delete(l); sync(); changed();
+        const { inp, out } = slider(-max, max, l.matrix?.[i] ?? 0, (v) => {
+          set(setMixEntry(l.matrix, i, v, max)); mixPick.delete(l); sync(); changed();
         }, undefined, `${r.out} from ${src}`);
         sliders.push({ inp, out, i });
         return sliderRow(`from ${src}`, { inp, out }, undefined, 'mx-sl');
@@ -1167,12 +1169,13 @@ function colourMixPanel(l: Look, changed: () => void): HTMLElement {
     class: 'chip mx-p', 'data-mix': name, 'aria-pressed': 'false',
     onclick: () => {
       if (name === 'off') { delete l.matrix; mixPick.delete(l); }
+      else if (swaps.some((s) => s.name === name)) { set([...swaps.find((s) => s.name === name)!.m]); mixPick.delete(l); }
       else { const st = mixState(l.matrix, mixPick.get(l)); set(applyMix(name, st && st.name !== name ? st.pct : 100)); mixPick.set(l, name); }
       sync(); changed();
     },
   }, label);
   const presets = h('div', { class: 'chips', role: 'group', 'aria-label': 'Named mixes' },
-    presetBtn('off', 'Off'), ...NAMED_MIXES.map((m) => presetBtn(m.name)));
+    presetBtn('off', 'Off'), ...NAMED_MIXES.map((m) => presetBtn(m.name)), ...swaps.map((m) => presetBtn(m.name)));
   const own = h('span', { class: 'badge-soft' }, 'Own numbers');
   const str = slider(1, 10, 10, (v) => {
     const st = mixState(l.matrix, mixPick.get(l));
@@ -1186,16 +1189,16 @@ function colourMixPanel(l: Look, changed: () => void): HTMLElement {
   function sync() {
     const M = fullMatrix(l.matrix), st = mixState(l.matrix, mixPick.get(l));
     for (const s of sliders) {
-      const v = Math.max(-MATRIX_MAX, Math.min(MATRIX_MAX, l.matrix?.[s.i] ?? 0));
+      const v = Math.max(-max, Math.min(max, l.matrix?.[s.i] ?? 0));
       if (Number(s.inp.value) !== v) s.inp.value = String(v);
       s.out.textContent = v > 0 ? `+${v}` : String(v); fillRange(s.inp, s.out);
     }
     selfs.forEach((e, r) => { e.textContent = `self ${M[r][r]}`; });
     presets.querySelectorAll<HTMLButtonElement>('.mx-p').forEach((b) => {
-      const on = b.dataset.mix === 'off' ? matrixIsZero(l.matrix) : st?.name === b.dataset.mix;
+      const on = b.dataset.mix === 'off' ? matrixIsZero(l.matrix) : (st?.name ?? swapOf()?.name) === b.dataset.mix;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
     });
-    own.hidden = !l.matrix || !!st;
+    own.hidden = !l.matrix || !!st || !!swapOf();
     strRow.hidden = !st;
     if (st) { str.inp.value = String(st.pct / 10); str.out.textContent = `${st.pct} %`; fillRange(str.inp); }
     reset.hidden = matrixIsZero(l.matrix);

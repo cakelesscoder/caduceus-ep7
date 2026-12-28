@@ -15,6 +15,7 @@ export interface CameraProfile {
   settings: boolean;                       // Contrast, Sharpness and Shading are saved in the look
   lookNr: boolean;                         // NR is saved in the look (OM-3); E-P7 v0.27: Grain and NR belong to each COLOR profile
   lookHw: boolean;                         // base curve + colour matrix (E-P7 v0.34, docs/LOOK_FORMAT_V4.md)
+  mixMax?: number;                         // colour mix slider range where wider than the format's 64 (E-M10 IV)
   halo: boolean;                           // the Halo row (E-P7 0.31+; OM-3: Halation from its v0.28, translated in targets/om3.ts)
 }
 export const CAMERAS: Record<Cam, CameraProfile> = {
@@ -23,8 +24,8 @@ export const CAMERAS: Record<Cam, CameraProfile> = {
   em5ii: { short: 'E-M5 II', hl: 7, sat: 5, wb: 7, mono: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
     port: { name: 'Olympus OM-D E-M5 Mark II', by: 'yogihybo', repo: 'https://github.com/yogihybo/Olympus-EM5ii-Firmware', target: 'em5ii-caduceus',
       help: 'For the E-M5 II fw 4.1 port. Exports E118MOD/LOOKS.BIN. The firmware is a separate project: never use E-P7 firmware on an E-M5 II.' } },
-  // E-M10 IV: no monochrome slots (sent as grey) or Art Effects; Grain is the camera's own row (record +24 is translated in targets/em10iv.ts).
-  em10iv: { short: 'E-M10 IV', hl: 7, sat: 5, wb: 7, mono: false, monoAsGrey: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: false, lookHw: true, halo: true,
+  // E-M10 IV: no monochrome slots (sent as grey) or Art Effects; Grain is the camera's own row; record +24 is the look's Noise Filter.
+  em10iv: { short: 'E-M10 IV', hl: 7, sat: 5, wb: 7, mono: false, monoAsGrey: true, tints: true, lensCorrection: false, arts: ['off'], settings: false, lookNr: true, lookHw: true, mixMax: 128, halo: true,
     port: { name: 'Olympus OM-D E-M10 Mark IV', by: 'hessius', repo: 'https://github.com/hessius/Caduceus-EM10IV', target: 'em10iv-caduceus',
-      help: 'For Caduceus for the E-M10 IV v0.3 or later (fw 1.1). Exports EM10MOD/LOOKS.BIN for the ART Filter slots. The firmware is a separate project: never use E-P7 firmware on an E-M10 IV.' } },
+      help: 'For Caduceus for the E-M10 IV v0.5.2 or later (fw 1.1). Exports EM10MOD/LOOKS.BIN for the ART Filter slots. The firmware is a separate project: never use E-P7 firmware on an E-M10 IV.' } },
 };

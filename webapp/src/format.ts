@@ -11,7 +11,7 @@
 // and from v0.24 for every colour look (#56), so a Film pick always sets tone and saturation.
 // tests/encoder.test.ts checks the output against the Python tools and the released card files.
 import {
-  ARTS, CURVES, MATRIX_MAX, matrixIsZero, EFFECTS, FILM_GRAINS, GRAINS, GRAIN_BYTE, grainFromByte, defaultProfile, profileOf, MAX_LOOKS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SLOT_NAMES, TINTS, TONE_BW_MAX, TONE_KEYS,
+  ARTS, CURVES, MATRIX_MAX, MATRIX_MAX_WIDE, matrixIsZero, EFFECTS, FILM_GRAINS, GRAINS, GRAIN_BYTE, grainFromByte, defaultProfile, profileOf, MAX_LOOKS, NAME_MAX, NOTE_MAX, PACK_SCHEMA, SLOT_NAMES, TINTS, TONE_BW_MAX, TONE_KEYS,
   HALOS, blankLook, lookSplitOk, toneIsZero, toneLimit, zeroTone, type Look, type Pack, type ProfileSettings,
 } from './pack';
 import { hasSplit } from './split';
@@ -88,6 +88,8 @@ export const RANGE_LO = new Int8Array(64), RANGE_HI = new Int8Array(64);   // un
 for (const [off, n, lo, hi] of FIELDS) for (let k = off; k < off + n; k++) { RANGE_LO[k] = lo; RANGE_HI[k] = hi; }
 const s8 = (b: number) => (b >= 128 ? b - 256 : b);
 const u8 = (v: number) => v & 0xff;
+/** The E-P7 card files hold -64..64; a wider port-only mix is clamped there. */
+const mix64 = (v: number) => Math.max(-MATRIX_MAX, Math.min(MATRIX_MAX, v));
 
 // ---- validation (same rules and limits as the tools; messages are for people)
 export interface Problem { look?: number; field: string; message: string }
@@ -133,8 +135,8 @@ export function validateLook(l: Look, i?: number): Problem[] {
     if (!intIn(l.tone[k], -lim, lim)) add('tone', `Tone ${k}: a whole number in -${lim}..${lim}.`);
   }
   if (l.curve !== undefined && !CURVES.includes(l.curve)) add('curve', 'Unknown base curve.');
-  if (l.matrix !== undefined && (!Array.isArray(l.matrix) || l.matrix.length !== 6 || !l.matrix.every((v) => intIn(v, -MATRIX_MAX, MATRIX_MAX))))
-    add('matrix', `Colour matrix: 6 whole numbers in -${MATRIX_MAX}..${MATRIX_MAX}.`);
+  if (l.matrix !== undefined && (!Array.isArray(l.matrix) || l.matrix.length !== 6 || !l.matrix.every((v) => intIn(v, -MATRIX_MAX_WIDE, MATRIX_MAX_WIDE))))
+    add('matrix', `Colour matrix: 6 whole numbers in -${MATRIX_MAX_WIDE}..${MATRIX_MAX_WIDE}.`);
   if (!ARTS.includes(l.art_effect)) add('art_effect', 'Unknown Art Effect.');
   else if (l.art_effect !== 'off' && l.kind === 'mono') add('art_effect', 'Art Effects are for colour looks (COLOR slots).');
   return p;
@@ -224,7 +226,7 @@ export function lookExt(l: Look): Uint8Array {
   const e = new Uint8Array(EXT_LEN);
   if (l.kind !== 'colour') return e;
   if (l.curve) e[0] = CURVES.indexOf(l.curve) + 1;
-  if (!matrixIsZero(l.matrix)) l.matrix!.forEach((v, i) => { e[1 + i] = u8(v); });
+  if (!matrixIsZero(l.matrix)) l.matrix!.forEach((v, i) => { e[1 + i] = u8(mix64(v)); });
   return e;
 }
 
@@ -389,7 +391,7 @@ export function placeLook(l: Look, slot: string, prof: ProfileSettings = default
     }
     if (FW >= 34) {                    // v0.34: base curve and colour matrix (COLOR slots only)
       if (l.curve) b[B_CURVE] = CURVES.indexOf(l.curve) + 1;
-      if (!matrixIsZero(l.matrix)) l.matrix!.forEach((v, i) => { b[B_MTX + i] = u8(v); });
+      if (!matrixIsZero(l.matrix)) l.matrix!.forEach((v, i) => { b[B_MTX + i] = u8(mix64(v)); });
     }
     profileBytes(b, prof);
   } else if (l.kind === 'colour') {

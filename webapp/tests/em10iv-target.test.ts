@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERAS } from '../src/cameras';
 import { crc32, encodeLooksBin, firmware, setFirmware } from '../src/format';
-import { blankLook, parsePack, type Look, type Pack } from '../src/pack';
+import { blankLook, parsePack, type Look, type Pack, GRAIN_BYTE } from '../src/pack';
 import { targetById } from '../src/targets';
 import { decodeEm10ivLooksBin, em10iv, encodeEm10ivLooksBin } from '../src/targets/em10iv';
 import libraryJson from '../src/data/packs/standard-1.0.json';
@@ -75,7 +75,7 @@ describe('E-M10 IV export target', () => {
     expect(fwCheck(d)).toBe('');
     expect(dv(d).getUint16(24, true)).toBe(LIB.looks.length);
     for (let j = 0; j < LIB.looks.length; j++) {
-      expect(d[64 + 64 * j + 24]).toBe(0);    // record +24 is the look's Grain on this body: never set by the export
+      expect(d[64 + 64 * j + 24]).toBe(GRAIN_BYTE[LIB.looks[j].grain]);    // record +24: the look's Noise Filter
       expect(d[64 + 64 * j + 45]).toBe(0);    // colour class
     }
   });
@@ -150,7 +150,7 @@ describe('E-M10 IV export target', () => {
       back.looks.forEach((l, j) => {
         const want = looks()[j];
         for (const k of ['hue', 'light', 'sat', 'tone', 'curve', 'matrix', 'effect', 'split'] as const) expect([j, k, l[k]]).toEqual([j, k, want[k]]);
-        expect(l.grain).toBe('off');
+        expect(l.grain).toBe(want.grain);
       });
     }
     // Re-export of what was opened is byte-identical
@@ -158,12 +158,29 @@ describe('E-M10 IV export target', () => {
     expect(Buffer.from(encodeEm10ivLooksBin(decodeEm10ivLooksBin(once))).equals(Buffer.from(once))).toBe(true);
   });
 
-  it('a pack without split toning is the shared v4 file with record +24 cleared', () => {
+  it('a pack without split toning or a wide mix is the shared v4 file', () => {
     const ls = looks().map((l) => ({ ...l, split: undefined }));
     const shared = Uint8Array.from(encodeLooksBin(pack(ls)));
     const ours = encodeEm10ivLooksBin(pack(ls));
     expect(ours.length).toBe(shared.length);
-    for (let j = 0; j < ls.length; j++) shared[64 + 64 * j + 24] = 0;
     expect(Buffer.from(ours.subarray(20)).equals(Buffer.from(shared.subarray(20)))).toBe(true);
+  });
+
+  it('stores a wide mix halved with matrixScale 1 (ext[10]), reads it back, and keeps narrow mixes unchanged', () => {
+    const swap = { ...blankLook('colour', 'Swap'), matrix: [0, 128, 0, 0, 128, 0] };
+    const narrow = { ...blankLook('colour', 'Narrow'), matrix: [64, -64, 0, 0, 0, 0] };
+    const d = encodeEm10ivLooksBin(pack([swap, narrow]));
+    expect(fwCheck(d)).toBe('');
+    const e = 64 + 64 * 2;
+    expect([...d.subarray(e + 1, e + 7)]).toEqual([0, 64, 0, 0, 64, 0]);
+    expect([d[e + 10], d[e + 16 + 10]]).toEqual([1, 0]);
+    const back = decodeEm10ivLooksBin(d);
+    expect(back.looks.map((l) => l.matrix)).toEqual([swap.matrix, narrow.matrix]);
+    expect(Buffer.from(encodeEm10ivLooksBin(back)).equals(Buffer.from(d))).toBe(true);
+  });
+
+  it('clamps a wide mix to -64..64 in the shared E-P7 file', () => {
+    const d = encodeLooksBin(pack([{ ...blankLook('colour', 'Swap'), matrix: [-128, 128, 0, 0, 128, 0] }]));
+    expect([...d.subarray(128 + 1, 128 + 7)].map((b) => (b << 24) >> 24)).toEqual([-64, 64, 0, 0, 64, 0]);
   });
 });

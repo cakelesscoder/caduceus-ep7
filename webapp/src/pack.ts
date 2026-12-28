@@ -121,6 +121,14 @@ export const CURVE_LABEL: Record<Curve, string> = {
   standard: 'Standard', auto: 'Gradation Auto', pale: 'Pale & Light', light: 'Light Tone', pop: 'Pop Art II', flat: 'Flat', log: 'Log',
 };
 export const MATRIX_MAX = 64;
+/** Widest mix a look may hold. Only ports with `mixMax` (cameras.ts) apply more than MATRIX_MAX; the E-P7 card files clamp to it. */
+export const MATRIX_MAX_WIDE = 128;
+/** Exact channel swaps (need MATRIX_MAX_WIDE), in the shared field's order [m01, m02, m10, m12, m20, m21]. */
+export const SWAP_MIXES: { name: string; m: number[] }[] = [
+  { name: 'Swap R/B', m: [0, 128, 0, 0, 128, 0] },
+  { name: 'Swap R/G', m: [128, 0, 128, 0, 0, 0] },
+  { name: 'Swap G/B', m: [0, 0, 0, 128, 0, 128] },
+];
 export const MATRIX_KEYS = ['m01', 'm02', 'm10', 'm12', 'm20', 'm21'] as const;
 export const matrixIsZero = (m?: number[]) => !m || m.every((v) => v === 0);
 // Named colour mixes: the same names and numbers as the camera's Extras "Mix" item (E-P7 v0.34b, patches/look_hw_ui/build.py

@@ -17,7 +17,7 @@ describe('look_hw fields', () => {
     const b = parseLook({ ...blankLook(), curve: 'bogus', matrix: [0, 0, 0, 0, 0, 0] });
     expect(b.curve).toBeUndefined();
     expect(b.matrix).toBeUndefined();
-    expect(validateLook({ ...look(), matrix: [65, 0, 0, 0, 0, 0] }).some((p) => p.field === 'matrix')).toBe(true);
+    expect(validateLook({ ...look(), matrix: [129, 0, 0, 0, 0, 0] }).some((p) => p.field === 'matrix')).toBe(true);
   });
 
   it('COLOR slot gets +53 curve, +54..+59 matrix for v0.34; MONO slots and older firmware do not', () => {

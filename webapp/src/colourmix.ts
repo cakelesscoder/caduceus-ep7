@@ -25,9 +25,9 @@ export function offDiagonals(M: number[][]): number[] | undefined {
 export const rowSelf = (m: number[] | undefined, r: number) => fullMatrix(m)[r][r];
 
 /** The matrix with entry i set to v (clamped to the format's range); undefined = identity (field left out). */
-export function setMixEntry(m: number[] | undefined, i: number, v: number): number[] | undefined {
+export function setMixEntry(m: number[] | undefined, i: number, v: number, max = MATRIX_MAX): number[] | undefined {
   const out = [...(m ?? [0, 0, 0, 0, 0, 0])];
-  out[i] = Math.max(-MATRIX_MAX, Math.min(MATRIX_MAX, Math.round(v)));
+  out[i] = Math.max(-max, Math.min(max, Math.round(v)));
   return matrixIsZero(out) ? undefined : out;
 }
 
