@@ -1,0 +1,531 @@
+/*
+ * level_line: a line that turns with the camera in place of the stock level gauge. docs/LEVEL_LINE.md.
+ * Ported from feature_level_line of Caduceus for the E-M10 Mark IV (hessius/Caduceus-EM10IV, pull request 215,
+ * Apache-2.0). The setting, the upright line of the portrait forms and the menu row are this layer's.
+ *
+ * No RAM. While the line is on, bytes 5..8 of the gauge's own model carry a mark ({mark:#x} level, {markv:#x} upright;
+ * stock writes 2 or 3 there) and the angle step, so stock code sends them to the panel when they change; the picture
+ * pointer of the gauge's bar widget, ll_ptrs[step] or ll_ptrs_v[step], says what to draw. Step n = 0.2 degree x
+ * (n - 100), n = 0..200.
+ *
+ *   ll_model <- `jmp` over 6 B at {s_model:#x} in the gauge builder: a2 = the gauge's bytes, (18,sp) and (16,sp) =
+ *               the two angles in 0.1 degree, frame [d2,d3,a2,a3],40. With setting {sid} = 1 and a form 2..9 (2
+ *               landscape, 3 and 4 portrait, 5 upside down; 6..9 the same, not settled): the angle is (18,sp), in
+ *               the portrait forms (16,sp) (stock has swapped the two there), negated for the forms of mask
+ *               {neg}; the bytes get form 2, 3, the mark, the step, 0, and the builder returns. A step is kept
+ *               while the angle is less than 0.2 degree from it, and while the reading is not settled. Else: the
+ *               6 B, then the builder goes on.
+ *   ll_panel <- `jmp` over 6 B at {s_panel:#x} in the gauge panel: a2 = the panel, its bytes at +1020. Form 2 with
+ *               a mark: ll_show, then the panel's end. Else ll_restore, the 6 B, and the panel goes on.
+ *   ll_which    d0 = a picture pointer -> d0 = its step and d1 = 0 (ll_ptrs) or 1 (ll_ptrs_v); d1 = -1 for a
+ *               pointer into neither. Uses a0. call ll_which,[],0.
+ *   ll_show     a0 = the panel: the bar widget (panel +908) gets the box of ll_geo (level {w} x {h}, upright {h} x
+ *               {wv}, around the middle of the stock box and row 240), palette {pal} and the picture; the stock
+ *               gauge's widgets are hidden.
+ *   ll_restore  a0 = the panel: a bar widget that holds a picture of ours gets no picture, palette {pal_stock}, hidden.
+ *   ll_draw  <- `jmp` over 6 B at {s_draw:#x} in the icon draw routine: (20,sp) = the picture's header, a1 = the
+ *               pointer to it, d3 = x, d2 = y, a3 = the gc, frame [d2,d3,a2,a3],40. A header of ours: ll_paint,
+ *               then the routine returns. Else the 6 B, and the routine goes on.
+ *   ll_paint    d0 = the step, d1 = 0 level or 1 upright, d3 = x, d2 = y, a3 = the gc: a mark at both ends, and
+ *               the line from column {gap} to {len} (upright {lenv}) on both sides of the middle, one bar for each
+ *               run of columns on the same row (ll_tan, Q16). White, green within 0.3 degree.
+ *   ll_bar      x d0 .. d1, rows a0 and a0 + 1 in the colour, one dark row above and below.
+ *   ll_fill     a1 = a box, d0 = the colour: fill_rect; upright, the box turned a quarter about the middle first
+ *               (x' = cx + y - cy, y' = cy - (x - cx)).
+ *   fill_rect   a clipped rectangle through the firmware's own fill.
+ */
+ .am33_2
+
+ .section .ll,"ax"
+ .global _start
+ .equ LL_MARK, {mark}
+ .equ LL_MAX, 200
+ .equ LL_W, {w}
+ .equ LL_H, {h}
+ .equ LL_WV, {wv}
+ .equ LL_GAP, {gap}
+ .equ LL_LEN, {len}
+ .equ LL_LENV, {lenv}
+_start:
+ll_model:
+  mov   {key}, d0                  /* setting {sid}'s key */
+  clr   d1
+  mov   0, a0
+  call  ep7_prop, [d2, d3], 12
+  extbu d0
+  cmp   1, d0
+  bne   .Lm_stock
+  movbu (a2), d3
+  cmp   2, d3
+  blt   .Lm_stock
+  cmp   9, d3
+  bgt   .Lm_stock
+  cmp   6, d3
+  blt   1f
+  add   -4, d3
+1:                                 /* d3 = the form, 2..5 */
+  movhu (18, sp), d1
+  mov   LL_MARK, d2
+  cmp   3, d3
+  blt   2f
+  cmp   4, d3
+  bgt   2f
+  movhu (16, sp), d1               /* portrait */
+  mov   LL_MARK+1, d2
+2:
+  exth  d1
+  mov   {neg}, d0
+  lsr   d3, d0
+  btst  1, d0
+  beq   3f
+  not   d1
+  inc   d1
+3:
+  cmp   LL_MAX, d1
+  ble   4f
+  mov   LL_MAX, d1
+4:
+  cmp   -LL_MAX, d1
+  bge   5f
+  mov   -LL_MAX, d1
+5:
+  movbu (6, a2), d0
+  cmp   d2, d0
+  bne   6f
+  movbu (a2), d0
+  cmp   6, d0
+  bge   7f                         /* not settled: the last line stays */
+  movbu (7, a2), d0
+  add   d0, d0
+  add   -LL_MAX, d0
+  sub   d1, d0                     /* less than 0.2 degree from the line shown: no new one */
+  cmp   1, d0
+  bgt   6f
+  cmp   -1, d0
+  bge   7f
+6:
+  add   LL_MAX+1, d1
+  lsr   1, d1
+  movbu d1, (7, a2)
+7:
+  mov   2, d0
+  movbu d0, (a2)
+  mov   3, d0
+  movbu d0, (5, a2)
+  movbu d2, (6, a2)
+  clr   d0
+  movbu d0, (8, a2)
+  ret   [d2, d3, a2, a3], 40
+.Lm_stock:
+  mov   5, a1
+  add   a2, a1
+  mov   3, d0
+  jmp   ep7_model_back
+
+/* the gauge panel, before its switch over the forms */
+ll_panel:
+  movbu (1020, a2), d0
+  cmp   2, d0
+  bne   1f
+  movbu (1026, a2), d0
+  cmp   LL_MARK, d0
+  beq   2f
+  cmp   LL_MARK+1, d0
+  bne   1f
+2:
+  mov   a2, a0
+  call  ll_show, [d2, d3, a2, a3], 32
+  jmp   ep7_panel_done
+1:
+  mov   a2, a0
+  call  ll_restore, [d2, d3, a2, a3], 24
+  movbu (1020, a2), d0
+  cmp   0, d0
+  jmp   ep7_panel_back             /* the flags stay as cmp left them */
+
+ll_which:
+  mov   d0, a0
+  mov   ll_ptrs, d1
+  sub   d1, d0
+  cmp   4*(LL_MAX+1), d0
+  bcc   1f
+  clr   d1
+  bra   2f
+1:
+  mov   a0, d0
+  mov   ll_ptrs_v, d1
+  sub   d1, d0
+  cmp   4*(LL_MAX+1), d0
+  bcc   3f
+  mov   1, d1
+2:
+  lsr   2, d0
+  ret   [], 0
+3:
+  mov   -1, d1
+  ret   [], 0
+
+/* a0 = panel: gives the bar widget back when the line was in it */
+ll_restore:
+  mov   (908, a0), a3
+  mov   (172, a3), d0
+  call  ll_which, [], 0
+  cmp   0, d1
+  blt   9f
+  mov   a3, a0
+  clr   d0
+  mov   0, a1
+  call  ep7_set_image, [d2, d3, a2, a3], 24
+  mov   a3, a0
+  clr   d0
+  mov   {pal_stock}, d1
+  call  ep7_set_palette, [d2, d3, a2], 16
+  mov   a3, a0
+  clr   d0
+  call  ep7_set_visible, [d2, d3, a2], 16
+9:
+  ret   [d2, d3, a2, a3], 24
+
+/* a0 = panel: shows the step's picture. (4..11,sp) = the box {x0, y0, x1, y1}, (12,sp) = its ll_geo record */
+ll_show:
+  mov   a0, a2
+  mov   (908, a2), a3
+  movbu (1027, a2), d0
+  cmp   LL_MAX, d0
+  ble   1f
+  mov   LL_MAX, d0
+1:
+  asl2  d0
+  mov   ll_ptrs, d3
+  mov   ll_geo, a1
+  movbu (1026, a2), d1
+  cmp   LL_MARK, d1
+  beq   2f
+  mov   ll_ptrs_v, d3
+  add   8, a1
+2:
+  add   d0, d3                     /* d3 = the new picture */
+  mov   a1, (12, sp)
+  mov   ({bar_rect}), a0           /* the stock bar's box: 262 wide, centred */
+  movhu (a0), d2
+  exth  d2
+  movhu (a1), d0
+  exth  d0
+  add   d0, d2                     /* d2 = left edge of ours */
+  mov   (172, a3), d0
+  cmp   d3, d0
+  bne   3f
+  movhu (8, a3), d1
+  exth  d1
+  cmp   d2, d1
+  beq   6f                         /* nothing new */
+3:
+  call  ll_which, [], 0
+  cmp   0, d1
+  blt   4f
+  movhu (8, a3), d1
+  exth  d1
+  cmp   d2, d1
+  beq   5f                         /* ours with this box already: only the picture */
+4:
+  mov   a2, a0
+  call  ep7_gauge_hide, [d2, d3, a2, a3], 20
+  mov   (12, sp), a1
+  movhu d2, (4, sp)
+  movhu (4, a1), d0
+  add   d2, d0
+  movhu d0, (8, sp)
+  movhu (2, a1), d0
+  movhu d0, (6, sp)
+  movhu (6, a1), d1
+  add   d1, d0
+  movhu d0, (10, sp)
+  mov   a3, a0
+  mov   sp, a1
+  add   4, a1
+  call  ep7_set_rect, [d2, d3, a2, a3], 48
+  mov   a3, a0
+  clr   d0
+  call  ep7_select_icon, [d2, a2], 12
+  mov   a3, a0
+  clr   d0
+  mov   {pal}, d1
+  call  ep7_set_palette, [d2, d3, a2], 16
+5:
+  mov   a3, a0
+  clr   d0
+  mov   d3, a1
+  call  ep7_set_image, [d2, d3, a2, a3], 24
+6:
+  mov   a3, a0
+  mov   1, d0
+  call  ep7_set_visible, [d2, d3, a2], 16
+  ret   [d2, d3, a2, a3], 32
+
+/* the icon draw routine */
+ll_draw:
+  mov   (20, sp), d0
+  mov   ll_hdr, d1
+  cmp   d1, d0
+  beq   1f
+  mov   ll_hdr_v, d1
+  cmp   d1, d0
+  bne   2f
+1:
+  mov   a1, d0
+  call  ll_which, [], 0
+  call  ll_paint, [d2, d3, a2, a3], 64
+  ret   [d2, d3, a2, a3], 40
+2:
+  mov   (20, sp), a1
+  exth  d3
+  mov   (16, a1), d1
+  jmp   ep7_draw_back
+
+/* ll_paint: d0 = step 0..200, d1 = 0 level or 1 upright, d3 = x, d2 = y, a3 = gc.
+ * (4,sp) = cx, (8,sp) = cy, the first row of a level line, (12,sp) = colour, (16,sp) = slope sign, (20,sp) = tan Q16,
+ * (24,sp) = start of the run, (28,sp) = upright, (32,sp) = the marks' distance from the middle, (36,sp) = the line's end */
+ll_paint:
+  exth  d3
+  exth  d2
+  mov   d1, (28, sp)
+  cmp   0, d1
+  bne   1f
+  add   LL_W/2, d3
+  add   LL_H/2-1, d2
+  mov   LL_W/2, d1
+  mov   LL_LEN, a0
+  bra   2f
+1:
+  add   LL_H/2, d3
+  add   LL_WV/2-1, d2
+  mov   LL_WV/2, d1
+  mov   LL_LENV, a0
+2:
+  mov   d3, (4, sp)
+  mov   d2, (8, sp)
+  mov   d1, (32, sp)
+  mov   a0, (36, sp)
+  mov   1, d1
+  add   -LL_MAX/2, d0
+  cmp   0, d0
+  bge   1f
+  not   d0
+  inc   d0
+  mov   -1, d1
+1:
+  mov   d1, (16, sp)
+  mov   {white}, d1
+  cmp   1, d0
+  bgt   2f
+  mov   {green}, d1               /* within 0.3 degree */
+2:
+  mov   d1, (12, sp)
+  add   d0, d0
+  add   ll_tan, d0
+  mov   d0, a0
+  movhu (a0), d0                  /* ll_tan[the steps from level], 2 B each */
+  mov   d0, (20, sp)
+  mov   sp, a2                     /* a2 = these locals for the two routines below */
+  /* the level marks at both ends */
+  mov   d3, d0
+  mov   (32, sp), d1
+  sub   d1, d0
+  add   2, d0
+  mov   d0, d1
+  add   13, d1
+  mov   d2, a0
+  call  ll_bar, [d2, d3, a2, a3], 32
+  mov   (4, sp), d0
+  mov   (32, sp), d1
+  add   d1, d0
+  add   -16, d0
+  mov   d0, d1
+  add   13, d1
+  mov   d2, a0
+  call  ll_bar, [d2, d3, a2, a3], 32
+  /* the line: one bar for each run of columns on the same row */
+  mov   (20, sp), d1
+  mov   LL_GAP, d0
+  mov   d0, (24, sp)
+  mul   d1, d0
+  add   0x8000, d0
+  mov   d0, d3                     /* d3 = height, Q16, rounded */
+  mov   LL_GAP, d2                 /* d2 = column */
+3:
+  mov   d3, d1
+  lsr   16, d1                     /* the row of this run */
+4:
+  inc   d2
+  mov   (36, sp), d0
+  cmp   d0, d2
+  bge   5f
+  mov   (20, sp), d0
+  add   d0, d3
+  mov   d3, d0
+  lsr   16, d0
+  cmp   d1, d0
+  beq   4b
+5:
+  mov   d2, d0
+  call  ll_run, [d2, d3, a2, a3], 32
+  mov   d2, (24, sp)
+  mov   (36, sp), d0
+  cmp   d0, d2
+  blt   3b
+  ret   [d2, d3, a2, a3], 64
+
+/* ll_run: columns (24,a2) .. d0 - 1 at height d1, right of the middle and mirrored on the left */
+ll_run:
+  mov   d0, d2
+  mov   d1, d3
+  mov   (16, a2), d0
+  cmp   0, d0
+  bge   1f
+  not   d3
+  inc   d3
+1:
+  mov   (4, a2), d0
+  mov   d0, d1
+  add   d2, d1
+  add   -1, d1
+  mov   (24, a2), a0
+  add   a0, d0
+  mov   (8, a2), a0
+  add   d3, a0
+  call  ll_bar, [d2, d3, a2, a3], 32
+  mov   (4, a2), d0
+  mov   d0, d1
+  sub   d2, d0
+  mov   (24, a2), d2
+  sub   d2, d1
+  add   -1, d1
+  mov   (8, a2), a0
+  sub   d3, a0
+  call  ll_bar, [d2, d3, a2, a3], 32
+  ret   [d2, d3, a2, a3], 32
+
+/* ll_bar: x d0 .. d1, rows a0 and a0 + 1 in colour (12,a2), one dark row above and below */
+ll_bar:
+  movhu d0, (4, sp)
+  movhu d1, (8, sp)
+  mov   a0, d2
+  add   -1, d2
+  movhu d2, (6, sp)
+  add   3, d2
+  movhu d2, (10, sp)
+  mov   sp, a1
+  add   4, a1
+  mov   {dark}, d0
+  call  ll_fill, [d2, d3, a2, a3], 32
+  add   -2, d2
+  movhu d2, (6, sp)
+  inc   d2
+  movhu d2, (10, sp)
+  mov   sp, a1
+  add   4, a1
+  mov   (12, a2), d0
+  call  ll_fill, [d2, d3, a2, a3], 32
+  ret   [d2, d3, a2, a3], 32
+
+/* ll_fill: a1 = {s16 x0, y0, x1, y1}, d0 = colour, a2 = ll_paint's locals, a3 = gc. (4..11,sp) = the turned box */
+ll_fill:
+  mov   d0, d3
+  mov   (28, a2), d0
+  cmp   0, d0
+  beq   1f
+  mov   (4, a2), d2
+  mov   (8, a2), d1
+  sub   d1, d2                     /* cx - cy */
+  movhu (2, a1), d0
+  exth  d0
+  add   d2, d0
+  movhu d0, (4, sp)
+  movhu (6, a1), d0
+  exth  d0
+  add   d2, d0
+  movhu d0, (8, sp)
+  mov   (4, a2), d2
+  add   d1, d2                     /* cx + cy */
+  movhu (4, a1), d0
+  exth  d0
+  mov   d2, d1
+  sub   d0, d1
+  movhu d1, (6, sp)
+  movhu (a1), d0
+  exth  d0
+  mov   d2, d1
+  sub   d0, d1
+  movhu d1, (10, sp)
+  mov   sp, a1
+  add   4, a1
+1:
+  mov   a3, a0
+  mov   d3, d0
+  call  fill_rect, [d2, d3, a2, a3], 48
+  ret   [d2, d3, a2, a3], 32
+
+/* fill_rect: a0 = gc, a1 = {s16 x0, y0, x1, y1} (inclusive), d0 = palette index; clipped to the gc. call fill_rect,[d2,d3,a2,a3],48 */
+fill_rect:
+  mov   a0, a3
+  mov   d0, d3
+  mov   (0, a1), d0
+  mov   d0, (16, sp)
+  mov   (4, a1), d1
+  mov   d1, (20, sp)
+  mov   a3, a0
+  mov   sp, a1
+  add   16, a1
+  call  ep7_gd_offset, [], 4
+  mov   sp, a0
+  add   16, a0
+  mov   a3, a1
+  add   24, a1
+  mov   sp, a2
+  mov   a2, d0
+  add   24, d0
+  call  ep7_gd_intersect, [d2, d3, a2, a3], 32
+  exth  d0
+  cmp   0, d0
+  beq   .Lfr_done
+  movhu (24, sp), d0
+  exth  d0
+  movhu (26, sp), d1
+  exth  d1
+  movhu (28, sp), d2
+  exth  d2
+  mov   d2, a1
+  movhu (30, sp), d2
+  exth  d2
+  mov   d2, (4, sp)
+  mov   d3, (8, sp)
+  movhu (66, a3), d2
+  exth  d2
+  mov   d2, (12, sp)
+  mov   a3, a0
+  call  ep7_gd_fill, [d2, d3, a2, a3], 60
+.Lfr_done:
+  ret   [d2, d3, a2, a3], 48
+
+ .balign 2
+ll_tan:
+{tan}
+
+ .balign 2
+ll_geo:                            /* {the box's left edge from the stock box's, its top row, width - 1, height - 1}: level, upright */
+ .short 131-LL_W/2, 240-LL_H/2, LL_W-1, LL_H-1
+ .short 131-LL_H/2, 240-LL_WV/2, LL_H-1, LL_WV-1
+
+ .section .llp,"a"
+ll_ptrs:
+{ptrs}
+ll_hdr:
+ .short 10, {w}, {h}, 8, 1, 0     /* a picture header stock code only measures: format 10 (transparent), size, no pixels */
+ .long 0, 0, 0
+
+ .section .llq,"a"
+ll_ptrs_v:
+{ptrs_v}
+ll_hdr_v:
+ .short 10, {h}, {wv}, 8, 1, 0
+ .long 0, 0, 0
