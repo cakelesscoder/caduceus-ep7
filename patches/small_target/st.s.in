@@ -1,0 +1,204 @@
+/*
+ * small_target: the icon and the boxes of the AF area Small. docs/SMALL_TARGET.md.
+ * st_bitmap, st_box_a/b/c and st_shrink are ported from feature_small_target of Caduceus for the E-M10 Mark IV
+ * (hessius/Caduceus-EM10IV, pull request 185 by jbierling, Apache-2.0), without its grid of the AF target screen;
+ * st_touch_a/b and st_frame are this layer's.
+ *
+ *   st_bitmap <- `jmp` over 6 B at {s_bitmap:#x} in the picture lookup (d0 = a picture's number -> a0 = the place of
+ *                its header's pointer): numbers {rid0:#x} .. {rid0:#x} + {nrid} - 1 give st_ptrs' entries. Else the
+ *                6 B, and the lookup goes on.
+ *   st_box_a  <- `jmp` over 6 B at {s_a:#x}: the box of the AF target screen and of the touch / focus state;
+ *   st_box_b  <- {s_b:#x}: the box in live view;  st_box_c <- {s_c:#x}: the box of the third viewer.
+ *                d0 (b: d2) = the box's picture (1 = none), its rect {x0, y0, x1, y1} (u16) at the pointer in the
+ *                site's frame: st_shrink, then the 6 B's way on.
+ *   st_shrink    d2 = a picture, a3 = its rect: for a picture of st_boxes with setting 1557 = 1, d2 = the row's
+ *                picture and the rect {box_w} x {box_h} around its middle. Uses d0, d1, a0, a1, a2. call st_shrink,[],12.
+ *   st_touch_a <- `jmp` over 6 B at {s_ta:#x}, st_touch_b <- {s_tb:#x}: the AF driver's focus window of the touch
+ *                frame at its smallest step (14x), `mov 46,..; mov 34,..; bra`. With the driver's small-target
+ *                flag {flag:#x} = 1 the window is {window} x {window}, else the stock one; then the bra's target.
+ *   st_frame  <- `jmp` over 6 B at {s_fr:#x}, the start of the routine that takes the touch frame's rect (a1: u16
+ *                x0 at +0, y0 at +2, x1 at +12, y1 at +14) into the live-view model, entered by
+ *                call ..,[d2,d3,a2,a3],72. With the small-target flag = 1, the touch frame shown ({fstate:#x} = 1)
+ *                and its magnification 1400 ({fmag:#x}): x0 and x1 move in by (x1 - x0) x {kx} / 65536, y0 and
+ *                y1 by (y1 - y0) x {ky} / 65536 (46 x 34 -> {window} x {window}). Then the 6 B, and the routine goes on.
+ */
+ .am33_2
+
+ .section .st,"ax"
+ .global _start
+ .equ ST_RID0, {rid0}
+ .equ ST_NRID, {nrid}
+ .equ ST_BOX_W, {box_w}
+ .equ ST_BOX_H, {box_h}
+_start:
+st_bitmap:
+  mov   d0, d1
+  exthu d1
+  cmp   0, d1
+  beq   2f
+  add   -ST_RID0, d1
+  cmp   ST_NRID, d1
+  bcc   1f
+  asl2  d1
+  mov   st_ptrs, a0
+  add   d1, a0
+  jmp   ep7_bitmap_end
+1:
+  mov   d0, d1
+  exthu d1
+  jmp   ep7_bitmap_next
+2:
+  jmp   ep7_bitmap_none
+
+st_box_a:
+  mov   d0, d2
+  exthu d2
+  cmp   1, d2
+  beq   1f
+  mov   (8, sp), a3
+  call  st_shrink, [], 12
+  jmp   ep7_a_next
+1:
+  jmp   ep7_a_none
+
+st_box_b:
+  cmp   1, d2
+  beq   1f
+  mov   (20, sp), a3
+  call  st_shrink, [], 12
+  mov   (24, sp), a0
+  jmp   ep7_b_next
+1:
+  jmp   ep7_b_none
+
+st_box_c:
+  mov   d0, d2
+  exthu d2
+  cmp   1, d2
+  beq   1f
+  mov   (8, sp), a3
+  call  st_shrink, [], 12
+  jmp   ep7_c_next
+1:
+  jmp   ep7_c_none
+
+st_shrink:
+  mov   st_boxes, a2               /* {u16 first, u16 last, u16 picture, u16 0}, ends with first = 0 */
+1:
+  movhu (a2), d0
+  cmp   0, d0
+  beq   9f
+  cmp   d0, d2
+  bcs   2f
+  movhu (2, a2), d0
+  cmp   d0, d2
+  bls   3f
+2:
+  add   8, a2
+  bra   1b
+3:
+  movhu (4, a2), d0
+  mov   d0, (8, sp)
+  call  ep7_settings, [], 4
+  mov   (a0), a2
+  mov   sp, a1
+  add   4, a1
+  mov   0, d0
+  mov   d0, (4, sp)
+  mov   (8, a2), a2
+  mov   1557, d0
+  calls (a2)
+  mov   (4, sp), d0
+  cmp   1, d0
+  bne   9f
+  mov   (8, sp), d2
+  movhu (a3), d0                   /* x */
+  movhu (4, a3), d1
+  add   d1, d0
+  add   -(ST_BOX_W-1), d0
+  asr   1, d0
+  movhu d0, (a3)
+  add   ST_BOX_W-1, d0
+  movhu d0, (4, a3)
+  movhu (2, a3), d0                /* y */
+  movhu (6, a3), d1
+  add   d1, d0
+  add   -(ST_BOX_H-1), d0
+  asr   1, d0
+  movhu d0, (2, a3)
+  add   ST_BOX_H-1, d0
+  movhu d0, (6, a3)
+9:
+  ret   [], 12
+
+st_touch_a:
+  movbu ({flag}), d0
+  cmp   1, d0
+  beq   1f
+  mov   46, d2
+  mov   34, d1
+  jmp   ep7_ta_next
+1:
+  mov   {window}, d2
+  mov   {window}, d1
+  jmp   ep7_ta_next
+
+st_touch_b:
+  movbu ({flag}), d0
+  cmp   1, d0
+  beq   1f
+  mov   46, a2
+  mov   34, d3
+  jmp   ep7_tb_next
+1:
+  mov   {window}, a2
+  mov   {window}, d3
+  jmp   ep7_tb_next
+
+ .balign 4
+st_boxes:
+{boxes}
+ .short 0, 0, 0, 0
+st_pics:
+{pics}
+
+ .section .stp,"ax"
+st_frame:
+  movbu ({flag}), d2
+  cmp   1, d2
+  bne   9f
+  movbu ({fstate}), d2
+  cmp   1, d2
+  bne   9f
+  movhu ({fmag}), d2
+  cmp   1400, d2
+  bne   9f
+  movhu (12, a1), d2
+  movhu (a1), d3
+  sub   d3, d2
+  mov   {kx}, d3
+  mul   d3, d2
+  lsr   16, d2
+  movhu (a1), d3
+  add   d2, d3
+  movhu d3, (a1)
+  movhu (12, a1), d3
+  sub   d2, d3
+  movhu d3, (12, a1)
+  movhu (14, a1), d2
+  movhu (2, a1), d3
+  sub   d3, d2
+  mov   {ky}, d3
+  mul   d3, d2
+  lsr   16, d2
+  movhu (2, a1), d3
+  add   d2, d3
+  movhu d3, (2, a1)
+  movhu (14, a1), d3
+  sub   d2, d3
+  movhu d3, (14, a1)
+9:
+  mov   a1, (8, sp)
+  mov   a0, (16, sp)
+  mov   d0, a2
+  jmp   ep7_frame_next
