@@ -36,6 +36,10 @@ Third-party:
 - webapp/src/targets/em5ii.ts: E-M5 Mark II export target from yogihybo/Olympus-EM5ii-Firmware (Apache-2.0).
 - webapp/src/targets/em10iv.ts: E-M10 Mark IV export target from hessius/Caduceus-EM10IV (Apache-2.0).
 - Community film recipes are credited to their authors in docs/LIBRARY_V1.md.
+- docs/DUAL_IS.md (research notes, no code) builds on two external projects: the Dual I.S. implementation for the
+  E-M1 Mark I in elenhinan/em1-mft-dual-is (approach, command names and order) and the Dual I.S. protocol
+  reconstruction from GX9 and G9 firmware in flickering-star/lumix-firmware-research (parameter rules, table layouts,
+  split formula). No code or text from either is included; the document lists what comes from each.
 
 "Olympus", "PEN", "OM SYSTEM" and film names are trademarks of their respective owners. Not affiliated
 with OM Digital Solutions, Fujifilm or Kodak.
