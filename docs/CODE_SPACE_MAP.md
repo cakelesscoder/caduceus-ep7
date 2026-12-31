@@ -503,7 +503,7 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 
 <!-- look_hw_ui: begin -->
 
-## focus_bkt (patches/focus_bkt; after ae_bkt; v0.37 (re-release): every lens, the step floor and the per-frame drive; camera-tested with an OM 14-42 EZ)
+## focus_bkt (patches/focus_bkt; after ae_bkt; v0.37 (re-release): every lens, the step floor and the per-frame drive; camera-tested with an OM 14-42 EZ. The floor now applies to a lens step of 0 only; camera: M.Zuiko 30mm F3.5 Macro)
 
 | Range | Sec | Use |
 |---|---|---|
@@ -512,7 +512,7 @@ movie_bitrate (no shared bytes). Refuses a spec with the shelved plugin layers (
 | **0x607d6e00–0x607d6f00 (256 B claim)** | 5 | **focus_bkt** `.fbu` at 0x607d6e08: fb_dif, fb_dn (68 B), the Focus BKT page's list B (4 × 24 B at 0x607d6e50) and list C (24 B after it). Dead `sdk api` handlers after ae_bkt's claim; the only words naming them are in the api table 0x60aa2b30–0x60aa6088 |
 | 0x602af6a7, 0x606d2caf (rel32, 4 B each) | hooks | reads of key 0x96e2 (setting 1542): `call prop_get` -> `call fb_get` |
 | 0x6065ff72 (rel32, 4 B) | hook | the focus planner's read of key 0x96e2: `call prop_get` -> `call fb_cal` |
-| 0x601e09e8–0x601e0af0 (264 B, claim to 0x601e0b30) | 1 | **focus_bkt** `.fbx`: fb_st (the planner's step: at least differential x the lens's \|near (rec+34) - infinity (rec+24)\| / 64 pulses; the frames from the lens pulse rec+40 down to infinity and the rest of the last step, in the planner's first two table targets 0x622beb10 / 0x622beb12) fb_lim (the frame count at or below those frames; the step before the last frame = the rest) and fb_dx (one FCS drive request, 0x601ffd57 as the stock bracket drive posts it: channel 0, code 10, the lens pulse rec+40 one step towards infinity, not past it, none while channel 0 is busy). Halation h2's dead `.text` tail after high_res's `.pld` (to 0x601e09e6); KH.scan: only dead h2 bytes, the dead EVF step-table words and two section-7 data words (0x612d5e96, 0x612d5f08, hits on the section-5 alias only) refer into it (build-checked) |
+| 0x601e09e8–0x601e0aed (261 B, claim to 0x601e0b30) | 1 | **focus_bkt** `.fbx`: fb_st (the planner's step as the lens gives it; a step of 0 becomes differential x the lens's \|near (rec+34) - infinity (rec+24)\| / 64 pulses; the frames from the lens pulse rec+40 down to infinity and the rest of the last step, in the planner's first two table targets 0x622beb10 / 0x622beb12) fb_lim (the frame count at or below those frames; the step before the last frame = the rest) and fb_dx (one FCS drive request, 0x601ffd57 as the stock bracket drive posts it: channel 0, code 10, the lens pulse rec+40 one step towards infinity, not past it, none while channel 0 is busy). Halation h2's dead `.text` tail after high_res's `.pld` (to 0x601e09e6); KH.scan: only dead h2 bytes, the dead EVF step-table words and two section-7 data words (0x612d5e96, 0x612d5f08, hits on the section-5 alias only) refer into it (build-checked) |
 | 0x60660083 (6 B) | hook | the planner's step store `movhu d2,(0x622beb2e)` (frame 0) -> `jmp fb_st` + nop, back to 0x60660089; nothing in the planner branches into its bytes 1..5 (build-checked) |
 | 0x60660098 (5 B) | hook | the planner's path for a count outside 3..15 (log, 15, build) -> `jmp 0x6066029f`, its output tail: no tables for fb_cal's count 16; nothing outside the path branches into it (build-checked) |
 | 0x6071688f (26 B) | data | the planner's frames before / after the focus point for 3..15 frames -> 0 / n - 1 |

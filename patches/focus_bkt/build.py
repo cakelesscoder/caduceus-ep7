@@ -25,8 +25,10 @@ with the focus unchanged.
   - where the stock drive has not run by a bracket's second frame (its first pulse 0x622beb32 still the reset's
     0x8000), fb_cal posts the frame's step itself (fb_dx: an FCS drive request as the stock drive posts it, one step
     towards infinity, not past it, skipped while the channel is busy);
-  - the planner's step (0x622beb2e, pulses: a lens-derived base x the differential) is at least differential x the
-    lens's |near - infinity| range / 64 (fb_st at the store 0x60660083): with an OM 14-42 EZ the base is about 1 pulse;
+  - the planner's step (0x622beb2e, pulses: a lens-derived base x the differential) is kept as the lens gives it;
+    a step of 0 becomes differential x the lens's |near - infinity| range / 64 (fb_st at the store 0x60660083).
+    Camera: M.Zuiko 30mm F3.5 Macro (range 12563 pulses), 23 pulses a frame at differential 1 and 105 at 5; an
+    OM 14-42 EZ has a base of about 1 pulse;
   - the planner's table of frames before and after the focus point (per frame count) becomes 0 before, all after:
     the first frame at the focus point, the rest towards infinity, as Focus BKT;
   - the Focus BKT page (2CNL kind 124) has a transition on the row of the focus differential (865), whose stock
@@ -208,7 +210,7 @@ def apply(spec):
     put(BSITE, b'\xdc' + struct.pack('<i', TAIL - BSITE),
         'the focus planner, a count outside 3..15 (log, 15, build) -> jmp to its output tail: no tables for fb_cal\'s 16')
     put(STSITE, b'\xdc' + struct.pack('<i', sy['fb_st'] - STSITE) + b'\xcb',
-        'the focus planner\'s step store (frame 0) -> jmp fb_st + nop: the step at least differential x |near - infinity| / 64')
+        'the focus planner\'s step store (frame 0) -> jmp fb_st + nop: a step of 0 becomes differential x |near - infinity| / 64')
     split = b''.join(struct.pack('BB', 0, n - 1) for n in range(3, 16))
     put(SPLIT + 4, split, 'the focus planner\'s frames before / after the focus point for 3..15 frames: 0 / n - 1')
     free = []

@@ -30,7 +30,7 @@
  *              differential): the setting one up, 10 -> 1. d0 = 1.
  *   fb_dn      the same, one down, 1 -> 10.
  *   fb_k       call fb_k,[d2,d3],12: prop_get of the key d0 (d1 0, a0 0).
- *   fb_st      the planner's step, at least differential x |near (rec+34) - infinity (rec+24)| / 64 pulses. With
+ *   fb_st      the planner's step; where that is 0, differential x |near (rec+34) - infinity (rec+24)| / 64 pulses. With
  *              fb_cal's mark, from the lens pulse (rec+40) down to infinity (rec+24): {nfr} = the frames a step
  *              apart that end at infinity (the first, one a whole step, one for a rest), {rest} = the rest;
  *              if there is not one whole step, the step = the rest. {nfr} and {rest} are the planner's first
@@ -156,6 +156,8 @@ fb_end:
 fb_st:                            /* jmp from the planner {stsite} (over `movhu d2,({stepw})`), frame 0: d2 the stock step
                                      (lens base x differential), d1 the differential, (44,sp) the lens record */
  mov (44,sp),a0
+ cmp 0,d2
+ bne 2f                           /* the lens has a step of its own */
  movhu (34,a0),d0
  movhu (24,a0),d3
  sub d3,d0
@@ -165,8 +167,6 @@ fb_st:                            /* jmp from the planner {stsite} (over `movhu 
 1:
  mulu d1,d0
  lsr 6,d0
- cmp d2,d0
- bls 2f
  mov d0,d2
 2:
  movhu d2,({stepw})
